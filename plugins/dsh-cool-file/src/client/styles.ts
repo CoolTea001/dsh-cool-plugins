@@ -117,7 +117,14 @@ const FILES_CSS = [
   // 6–10px breathing room they had. `overflow` is deliberately absent: the
   // shared rules own it, and a second declaration here would be a peer the
   // cascade could pick on the wrong side.
-  '.dsh-cf-list{flex:1 1 auto;min-height:0;padding:4px 6px 10px}',
+  //
+  // The bottom inset is deliberately deeper than the others. Scrolled to the
+  // end, the pane's padding is the only part of it the pointer can reach that is
+  // not a row — and the area below the tree is the workspace root's right-click
+  // target, where a file or a folder is created at the top of the workspace. Two
+  // rows' worth of it is the difference between a strip that has to be hunted
+  // and a place that can be aimed at.
+  '.dsh-cf-list{flex:1 1 auto;min-height:0;padding:4px 6px 56px}',
   '.dsh-cf-node{display:block}',
   '.dsh-cf-row{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
   '.dsh-cf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
