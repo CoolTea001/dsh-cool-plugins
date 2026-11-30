@@ -9,6 +9,12 @@
  * creations, then the one command that leaves the browser, then the one that
  * destroys.
  *
+ * The workspace root is a target of its own: the empty area below the tree and
+ * the sidebar's header both stand for it, and both offer only what applies to a
+ * directory that is not a row — the two creations and the reveal. Their rows are
+ * built the same way a row's are, so the root's menu is three commands and one
+ * hairline rather than a second list to keep in step.
+ *
  * Two facts decide what is drawn enabled, and both come from the Host rather
  * than being guessed here. `writable` is the session's own sandbox policy: a
  * read-only session lists its workspace and refuses every change. `reveal` is
@@ -38,10 +44,12 @@ export interface RowTarget {
     /**
      * Whether this is the workspace root rather than a row inside it.
      *
-     * The root is a directory like any other for the two creations and for the
-     * reveal, but it is not an entry the tree can rename or delete: renaming it
-     * would move the workspace out from under the session, and deleting it would
-     * take the workspace with it. Those two rows are therefore left out.
+     * Two places stand for the root without being a row: the sidebar's header, and
+     * the blank area below the tree. Both are a directory like any other for the
+     * two creations and for the reveal, but the root is not an entry rename or
+     * delete can act on — renaming it would move the workspace out from under the
+     * session, and deleting it would take the workspace with it. Those two rows are
+     * therefore left out.
      */
     readonly root?: boolean;
 }

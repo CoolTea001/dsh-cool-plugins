@@ -143,7 +143,7 @@ export function deleteEntry(sessionId: string | undefined, path: string): Promis
  * Show one entry in the Host desktop's file manager.
  *
  * @param sessionId - the session whose workspace holds it, when known.
- * @param path - the entry as a workspace path.
+ * @param path - the entry as a workspace path; empty for the workspace root.
  * @returns the reveal outcome, or an `ok: false` answer.
  */
 export function revealEntry(sessionId: string | undefined, path: string): Promise<RevealPayload> {

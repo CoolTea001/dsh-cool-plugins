@@ -102,9 +102,15 @@ export declare function deleteEntry(ctx: any, sessionId: unknown, rawPath: unkno
  * anything. The reveal then belongs to that service rather than to this plugin,
  * so the Finder/Explorer command itself stays one implementation in the product.
  *
+ * The empty path is the workspace root itself, and it is accepted: the root is
+ * what the sidebar's header and the area below the tree stand for, and "show
+ * this workspace in Finder" is the one command both of them offer that leaves
+ * the tree. It resolves to `.` under the session's root, so it still has to pass
+ * the same workspace fence as any entry inside it.
+ *
  * @param ctx - the Host plugin context.
  * @param sessionId - the session the page belongs to, when it named one.
- * @param rawPath - the entry to reveal, as a workspace path.
+ * @param rawPath - the entry to reveal, as a workspace path; empty for the root.
  * @returns the reveal outcome, or an `ok: false` answer.
  */
 export declare function revealEntry(ctx: any, sessionId: unknown, rawPath: unknown): Promise<RevealPayload>;

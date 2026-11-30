@@ -9,6 +9,12 @@
  * creations, then the one command that leaves the browser, then the one that
  * destroys.
  *
+ * The workspace root is a target of its own: the empty area below the tree and
+ * the sidebar's header both stand for it, and both offer only what applies to a
+ * directory that is not a row — the two creations and the reveal. Their rows are
+ * built the same way a row's are, so the root's menu is three commands and one
+ * hairline rather than a second list to keep in step.
+ *
  * Two facts decide what is drawn enabled, and both come from the Host rather
  * than being guessed here. `writable` is the session's own sandbox policy: a
  * read-only session lists its workspace and refuses every change. `reveal` is
@@ -42,10 +48,12 @@ export interface RowTarget {
   /**
    * Whether this is the workspace root rather than a row inside it.
    *
-   * The root is a directory like any other for the two creations and for the
-   * reveal, but it is not an entry the tree can rename or delete: renaming it
-   * would move the workspace out from under the session, and deleting it would
-   * take the workspace with it. Those two rows are therefore left out.
+   * Two places stand for the root without being a row: the sidebar's header, and
+   * the blank area below the tree. Both are a directory like any other for the
+   * two creations and for the reveal, but the root is not an entry rename or
+   * delete can act on — renaming it would move the workspace out from under the
+   * session, and deleting it would take the workspace with it. Those two rows are
+   * therefore left out.
    */
   readonly root?: boolean
 }
@@ -109,28 +117,29 @@ export function RowMenu(props: RowMenuProps): ReactNode {
   const opener = useRef<HTMLElement | null>(null)
   if (target !== null) opener.current = target.element
 
-  // A restricted session says why before the reader picks a greyed row: the
-  // menu's own heading row states the policy, and the rows below it stay in
-  // place so the list does not change shape between sessions.
-  const blocked: MenuEntry[] = writable ? [] : [{ type: 'label', id: 'read-only', text: t('menu.readOnly') }]
-
-  const items: MenuEntry[] = target === null
+  /**
+   * The rows, grouped by what they do.
+   *
+   * Separators are emitted between the groups rather than written into one long
+   * list, because two of the groups come and go with the target: a file has no
+   * creations, and the root has no rename or delete. A separator placed by hand
+   * would draw nothing above the first row of a root menu.
+   */
+  const groups: readonly (readonly MenuEntry[])[] = target === null
     ? []
     : [
-        ...blocked,
         ...(target.root === true
           ? []
-          : ([
+          : [[
               {
                 id: 'rename',
                 label: t('menu.rename'),
                 icon: <IconEdit size={14} />,
                 disabled: !writable || target.type === 'other',
               },
-            ] satisfies MenuEntry[])),
+            ] satisfies MenuEntry[]]),
         ...(isDirectory
-          ? ([
-              { type: 'separator', id: 'create-separator' },
+          ? [[
               {
                 id: 'create-file',
                 label: t('menu.createFile'),
@@ -143,10 +152,9 @@ export function RowMenu(props: RowMenuProps): ReactNode {
                 icon: <IconFolderPlus size={14} />,
                 disabled: !writable,
               },
-            ] satisfies MenuEntry[])
+            ] satisfies MenuEntry[]]
           : []),
-        { type: 'separator', id: 'reveal-separator' },
-        {
+        [{
           id: 'reveal',
           label: revealLabel(t, fileManager, reveal),
           icon: <IconFolder size={14} />,
@@ -154,11 +162,10 @@ export function RowMenu(props: RowMenuProps): ReactNode {
           // its refusal arrives as a sentence in the banner. A greyed row would
           // state the same fact without saying why or what would change it.
           disabled: false,
-        },
+        }] satisfies MenuEntry[],
         ...(target.root === true
           ? []
-          : ([
-              { type: 'separator', id: 'delete-separator' },
+          : [[
               {
                 id: 'delete',
                 label: t('menu.delete'),
@@ -166,7 +173,20 @@ export function RowMenu(props: RowMenuProps): ReactNode {
                 danger: true,
                 disabled: !writable || target.type === 'other',
               },
-            ] satisfies MenuEntry[])),
+            ] satisfies MenuEntry[]]),
+      ]
+
+  // A restricted session says why before the reader reaches a greyed row: the
+  // heading states the policy once, above the rows, so the list keeps the same
+  // shape in every session.
+  const items: MenuEntry[] = target === null
+    ? []
+    : [
+        ...(writable ? [] : [{ type: 'label', id: 'read-only', text: t('menu.readOnly') } satisfies MenuEntry]),
+        ...groups.flatMap((group, index): MenuEntry[] => [
+          ...(index === 0 ? [] : [{ type: 'separator', id: `group-${index}` } satisfies MenuEntry]),
+          ...group,
+        ]),
       ]
 
   return (

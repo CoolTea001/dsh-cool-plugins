@@ -1693,6 +1693,26 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   }, [failureText, prompt, selected, sessionId, t])
 
   /**
+   * Open the workspace root's own menu at a point.
+   *
+   * The root is a target several places stand for — the sidebar's header, the
+   * blank area below the tree — and all of them mean the same three commands, so
+   * each one hands its element and its pointer position here rather than
+   * restating what a root target is.
+   *
+   * @param element - the pane the menu is anchored to and returns focus to.
+   * @param x - where the pointer was, in client coordinates.
+   * @param y - where the pointer was, in client coordinates.
+   */
+  const openRootMenu = useCallback((element: HTMLElement, x: number, y: number): void => {
+    // The pane is not a tab stop of its own: the focus is what the menu hands
+    // back to, and a scroller that joined the tab order would be one more stop
+    // between the workspace and its tree.
+    element.focus({ preventScroll: true })
+    setRowTarget({ path: '', type: 'directory', root: true, x, y, element })
+  }, [])
+
+  /**
    * Run one command the row menu handed back.
    *
    * The menu passes the target it captured, not the page's current one: an
@@ -1991,19 +2011,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
           onContextMenu={(event) => {
             event.preventDefault()
             event.stopPropagation()
-            const element = event.currentTarget
-            // Not a tab stop of its own: the focus is what the menu hands back
-            // to, and a header that joined the tab order would be one more stop
-            // between the workspace and its tree.
-            element.focus({ preventScroll: true })
-            setRowTarget({
-              path: '',
-              type: 'directory',
-              root: true,
-              x: event.clientX,
-              y: event.clientY,
-              element,
-            })
+            openRootMenu(event.currentTarget, event.clientX, event.clientY)
           }}
         >
           <div className="dsh-cf-side-title" title={workspaceName}>
@@ -2027,7 +2035,27 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
             The alpha is the pane's own: a tree bar sits among rows it would
             otherwise cut, so it is held at `PANEL_BAR_OPACITY` in both preview
             and tree. */}
-        <PanelScroll className="dsh-cf-list" direction="y" barOpacity={PANEL_BAR_OPACITY}>
+        <PanelScroll
+          className="dsh-cf-list"
+          direction="y"
+          barOpacity={PANEL_BAR_OPACITY}
+          // Not a tab stop: the keyboard already reaches every row, and this
+          // area stands for the root, which the header's own menu also offers.
+          tabIndex={-1}
+          onContextMenu={(event) => {
+            // The blank area of the tree is the workspace root's own area:
+            // without it a workspace whose root holds nothing could only be given
+            // a first file through the header, and a long tree would leave the
+            // empty half of the sidebar inert. A row claims its own right-click
+            // and stops the event, so everything that reaches here — the pane's
+            // padding, the space under the last row, the gutter beside an
+            // indented child, an empty tree — means the root, and the platform's
+            // own menu is never the answer inside this pane.
+            if (event.target instanceof Element && event.target.closest('.dsh-cf-row') !== null) return
+            event.preventDefault()
+            openRootMenu(event.currentTarget, event.clientX, event.clientY)
+          }}
+        >
           {drawLevel('')}
         </PanelScroll>
 
