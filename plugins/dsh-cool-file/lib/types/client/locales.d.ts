@@ -19,6 +19,7 @@ declare const en: {
     'side.truncated': string;
     'side.filtered': string;
     'action.refresh': string;
+    'action.collapseAll': string;
     'action.toggleHidden': string;
     'action.more': string;
     'action.copy': string;

@@ -6,6 +6,9 @@
  * row carries the shell's check. The header's menu replaces a pair of icon
  * buttons that a 36px bar could not grow beside; the sidebar's does the same for
  * Refresh and the hidden-entries eye, and its one check marks the eye as on.
+ * Collapse all joined the sidebar's menu as a third command: it sits between the
+ * two rules, so the two commands read as one group and the checked option stays
+ * apart from both.
  *
  * Both menus draw through the shell's `Menu`, which owns the anchored card, the
  * keyboard walk, Escape, and focus return. Neither passes `compact`: the default
@@ -42,17 +45,23 @@ interface TreeMenuProps {
     readonly showHidden: boolean;
     /** Whether a re-read of the root and every open branch is in flight. */
     readonly refreshing: boolean;
+    /** Whether any branch is open, which is what Collapse all has to fold. */
+    readonly collapsible: boolean;
     readonly onRefresh: () => void;
+    readonly onCollapseAll: () => void;
     readonly onToggleHidden: () => void;
     readonly t: Translate;
 }
 /**
  * The workspace tree's More menu.
  *
- * Refresh is a command and the eye is a checked option, so the two sit either
- * side of one rule: the menu states the action once at the top and lets the
- * check below say what the tree is currently doing. Refresh is disabled while the
- * root is still being read, which is the same guard the button it replaced had.
+ * Refresh and Collapse all are commands and the eye is a checked option, so the
+ * three sit in three groups with a rule between each: the menu states the
+ * actions first and lets the check below say what the tree is currently doing.
+ * Refresh is disabled while the root is still being read, which is the same
+ * guard the button it replaced had; Collapse all is disabled while nothing is
+ * open, since a command with nothing to fold would otherwise look like it
+ * failed.
  */
 export declare function TreeMenu(props: TreeMenuProps): ReactNode;
 export {};

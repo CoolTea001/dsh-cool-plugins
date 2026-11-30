@@ -1321,6 +1321,21 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   }, [showHidden])
 
   /**
+   * Fold every open branch, leaving the root's own rows.
+   *
+   * Nothing is re-read and nothing is closed: the cached listings stay, so
+   * reopening a branch draws its children without asking the Host again, and the
+   * selected file keeps its preview — the reader is tidying the tree, not
+   * leaving it. Folding everything at once is also the reader arranging every
+   * branch themselves, so the branches the saved shape restored are forgotten
+   * here the same way closing one forgets it.
+   */
+  const collapseAll = useCallback((): void => {
+    restoredBranches.current.clear()
+    setExpanded([])
+  }, [])
+
+  /**
    * Bumped whenever Refresh re-reads a selected picture.
    *
    * An `<img>` caches by address, and an image preview reads nothing through this
@@ -2020,7 +2035,9 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
           <TreeMenu
             showHidden={showHidden}
             refreshing={directories['']?.loading === true}
+            collapsible={expanded.length > 0}
             onRefresh={refresh}
+            onCollapseAll={collapseAll}
             onToggleHidden={toggleHidden}
             t={t}
           />

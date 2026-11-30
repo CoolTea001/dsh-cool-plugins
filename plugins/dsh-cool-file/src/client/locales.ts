@@ -23,6 +23,7 @@ const en = {
   'side.filtered': 'Only hidden items here',
 
   'action.refresh': 'Refresh',
+  'action.collapseAll': 'Collapse all',
   'action.toggleHidden': 'Show hidden files',
   'action.more': 'More',
   'action.copy': 'Copy',
@@ -112,6 +113,7 @@ export const zh: typeof en = {
   'side.filtered': '此处只有隐藏项',
 
   'action.refresh': '刷新',
+  'action.collapseAll': '全部折叠',
   'action.toggleHidden': '显示隐藏文件',
   'action.more': '更多',
   'action.copy': '复制',
