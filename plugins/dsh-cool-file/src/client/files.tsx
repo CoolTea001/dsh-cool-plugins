@@ -361,6 +361,32 @@ function workspaceNameOf(root: string): string {
   return segments[segments.length - 1] ?? ''
 }
 
+/**
+ * One workspace path spelled out under the absolute root, for a clipboard.
+ *
+ * The root is the Host's own spelling and keeps its separator — a macOS or Linux
+ * root is `/`-joined and a Windows one is not — so the absolute path is the root,
+ * one separator of the root's own kind, and the workspace path as the tree names
+ * it. The root's trailing separators are dropped before joining, or a paste would
+ * carry a doubled one that some tools read as a different path; the root itself
+ * is answered verbatim, since a drive root (`C:\`) is spelled with the very
+ * separator that would otherwise be trimmed away.
+ *
+ * @param root - the absolute workspace root; '' when the Host has not said.
+ * @param path - the entry as a `/`-joined workspace path; '' for the root itself.
+ * @returns the absolute path, or '' when the root is not known yet.
+ */
+function absolutePathOf(root: string, path: string): string {
+  if (root === '') return ''
+  if (path === '') return root
+  const separator = root.includes('\\') ? '\\' : '/'
+  const trimmed = root.replace(/[\\/]+$/, '')
+  // A root of nothing but separators is the filesystem root itself, which already
+  // ends in the separator the join would add.
+  if (trimmed === '') return `${root}${path}`
+  return `${trimmed}${separator}${path.split('/').join(separator)}`
+}
+
 /** How one directory orders its children: folders first, then names naturally. */
 function compareEntries(a: FileEntry, b: FileEntry): number {
   const rank = (entry: FileEntry): number => (entry.type === 'directory' ? 0 : 1)
@@ -1474,9 +1500,9 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
    * Ask what one chosen row command needs, or run it when it needs nothing.
    *
    * Rename and the two creations ask for a name first; delete asks for a
-   * confirmation; reveal asks for nothing and is simply performed. Every
-   * command is routed through the row the menu captured, never through the
-   * selection, so a menu opened on one row cannot act on another.
+   * confirmation; reveal and the two copies ask for nothing and are simply
+   * performed. Every command is routed through the row the menu captured, never
+   * through the selection, so a menu opened on one row cannot act on another.
    *
    * @param command - the row command chosen from the menu.
    * @param target - the row the menu was opened on.
@@ -1527,12 +1553,31 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
       // opening *is* the answer, and a banner over the file the reader just
       // jumped to says nothing they cannot see. Only a refusal is worded — the
       // reader would otherwise be left with a closed menu and nothing else.
-      void revealEntry(sessionId, target.path).then((payload) => {
-        if (payload.ok) return
-        report(failureText(payload, t('menu.revealFailed')), false)
+      if (command === 'reveal') {
+        void revealEntry(sessionId, target.path).then((payload) => {
+          if (payload.ok) return
+          report(failureText(payload, t('menu.revealFailed')), false)
+        })
+        return
+      }
+      // A path on the clipboard has no answer on screen to be visible by — unlike
+      // a rename, nothing about the tree changes — but a *successful* copy still
+      // says nothing: the reader asked for the path and has it, and a banner over
+      // the tree would only narrate the command they just gave. Only a refused
+      // clipboard write is worded, because that is the one outcome they could not
+      // see for themselves. The workspace-relative copy is the path the tree
+      // itself carries; the absolute one is that path spelled out under the root
+      // the Host named, in the root's own separator.
+      const copied = command === 'copy-path'
+        ? absolutePathOf(workspaceRoot, target.path)
+        : target.path
+      if (copied === '') return
+      void writeClipboard(copied).then((success) => {
+        if (success) return
+        report(t('menu.copyPathFailed'), false)
       })
     },
-    [failureText, report, sessionId, t],
+    [failureText, report, sessionId, t, workspaceRoot],
   )
 
   /**
@@ -1989,6 +2034,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
         writable={writable}
         reveal={desktop.reveal}
         fileManager={desktop.fileManager}
+        root={workspaceRoot}
         onClose={() => setRowTarget(null)}
         onCommand={onRowCommand}
         t={t}

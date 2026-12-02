@@ -37,6 +37,9 @@ declare const en: {
     'menu.reveal': string;
     'menu.revealFinder': string;
     'menu.revealExplorer': string;
+    'menu.copyPath': string;
+    'menu.copyRelativePath': string;
+    'menu.copyPathFailed': string;
     'menu.delete': string;
     'menu.deleteFileTitle': string;
     'menu.deleteFileDescription': string;
