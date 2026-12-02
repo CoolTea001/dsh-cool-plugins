@@ -1,26 +1,26 @@
 /**
- * The editor body: the preview with a caret in it.
+ * The editor body: the same pan as the preview, with a caret in it.
  *
- * The coloured rows are not a page of their own. They are drawn exactly as the
- * preview draws them — same gutter, same tokens, same metrics — and a textarea
- * whose glyphs are transparent is laid over them. The reader therefore edits the
- * highlighted code in place: there is no second panel to switch to, and no mode
- * that gives up colour for the sake of a keyboard.
+ * This is `CodePreview` in edit mode. It was a textarea with transparent glyphs
+ * laid over painted rows; it is now a CodeMirror view, which is why the caret,
+ * the selection, the undo history, the find panel and the bracket match are the
+ * library's rather than this plugin's. The rows, the
+ * colours and the ruler are still the preview's — both modes build their state
+ * in `source.ts` — so switching between reading and editing a file changes what
+ * the pane accepts, not what it looks like.
  *
- * The field is the only scroller. It owns both axes, because a textarea must own
- * the scroll that follows its caret; the artwork behind it is clipped by its own
- * box and translated by the field's offsets (`sync`). That is what keeps a row
- * and its number under the caret after a wheel, a drag, or a page of typing.
+ * ## The three things this module owns
  *
- * The transparency is what makes the whole thing work, and it is also what it
- * costs: the visible glyphs are the painted ones, so they are redrawn on every
- * keystroke. Tokenising a large file per keystroke would stall the field, so
- * past `EDIT_HIGHLIGHT_CHARS` the rows are redrawn plain — still aligned, still
- * editable, just one colour — which the page explains above the body.
- *
- * Metrics are declared twice, in the sheet: once for the rows, once for the
- * field. They must stay identical, down to the ligature setting, or the caret
- * slowly walks away from the glyph it belongs to.
+ * 1. **The draft.** Every document change is reported upward as the whole text,
+ *    because the page's drafts are a map from path to string (see `files.tsx`).
+ *    Reporting is one way: the view is the source of truth while it is mounted,
+ *    and a change that came from outside is applied below as a single
+ *    transaction, which the history records as one step.
+ * 2. **Saving.** ⌘S / Ctrl+S writes the draft. The shortcut lives here because
+ *    the field is where the reader's hands are; the page owns what saving means
+ *    (`save` in `files.tsx`).
+ * 3. **The wrap switch.** Re-applied through a compartment, not by rebuilding:
+ *    a rebuilt view would lose the undo stack and the scroll offset.
  */
 import { type ReactElement } from 'react';
 /** Props of the editor body. */
@@ -35,23 +35,20 @@ interface CodeEditorProps {
     readonly onChange: (value: string) => void;
     /** Called for ⌘S / Ctrl+S. */
     readonly onSave: () => void;
-    /** Accessible name for the field: the file's workspace path. */
+    /** Accessible name for the surface: the file's workspace path. */
     readonly label: string;
 }
 /**
- * Largest draft that is re-tokenised on every keystroke: about 1 200 lines.
- *
- * Below it a redraw costs a few milliseconds, which no typist can feel. Above it
- * it costs tens of them, and a field that stalls under the keyboard is worse
- * than one without colours.
- */
-export declare const EDIT_HIGHLIGHT_CHARS = 40000;
-/**
  * Draw the editor for one file.
  *
- * @param props - the draft, its sinks, and the field's name.
- * @returns the painted rows with a transparent field over them.
+ * The callbacks are read through refs, so a re-render of the page does not
+ * rebuild the view: the state is created once per mount, and a change to
+ * `onChange`'s identity (which happens whenever the file list re-renders) would
+ * otherwise destroy the reader's undo history mid-sentence.
+ *
+ * @param props - the draft, its sinks, and the surface's name.
+ * @returns the editable source surface.
  */
-export declare function CodeEditor({ text, path, wrap, onChange, onSave, label }: CodeEditorProps): ReactElement;
+export declare function CodeEditor({ text, path, wrap, onChange, onSave, label, }: CodeEditorProps): ReactElement;
 export {};
 //# sourceMappingURL=editor.d.ts.map

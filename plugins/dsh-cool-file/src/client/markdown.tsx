@@ -95,6 +95,22 @@ export function isMarkdownTooLarge(text: string): boolean {
 }
 
 /**
+ * Whether this document will be drawn as source rather than as a page.
+ *
+ * Both callers need the answer: this pane decides what to draw, and the page
+ * decides who scrolls (see `files.tsx`). Two places computing it separately is
+ * how a pane ends up inside the wrong scrollport, so it is asked once, here.
+ *
+ * @param text - the document's text, as the Host read returned it.
+ * @param partial - whether `text` is only the beginning of the file.
+ * @returns true when the document will be shown as source.
+ */
+export function markdownShowsSource(text: string, partial: boolean): boolean {
+  if (partial) return true
+  return isMarkdownTooLarge(splitFrontMatter(text).body)
+}
+
+/**
  * Draw one workspace Markdown document.
  *
  * @param props - the text, its path, the workspace, and the page's copy.
@@ -176,8 +192,10 @@ export function MarkdownPreview({
   const { frontMatter, body } = useMemo(() => splitFrontMatter(text), [text])
 
   // A document the renderer cannot be trusted with is shown as source, with the
-  // reason above it: half a page rendered is a page that lies.
-  if (partial || isMarkdownTooLarge(body)) {
+  // reason above it: half a page rendered is a page that lies. The condition is
+  // the exported one, so the page and this pane cannot disagree about which
+  // scrollport owns the body.
+  if (markdownShowsSource(text, partial)) {
     return (
       <>
         <div className="dsh-cf-truncated">

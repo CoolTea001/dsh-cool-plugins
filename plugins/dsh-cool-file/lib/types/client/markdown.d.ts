@@ -69,6 +69,18 @@ interface MarkdownPreviewProps {
 /** Whether a document is too large to render, and must be shown as source. */
 export declare function isMarkdownTooLarge(text: string): boolean;
 /**
+ * Whether this document will be drawn as source rather than as a page.
+ *
+ * Both callers need the answer: this pane decides what to draw, and the page
+ * decides who scrolls (see `files.tsx`). Two places computing it separately is
+ * how a pane ends up inside the wrong scrollport, so it is asked once, here.
+ *
+ * @param text - the document's text, as the Host read returned it.
+ * @param partial - whether `text` is only the beginning of the file.
+ * @returns true when the document will be shown as source.
+ */
+export declare function markdownShowsSource(text: string, partial: boolean): boolean;
+/**
  * Draw one workspace Markdown document.
  *
  * @param props - the text, its path, the workspace, and the page's copy.

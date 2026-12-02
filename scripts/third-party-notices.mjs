@@ -38,7 +38,7 @@ const COVERAGE = {
   plush: '*',
   lucide: '*',
   xterm: ['dsh-cool-terminal'],
-  shiki: ['dsh-cool-file'],
+  codemirror: ['dsh-cool-file'],
 }
 
 /**
@@ -50,7 +50,7 @@ const HEADINGS = {
   plush: /^##\s+with icons Plush\b/,
   lucide: /^##\s+Lucide Icons\b/,
   xterm: /^##\s+xterm\.js\b/,
-  shiki: /^##\s+Shiki\b/,
+  codemirror: /^##\s+CodeMirror\b/,
 }
 
 /**
@@ -66,7 +66,7 @@ const REQUIRES = {
   plush: dir => existsSync(join(dir, 'icon.svg')),
   lucide: dir => reads(dir, /from\s+['"]@dsh-cool\/icons(?:\/[^'"]*)?['"]/),
   xterm: dir => reads(dir, /from\s+['"]@xterm\//),
-  shiki: dir => reads(dir, /from\s+['"]shiki(?:\/[^'"]*)?['"]/),
+  codemirror: dir => reads(dir, /from\s+['"]@(?:codemirror|lezer)\//),
 }
 
 const SECTION_IDS = Object.keys(HEADINGS)

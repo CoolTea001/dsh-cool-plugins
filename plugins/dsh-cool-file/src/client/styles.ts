@@ -33,7 +33,6 @@
  */
 
 import { composerSeatCss, insertPluginStyles, resizablePanelCss, wallpaperCss } from '@dsh-cool/ui'
-import { CODE_LINE_HEIGHT } from './code.js'
 
 /**
  * The id the loader registers this bundle under, which is the name the sheet's
@@ -238,72 +237,33 @@ const FILES_CSS = [
   // outline reads, which is why the hover wash has to be restated beside it.
   '.dsh-cf-danger-button{color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:var(--dsw-alias-state-error-primary)}',
   '.dsh-cf-danger-button:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent)}',
-  // The editor is the preview with a caret in it, so the body stops being a
-  // scroll container: the field inside owns both axes and the artwork follows it
-  // (see `editor.tsx`). A page scrollbar beside the field's own would be a
-  // second, empty one. The component reaches this through `direction="none"`
-  // when editing; what stays here is the flex box that lets the field fill it.
+  // Both pans are one CodeMirror surface (see `source.ts`), so the body stops
+  // being a scroll container: `.cm-scroller` owns both axes, and a page
+  // scrollbar beside it would be a second, empty one. The component reaches
+  // this through `direction="none"`; what stays here is the flex box that lets
+  // the surface fill it.
   '.dsh-cf-body[data-editor]{display:flex}',
-  // Every metric here is declared twice — once for the painted rows, once for
-  // the transparent field over them — and the two must agree to the pixel, or
-  // the caret drifts away from the glyph it sits on. That includes the ligature
-  // setting: a form field may shape `=>` differently from a `<pre>`, and two
-  // glyphs of difference on one line is enough to shift everything under them.
-  `.dsh-cf-edit{flex:1 1 auto;display:flex;min-width:0;min-height:0;position:relative;overflow:hidden;font-family:var(--dsw-font-family-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:${CODE_LINE_HEIGHT}px;font-variant-ligatures:none}`,
-  '.dsh-cf-edit-gutter{flex:none;position:relative;overflow:hidden;box-sizing:border-box;text-align:right;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);opacity:.55;user-select:none;-webkit-user-select:none;pointer-events:none}',
-  '.dsh-cf-edit-numbers{margin:0;padding:12px 8px 24px;white-space:pre;font:inherit;line-height:inherit;will-change:transform}',
-  '.dsh-cf-edit-pane{position:relative;flex:1 1 auto;min-width:0;overflow:hidden}',
-  // The rows are clipped by the pane and slid by the field's offset; they never
-  // scroll or take the pointer themselves.
-  '.dsh-cf-edit-pane .dsh-cf-code{position:absolute;inset:0;box-sizing:border-box;overflow:hidden;pointer-events:none;user-select:none;-webkit-user-select:none}',
-  '.dsh-cf-edit-pane .dsh-cf-code code{display:block;min-width:max-content;will-change:transform}',
-  '.dsh-cf-edit[data-wrap] .dsh-cf-code code{min-width:0}',
-  '.dsh-cf-edit[data-wrap] .dsh-cf-line{white-space:pre-wrap;overflow-wrap:anywhere}',
-  '.dsh-cf-edit[data-wrap] .dsh-cf-gutter-number{display:block;height:var(--dsh-cf-row-height)}',
-  // The field's own glyphs are invisible: the coloured ones behind it are what
-  // the reader sees. It still paints a caret, and a wash over the selection, so
-  // the two marks it makes are the two a caret belongs to.
-  '.dsh-cf-edit-input{position:absolute;inset:0;z-index:1;box-sizing:border-box;width:100%;height:100%;margin:0;padding:12px 16px 24px 8px;border:0;outline:0;resize:none;background:transparent;color:transparent;caret-color:var(--dsw-alias-brand-primary);font:inherit;line-height:inherit;tab-size:2;white-space:pre;overflow:auto}',
-  '.dsh-cf-edit[data-wrap] .dsh-cf-edit-input{white-space:pre-wrap;overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere}',
-  '.dsh-cf-edit-input::selection{background:rgba(110,150,255,.26);color:transparent}',
-  '.dsh-cf-edit-input::selection{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 26%,transparent)}',
-  // The body is the vertical scroller; the code block inside it owns the
-  // horizontal one, so a long line slides sideways under the pointer. The number
-  // column is a sibling of that block, never inside it: that is what leaves the
-  // numbers still while the source moves.
+  // The surface the two pans mount into. It fills its box on both axes and is
+  // the positioning context CodeMirror measures against; nothing here states a
+  // font, because the palette's theme extension owns the block's typography.
   //
-  // The scrollport itself is `PanelScroll` (`direction="y"`), which owns the
-  // axis; this rule keeps the flex box it is, and nothing else. Declaring
-  // `overflow` here would compete with the component's `data-scroll` rule for no
-  // gain — the two would always have to agree.
+  // `height:100%` is what makes a frozen pane a fixed frame rather than a block
+  // that grows: CodeMirror only virtualises rows it knows the height of, so an
+  // auto-height editor would place every row of a long file in the DOM.
+  '.dsh-cf-source{flex:1 1 auto;display:flex;min-width:0;min-height:0;height:100%;overflow:hidden}',
+  '.dsh-cf-source .cm-editor{flex:1 1 auto;min-width:0;height:100%}',
+  '.dsh-cf-source .cm-scroller{-webkit-font-variant-ligatures:none;font-variant-ligatures:none}',
+  // A frozen surface still takes a click and a selection — a reader copies out of
+  // it — but draws no caret, because `editable:false` leaves the content box
+  // focusable and a caret in a pane that refuses typing reads as a bug.
+  '.dsh-cf-source:not(.dsh-cf-source-edit) .cm-content{cursor:text;caret-color:transparent}',
+  // The body is the flex box the surface fills. The scrollport itself is the
+  // component's (`direction="none"` for both source pans), so declaring
+  // `overflow` here would compete with its own rule for no gain.
   '.dsh-cf-body{flex:1 1 auto;min-height:0}',
-  // The row is the one place the code metrics are declared, and both columns
-  // inherit them: the gutter and the code cannot disagree about how tall a line
-  // is, because there is only one height. The file sizes its own gutter in `ch`.
-  // The columns start at the top rather than stretching: a stretched code block
-  // would pay for its horizontal scrollbar out of its own height and clip the
-  // last row, while an auto-height one grows to keep it.
-  `.dsh-cf-code-view{display:flex;align-items:flex-start;font-family:var(--dsw-font-family-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:12px;line-height:${CODE_LINE_HEIGHT}px}`,
-  // The gutter is a `<pre>` holding one number per line, right-aligned against
-  // the code. It repeats the code's top and bottom padding so both columns begin
-  // and end on the same line; `overflow:hidden` keeps it out of any scrolling.
-  // `tabular-nums` keeps the digits one width so the right edge does not wobble,
-  // and `user-select:none` keeps a copied selection free of numbers.
-  '.dsh-cf-gutter{flex:none;margin:0;padding:12px 8px 24px;overflow:hidden;text-align:right;white-space:pre;font-family:inherit;font-size:inherit;line-height:inherit;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);opacity:.55;user-select:none;-webkit-user-select:none;pointer-events:none}',
-  // With wrapping off, one source row is one fixed-height visual row. With it
-  // on, the code column owns its width and each row grows to fit its contents;
-  // the matching row-number elements are measured so the two columns stay aligned.
-  '.dsh-cf-code{flex:1 1 auto;min-width:0;margin:0;padding:12px 16px 24px 8px;overflow-x:auto;overflow-y:hidden;font-family:inherit;font-size:inherit;line-height:inherit;tab-size:2;color:var(--shiki-foreground,var(--dsw-alias-label-primary))}',
-  '.dsh-cf-code code{display:block;font:inherit;line-height:inherit;white-space:normal}',
-  `.dsh-cf-line{display:block;min-height:${CODE_LINE_HEIGHT}px;white-space:pre}`,
-  '.dsh-cf-code-view[data-wrap] .dsh-cf-code{overflow-x:hidden}',
-  '.dsh-cf-code-view[data-wrap] .dsh-cf-line{white-space:pre-wrap;overflow-wrap:anywhere}',
-  '.dsh-cf-code-view[data-wrap] .dsh-cf-gutter-number{display:block;height:var(--dsh-cf-row-height)}',
-  // Syntax colours are not styled here: the tokenizer emits the shell's
-  // `--shiki-*` colours (and italic/bold/underline) inline on the spans it
-  // builds (see `highlight.ts`), and only paints a token when it differs from
-  // the plain foreground. The sheet therefore owns the block's font and the
-  // plain foreground, and nothing else about how code is coloured.
+  // A file the grammar table does not name, or one past the parse budget, is
+  // drawn without colours rather than refused: the rows keep their numbers and
+  // wear the plain foreground. The note above it says which case it is.
   '.dsh-cf-truncated{flex:none;margin:8px 16px 0;padding:6px 10px;border-radius:5px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px}',
   // The image pane. A picture is drawn at its own proportions inside a
   // scrollport rather than cropped to fill the frame: a tall screenshot has to

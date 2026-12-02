@@ -1,38 +1,31 @@
 /**
- * The editor body: the preview with a caret in it.
+ * The editor body: the same pan as the preview, with a caret in it.
  *
- * The coloured rows are not a page of their own. They are drawn exactly as the
- * preview draws them — same gutter, same tokens, same metrics — and a textarea
- * whose glyphs are transparent is laid over them. The reader therefore edits the
- * highlighted code in place: there is no second panel to switch to, and no mode
- * that gives up colour for the sake of a keyboard.
+ * This is `CodePreview` in edit mode. It was a textarea with transparent glyphs
+ * laid over painted rows; it is now a CodeMirror view, which is why the caret,
+ * the selection, the undo history, the find panel and the bracket match are the
+ * library's rather than this plugin's. The rows, the
+ * colours and the ruler are still the preview's — both modes build their state
+ * in `source.ts` — so switching between reading and editing a file changes what
+ * the pane accepts, not what it looks like.
  *
- * The field is the only scroller. It owns both axes, because a textarea must own
- * the scroll that follows its caret; the artwork behind it is clipped by its own
- * box and translated by the field's offsets (`sync`). That is what keeps a row
- * and its number under the caret after a wheel, a drag, or a page of typing.
+ * ## The three things this module owns
  *
- * The transparency is what makes the whole thing work, and it is also what it
- * costs: the visible glyphs are the painted ones, so they are redrawn on every
- * keystroke. Tokenising a large file per keystroke would stall the field, so
- * past `EDIT_HIGHLIGHT_CHARS` the rows are redrawn plain — still aligned, still
- * editable, just one colour — which the page explains above the body.
- *
- * Metrics are declared twice, in the sheet: once for the rows, once for the
- * field. They must stay identical, down to the ligature setting, or the caret
- * slowly walks away from the glyph it belongs to.
+ * 1. **The draft.** Every document change is reported upward as the whole text,
+ *    because the page's drafts are a map from path to string (see `files.tsx`).
+ *    Reporting is one way: the view is the source of truth while it is mounted,
+ *    and a change that came from outside is applied below as a single
+ *    transaction, which the history records as one step.
+ * 2. **Saving.** ⌘S / Ctrl+S writes the draft. The shortcut lives here because
+ *    the field is where the reader's hands are; the page owns what saving means
+ *    (`save` in `files.tsx`).
+ * 3. **The wrap switch.** Re-applied through a compartment, not by rebuilding:
+ *    a rebuilt view would lose the undo stack and the scroll offset.
  */
 
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactElement,
-} from 'react'
-import { gutterBox, useWrappedRowHeights } from './code.js'
-import { highlightCode, plainCode } from './highlight.js'
+import { useEffect, useRef, type ReactElement } from 'react'
+import { EditorView } from '@codemirror/view'
+import { createSeats, createState, wrapExtension, type SourceSeats } from './source.js'
 
 /** Props of the editor body. */
 interface CodeEditorProps {
@@ -46,118 +39,91 @@ interface CodeEditorProps {
   readonly onChange: (value: string) => void
   /** Called for ⌘S / Ctrl+S. */
   readonly onSave: () => void
-  /** Accessible name for the field: the file's workspace path. */
+  /** Accessible name for the surface: the file's workspace path. */
   readonly label: string
 }
 
 /**
- * Largest draft that is re-tokenised on every keystroke: about 1 200 lines.
- *
- * Below it a redraw costs a few milliseconds, which no typist can feel. Above it
- * it costs tens of them, and a field that stalls under the keyboard is worse
- * than one without colours.
- */
-export const EDIT_HIGHLIGHT_CHARS = 40_000
-
-/** What Tab inserts: the two spaces the preview's `tab-size` already draws. */
-const INDENT = '  '
-
-/**
  * Draw the editor for one file.
  *
- * @param props - the draft, its sinks, and the field's name.
- * @returns the painted rows with a transparent field over them.
+ * The callbacks are read through refs, so a re-render of the page does not
+ * rebuild the view: the state is created once per mount, and a change to
+ * `onChange`'s identity (which happens whenever the file list re-renders) would
+ * otherwise destroy the reader's undo history mid-sentence.
+ *
+ * @param props - the draft, its sinks, and the surface's name.
+ * @returns the editable source surface.
  */
-export function CodeEditor({ text, path, wrap, onChange, onSave, label }: CodeEditorProps): ReactElement {
-  const painted = useMemo(
-    () => (text.length > EDIT_HIGHLIGHT_CHARS ? plainCode(text) : highlightCode(text, path)),
-    [text, path],
-  )
-  const gutter = useMemo(() => gutterBox(painted.lineCount), [painted.lineCount])
+export function CodeEditor({
+  text,
+  path,
+  wrap,
+  onChange,
+  onSave,
+  label,
+}: CodeEditorProps): ReactElement {
+  const host = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const seats = useRef<SourceSeats>(createSeats())
 
-  const field = useRef<HTMLTextAreaElement>(null)
-  const rows = useRef<HTMLElement>(null)
-  const numbers = useRef<HTMLPreElement>(null)
-  useWrappedRowHeights(wrap, rows, numbers)
+  const change = useRef(onChange)
+  change.current = onChange
+  const save = useRef(onSave)
+  save.current = onSave
+  const wrapped = useRef(wrap)
+  wrapped.current = wrap
 
-  // The field scrolls; the artwork follows it. Both are moved by transform
-  // rather than by setting `scrollTop` on something, because neither is a
-  // scroller: they are pictures of the text the field is really showing.
-  const sync = useCallback((): void => {
-    const box = field.current
-    if (box === null) return
-    const x = box.scrollLeft
-    const y = box.scrollTop
-    if (rows.current !== null) rows.current.style.transform = `translate(${-x}px, ${-y}px)`
-    if (numbers.current !== null) numbers.current.style.transform = `translateY(${-y}px)`
+  useEffect(() => {
+    const parent = host.current
+    if (parent === null) return
+    const mounted = new EditorView({
+      parent,
+      state: createState(
+        {
+          text,
+          path,
+          wrap: wrapped.current,
+          mode: 'editor',
+          label,
+          onChange: (value) => change.current(value),
+          onSave: () => save.current(),
+        },
+        seats.current,
+      ),
+    })
+    view.current = mounted
+    mounted.focus()
+    // The caret starts at the first line, not at the end: a file opened for
+    // editing is a file the reader is about to read, and `EditorState.create`
+    // would otherwise leave the selection at position 0 anyway — the explicit
+    // dispatch is for the scroll, which a long file would otherwise open at the
+    // bottom with.
+    mounted.dispatch({ selection: { anchor: 0 }, scrollIntoView: true })
+    return () => {
+      mounted.destroy()
+      view.current = null
+    }
+    // A fresh mount per file, keyed by the page (see `files.tsx`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A file opens at its first line, not at the caret the field would otherwise
-  // place at its end when React assigns the value.
-  useLayoutEffect(() => {
-    const box = field.current
-    if (box === null) return
-    box.setSelectionRange(0, 0)
-    box.scrollTop = 0
-    box.scrollLeft = 0
-    sync()
-  }, [sync])
+  // An external edit — a reload from disk, or a draft the page restored — is
+  // applied as one transaction so one ⌘Z undoes all of it. The echo of the
+  // reader's own typing is already in the document, so `text` matching what was
+  // last reported is the signal to do nothing.
+  useEffect(() => {
+    const mounted = view.current
+    if (mounted === null) return
+    const current = mounted.state.doc.toString()
+    if (current === text) return
+    mounted.dispatch({ changes: { from: 0, to: current.length, insert: text } })
+  }, [text])
 
-  // After a redraw the field may have clamped its own scroll offset (a deleted
-  // line shortens the text); the picture must follow that too.
-  useLayoutEffect(sync, [text, sync])
+  useEffect(() => {
+    const mounted = view.current
+    if (mounted === null) return
+    mounted.dispatch({ effects: seats.current.wrap.reconfigure(wrapExtension(wrap)) })
+  }, [wrap])
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-      event.preventDefault()
-      onSave()
-      return
-    }
-    if (event.key !== 'Tab' || event.shiftKey) return
-    event.preventDefault()
-    const box = event.currentTarget
-    box.setRangeText(INDENT, box.selectionStart, box.selectionEnd, 'end')
-    // The field already holds the inserted text; reporting its value keeps the
-    // controlled draft in step without moving the caret.
-    onChange(box.value)
-  }
-
-  return (
-    <div className="dsh-cf-edit" data-wrap={wrap ? '' : undefined}>
-      {/* The same ruler the preview draws, translated by the same vertical
-          offset, and hidden from assistive technology and from the pointer. */}
-      <div className="dsh-cf-edit-gutter" aria-hidden="true" style={gutter.style}>
-        {wrap ? (
-          <pre ref={numbers} className="dsh-cf-edit-numbers">
-            {Array.from({ length: painted.lineCount }, (_, index) => (
-              <span className="dsh-cf-gutter-number" key={index}>{index + 1}</span>
-            ))}
-          </pre>
-        ) : <pre ref={numbers} className="dsh-cf-edit-numbers">{gutter.text}</pre>}
-      </div>
-      <div className="dsh-cf-edit-pane">
-        {/* The row markup is this module's own output, built by `highlight.ts`:
-            every token was escaped there and the colours come from the theme
-            this plugin registered, never from the file. */}
-        <pre className="dsh-cf-code" aria-hidden="true">
-          <code ref={rows} dangerouslySetInnerHTML={{ __html: painted.html }} />
-        </pre>
-        <textarea
-          ref={field}
-          className="dsh-cf-edit-input"
-          aria-label={label}
-          value={text}
-          autoFocus
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          wrap={wrap ? 'soft' : 'off'}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={onKeyDown}
-          onScroll={sync}
-        />
-      </div>
-    </div>
-  )
+  return <div className="dsh-cf-source dsh-cf-source-edit" ref={host} />
 }

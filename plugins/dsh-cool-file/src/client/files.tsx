@@ -68,11 +68,12 @@ import {
 } from './api.js'
 
 import { CodePreview } from './code.js'
-import { CodeEditor, EDIT_HIGHLIGHT_CHARS } from './editor.js'
+import { CodeEditor } from './editor.js'
+import { MAX_PARSE_CHARS } from './grammar.js'
 import { ImageView } from './image.js'
 import { SIDE_BOUNDS, SIDE_STORE } from './layout.js'
 import type { Translate } from './locales.js'
-import { MarkdownPreview } from './markdown.js'
+import { MarkdownPreview, markdownShowsSource } from './markdown.js'
 import { FileMenu, TreeMenu, readMode, readWrap, writeMode, writeWrap, type FilesMode } from './mode.js'
 import { rawImageUrl } from './raw.js'
 import { RowDialog, type RowPrompt } from './row-dialog.js'
@@ -1958,10 +1959,21 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   // The text the editor would draw, once the file is open and readable; null
   // while it is still loading, or when it cannot be edited at all.
   const editorText = doc !== undefined && !doc.loading && doc.error === null ? draft ?? doc.text : null
-  // The editor redraws its rows on every keystroke. Past the budget that redraw
-  // would stall the field, so the rows go plain and the page says why, rather
-  // than leaving the reader to wonder where the colours went.
-  const plainEdit = editorText !== null && editorText.length > EDIT_HIGHLIGHT_CHARS
+  // Past the parse budget a file is drawn without a grammar: both pans keep
+  // their rows and their numbers and lose only the colours, and the notice above
+  // the body says which of the two reasons it is.
+  const plainEdit = editorText !== null && editorText.length > MAX_PARSE_CHARS
+
+  // Whether the body will be a CodeMirror surface. The answer decides who owns
+  // the scroll: a source pane's own `.cm-scroller` does, while a picture, a
+  // rendered document, and the source a document falls back to are page flow.
+  // It has to be computed here rather than inside the body, because the
+  // scrollport and the thing it holds would otherwise disagree on a frame.
+  const sourcePane =
+    !picturing &&
+    (editing ? doc !== undefined && !doc.loading && doc.error === null : kind !== 'markdown' || (
+      preview !== null && markdownShowsSource(preview.text, preview.partial === true)
+    ))
 
   // The header's line/size note follows the mode: the preview's page while
   // previewing, the whole document while editing, where the draft's own line
@@ -2197,21 +2209,21 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
             <PanelScroll
               className="dsh-cf-body"
               key={`${mode}:${selected}:${imageEpoch}`}
-              // The preview scrolls down; a long line is slid by the code block
-              // inside it, not by the page. The editor is the exception: its own
-              // field owns both axes and the artwork follows it, so the page must
-              // not be a scroll container there at all — a second, empty bar
-              // beside the field's would be one scroll gesture too many.
-              direction={editing ? 'none' : 'y'}
+              // A source pane is one CodeMirror surface whose `.cm-scroller`
+              // owns both axes, so the page must not scroll it too — a page bar
+              // beside it would be a second, empty one. Everything else the body
+              // can draw (a picture, a rendered document, and the notice a
+              // document falls back with) is page flow, and the page scrolls it.
+              direction={sourcePane ? 'none' : 'y'}
               barOpacity={PANEL_BAR_OPACITY}
               data-editor={editing ? '' : undefined}
               role="region"
               aria-label={t('preview.pane')}
-              // The preview holds nothing focusable, so the panel itself is the
-              // tab stop that lets the arrow keys scroll it. The editor does not
-              // get one: its field is already the stop, and a second one in front
-              // of it would only be a step to walk past.
-              tabIndex={editing ? undefined : 0}
+              // A rendered document holds nothing focusable, so the panel itself
+              // is the tab stop that lets the arrow keys scroll it. A source pane
+              // does not get one: CodeMirror's content is already a stop, and a
+              // second one in front of it would only be a step to walk past.
+              tabIndex={sourcePane ? undefined : 0}
             >
               {picturing ? (
                 <ImageView

@@ -111,21 +111,20 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## Shiki — included by dsh-cool-file
+## CodeMirror — included by dsh-cool-file
 
-`dsh-cool-file` bundles Shiki into `lib/client.js` to tokenise the Files
-preview: `@shikijs/core`, `@shikijs/langs` (the grammars the preview imports),
-`@shikijs/engine-javascript`, `@shikijs/primitive`, `@shikijs/types`,
-`@shikijs/themes`, together with `@shikijs/vscode-textmate` (Shiki's fork of
-Microsoft's tokenizer) and `hast-util-to-html` (Shiki's HTML serialiser) and
-their dependencies.
+`dsh-cool-file` bundles CodeMirror 6 into `lib/client.js` to draw both source
+pans of the Files tab: `@codemirror/state`, `@codemirror/view`,
+`@codemirror/commands`, `@codemirror/language`, `@codemirror/search`, the
+`@codemirror/lang-*` parsers behind the extension table, `@codemirror/legacy-modes`
+for the languages that have no Lezer parser, and the Lezer runtime they parse
+with (`@lezer/common`, `@lezer/highlight`, `@lezer/lr` and the per-language
+`@lezer/*` grammars), together with `style-mod` and `crelt` (CodeMirror's
+stylesheet and DOM helpers) and `w3c-keyname`.
 
 MIT License
 
-Copyright (c) 2021 Pine Wu
-Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
-Copyright (c) Microsoft Corporation (`@shikijs/vscode-textmate`)
-Copyright (c) Titus Wormer (`hast-util-to-html`)
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -144,3 +143,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
