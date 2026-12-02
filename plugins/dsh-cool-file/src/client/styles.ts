@@ -124,8 +124,27 @@ const FILES_CSS = [
   // target, where a file or a folder is created at the top of the workspace. Two
   // rows' worth of it is the difference between a strip that has to be hunted
   // and a place that can be aimed at.
+  //
+  // Each entry keeps 2px of air above it. The wash a hovered or selected row
+  // paints is a rounded pill, so two touching rows read as one taller block
+  // instead of two entries; the gap is what lets the pill keep its own edges.
+  //
+  // The space sits on the node wrapper, as `padding-block-start`, rather than as
+  // a `gap` on the lists. An open folder draws its children inside its own node
+  // (see `drawLevel`), so a column gap between siblings would separate a folder
+  // from the next row but leave its *first child* flush against the folder's own
+  // row. On the wrapper the same 2px reaches every entry, at every depth: above
+  // the first child of a branch, above the row that follows a closed branch, and
+  // above the row after a whole open subtree. `padding` rather than `margin`
+  // because the wrapper has no top border and would otherwise collapse the gap
+  // out through `.dsh-cf-children` — the space belongs inside the box that owns
+  // the entry.
+  //
+  // The last row carries no trailing space either way: the pane's bottom inset
+  // stays the one thing below the tree, which is what makes that area a
+  // right-click target for the workspace root.
   '.dsh-cf-list{flex:1 1 auto;min-height:0;padding:4px 6px 56px}',
-  '.dsh-cf-node{display:block}',
+  '.dsh-cf-node{display:block;padding-block-start:2px}',
   '.dsh-cf-row{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
   '.dsh-cf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
   '.dsh-cf-row[data-selected]{background:var(--dsw-alias-interactive-bg-active)}',
