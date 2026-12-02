@@ -8,13 +8,13 @@ English · [中文](./README.zh.md)
 
 ## Description
 
-DeepSeek Harness file plugin — adds a Files tab to the session tab bar that shows the file tree of the workspace, with basic file management, preview and editing.
+DeepSeek Harness file management plugin — manages the files of the corresponding workspace, with code preview/editing, media preview, and creating/deleting files and folders.
 
 ## Features
 
 - **Workspace file tree:** shows the file tree that matches the currently active session's workspace
-- **File management:** the file tree supports basic file management
-- **Preview and edit:** preview or edit a file, with syntax highlighting
+- **File management:** the file tree supports basic file management (create, delete)
+- **Preview and edit:** preview or edit a file, with syntax highlighting and media preview (images)
 
 ## Installation
 
