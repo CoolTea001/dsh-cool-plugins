@@ -37,9 +37,11 @@
  * ## What a `null` answer means
  *
  * A path this table does not name is plain text in both panes: no parser, no
- * colours. That is also what a very large file gets (see
- * {@link MAX_PARSE_CHARS}), because a parser that has to be thrown away a moment
- * later is not worth starting.
+ * colours. That is also what a file outside the parse budget gets (see
+ * {@link withinParseBudget}), because a parser that has to be thrown away a
+ * moment later is not worth starting — and the two reasons are cheap to tell
+ * apart: a path with no grammar, and a document whose size or line shape makes
+ * the tree not worth keeping.
  */
 
 import { LanguageSupport, StreamLanguage } from '@codemirror/language'
@@ -67,16 +69,69 @@ import { shell } from '@codemirror/legacy-modes/mode/shell'
 import { toml } from '@codemirror/legacy-modes/mode/toml'
 
 /**
- * Largest text either pane parses.
+ * Largest text either pane parses, in UTF-16 units.
  *
- * The editor needs a number of its own because it parses as it is typed: Lezer
- * is incremental, so a document of a few hundred kilobytes costs about a
- * millisecond to update, but a megabyte of minified JavaScript is a tree with
- * hundreds of thousands of nodes, and both the walk and the memory grow with it.
- * Past this size the rows keep their numbers and lose their colours, which is
- * the difference between a pane that opens and one that stalls the tab.
+ * Not a CodeMirror limit: the editor has none worth naming, and its incremental
+ * parser is happy with a document of this size. The number is the point past
+ * which this pane's own costs stop being invisible — a syntax tree of several
+ * hundred thousand nodes, kept for as long as the file is open — and it sits just
+ * under the two megabytes the editor is allowed to read, so a file that loads at
+ * all is normally a file that can be coloured.
  */
-export const MAX_PARSE_CHARS = 400_000
+export const MAX_PARSE_CHARS = 2_000_000
+
+/**
+ * Longest single line either pane parses, in UTF-16 units.
+ *
+ * The shape that actually hurts, and the reason this is not one number: CodeMirror
+ * virtualises by *line*, not by character, so a minified bundle is a handful of
+ * rows that each hold a whole file's worth of source. Measured on this plugin's
+ * own 1 MB `lib/client.js`: its longest row is 226,751 characters, which is one
+ * `.cm-line` with close to eight thousand spans inside it — a row that has to be
+ * laid out in full before anything can be painted. Ten thousand characters is
+ * beyond any line a person writes and well under that failing case, so a large
+ * file with ordinary rows keeps its colours while a bundle does not.
+ */
+export const MAX_PARSE_LINE = 10_000
+
+/**
+ * Whether the panes will build a grammar for this text.
+ *
+ * The one place both the pane and its notice ask, so the colours a reader sees
+ * and the sentence above them cannot disagree about the budget.
+ *
+ * @param text - the document the pane will draw.
+ * @returns whether it is inside the parse budget.
+ */
+export function withinParseBudget(text: string): boolean {
+  if (text.length > MAX_PARSE_CHARS) return false
+  // A text no longer than the line cap cannot hold a line past it, which is the
+  // common case and skips the walk below entirely.
+  if (text.length <= MAX_PARSE_LINE) return true
+  return !hasLineOver(text, MAX_PARSE_LINE)
+}
+
+/**
+ * Whether any line of the text is longer than a limit.
+ *
+ * Walks the newlines rather than splitting: the answer for a minified bundle is
+ * reached on its first row, and no array of every line is built on the way.
+ *
+ * @param text - the document to measure.
+ * @param limit - the longest line allowed.
+ * @returns whether at least one line exceeds the limit.
+ */
+function hasLineOver(text: string, limit: number): boolean {
+  let start = 0
+  while (start < text.length) {
+    const newline = text.indexOf('\n', start)
+    const end = newline === -1 ? text.length : newline
+    if (end - start > limit) return true
+    start = end + 1
+  }
+  return false
+}
+
 
 /** One language a workspace path can select. */
 export interface LanguageChoice {
@@ -250,16 +305,19 @@ function extensionKey(name: string): string | undefined {
 /**
  * The language a workspace path is drawn with.
  *
- * The size cap is checked first and answers plainly: a file too large to parse
- * must not build a language it will not use, which is why the answer can be
- * `plain` even when the path names a grammar.
+ * The budget is checked first and answers plainly: a file too large — or shaped
+ * so that one row is too long — must not build a language it will not use, which
+ * is why the answer can be `plain` even when the path names a grammar. A caller
+ * that has only the path still gets its grammar, which is what the table's own
+ * caller in this module relies on.
  *
  * @param path - the file's workspace path.
- * @param size - the text's length in UTF-16 units, or undefined to skip the cap.
+ * @param text - the document the pane will draw, when it is already known; the
+ *   budget is skipped when it is not.
  * @returns the language and the name it is known by.
  */
-export function languageOf(path: string, size?: number): LanguageChoice {
-  if (size !== undefined && size > MAX_PARSE_CHARS) return PLAIN
+export function languageOf(path: string, text?: string): LanguageChoice {
+  if (text !== undefined && !withinParseBudget(text)) return PLAIN
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
   const key = BY_NAME[name] ?? extensionKey(name)
   if (key === undefined) return PLAIN

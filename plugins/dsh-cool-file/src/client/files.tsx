@@ -70,7 +70,7 @@ import {
 
 import { CodePreview } from './code.js'
 import { CodeEditor } from './editor.js'
-import { MAX_PARSE_CHARS } from './grammar.js'
+import { withinParseBudget } from './grammar.js'
 import { ImageView } from './image.js'
 import { SIDE_BOUNDS, SIDE_STORE } from './layout.js'
 import type { Translate } from './locales.js'
@@ -2181,10 +2181,12 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   // The text the editor would draw, once the file is open and readable; null
   // while it is still loading, or when it cannot be edited at all.
   const editorText = doc !== undefined && !doc.loading && doc.error === null ? draft ?? doc.text : null
-  // Past the parse budget a file is drawn without a grammar: both pans keep
+  // Outside the parse budget a file is drawn without a grammar: both pans keep
   // their rows and their numbers and lose only the colours, and the notice above
-  // the body says which of the two reasons it is.
-  const plainEdit = editorText !== null && editorText.length > MAX_PARSE_CHARS
+  // the body says so. The budget is the grammar table's own answer rather than a
+  // second threshold here, which is what keeps the sentence and the pane honest
+  // about each other.
+  const plainEdit = editorText !== null && !withinParseBudget(editorText)
 
   // Whether the body will be a CodeMirror surface. The answer decides who owns
   // the scroll: a source pane's own `.cm-scroller` does, while a picture, a

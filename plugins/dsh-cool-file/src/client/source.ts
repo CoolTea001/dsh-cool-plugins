@@ -115,15 +115,17 @@ export function wrapExtension(wrap: boolean): Extension {
 /**
  * The grammar for one path, as an extension.
  *
- * The size cap lives in the grammar table, so a file past it answers with plain
- * text from the same call a small file answers a parser from.
+ * The parse budget lives in the grammar table, so a file outside it answers with
+ * plain text from the same call a small file answers a parser from. The text is
+ * passed rather than its length because the budget reads its shape as well as its
+ * size (see `withinParseBudget`).
  *
  * @param path - the workspace path.
- * @param size - the text's length in UTF-16 units.
+ * @param text - the document the surface will hold.
  * @returns the extension to seat.
  */
-export function languageExtensionFor(path: string, size: number): Extension {
-  return languageExtension(languageOf(path, size).language) as Extension
+export function languageExtensionFor(path: string, text: string): Extension {
+  return languageExtension(languageOf(path, text).language) as Extension
 }
 
 /**
@@ -149,7 +151,7 @@ function sharedExtensions(options: SourceOptions, seats: SourceSeats): Extension
     cmSourceHighlight,
     cmSourceTheme,
     EditorState.tabSize.of(2),
-    seats.language.of(languageExtensionFor(path, text.length)),
+    seats.language.of(languageExtensionFor(path, text)),
     seats.wrap.of(wrapExtension(wrap)),
   ]
 

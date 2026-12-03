@@ -108,7 +108,7 @@ const en = {
   'editor.stale': 'The file changed on disk since you opened it. Reload it to keep editing.',
   'editor.saveFailed': 'Could not save this file',
   'editor.reload': 'Reload',
-  'editor.plain': 'This file is large, so it is edited without syntax colours.',
+  'editor.plain': 'This file is large, or has a line too long, so it is drawn without syntax colours.',
 
   'error.read': 'Could not read this file',
 } satisfies Record<string, string>
@@ -209,7 +209,7 @@ export const zh: typeof en = {
   'editor.stale': '文件已在磁盘上发生变化，重新加载后可继续编辑。',
   'editor.saveFailed': '无法保存该文件',
   'editor.reload': '重新加载',
-  'editor.plain': '文件较大，编辑时不显示语法高亮。',
+  'editor.plain': '文件较大或含超长行，不显示语法高亮。',
 
   'error.read': '无法读取该文件',
 }
