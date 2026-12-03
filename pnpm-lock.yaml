@@ -23,6 +23,9 @@ importers:
 
   packages/icons:
     devDependencies:
+      '@deepseek-ai/dsh-client-ui-primitives':
+        specifier: 0.2.2-rc.3
+        version: 0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0

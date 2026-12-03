@@ -157,58 +157,6 @@ window.__ModuleLoader__.load({
 				...rest
 			});
 		}
-		// ../../packages/icons/src/icon.tsx
-		/**
-		* Draw an icon's root `<svg>`.
-		*
-		* Icons own their artwork: their fills, strokes and stroke widths sit on the
-		* children, not here. This wrapper owns only the contract every icon shares —
-		* the namespace, the square size, the decorative/accessible default — so a
-		* plugin-specific glyph can use it too without copying the root attributes.
-		*/
-		function IconBase({ size = 16, className, title, viewBox, children }) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
-				xmlns: "http://www.w3.org/2000/svg",
-				width: size,
-				height: size,
-				viewBox,
-				className,
-				role: title === void 0 ? void 0 : "img",
-				"aria-hidden": title === void 0 ? true : void 0,
-				focusable: "false",
-				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
-			});
-		}
-		// ../../packages/icons/src/chevron-down.tsx
-		function IconChevronDown(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "m6 9l6 6l6-6"
-				})
-			});
-		}
-		// ../../packages/icons/src/trash.tsx
-		function IconTrash(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M10 11v6m4-6v6m5-11v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
-				})
-			});
-		}
 		// src/client/api.ts
 		const BASE = "/dsh-cool-session/api";
 		/**
@@ -437,7 +385,7 @@ window.__ModuleLoader__.load({
 				separatorBefore: true,
 				icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 					className: "dsh-cs-menu-delete-icon",
-					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconTrash, {})
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconTrashOutlineRegular, {})
 				}),
 				onSelect: () => {
 					setMenuOpen(false);
@@ -512,6 +460,28 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/icon.tsx
+		/**
+		* Draw an icon's root `<svg>`.
+		*
+		* Icons own their artwork: their fills, strokes and stroke widths sit on the
+		* children, not here. This wrapper owns only the contract every icon shares —
+		* the namespace, the square size, the decorative/accessible default — so a
+		* plugin-specific glyph can use it too without copying the root attributes.
+		*/
+		function IconBase({ size = 16, className, title, viewBox, children }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
+				xmlns: "http://www.w3.org/2000/svg",
+				width: size,
+				height: size,
+				viewBox,
+				className,
+				role: title === void 0 ? void 0 : "img",
+				"aria-hidden": title === void 0 ? true : void 0,
+				focusable: "false",
+				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
+			});
+		}
 		// ../../packages/icons/src/archive.tsx
 		function IconArchive(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -530,6 +500,21 @@ window.__ModuleLoader__.load({
 						y: "3",
 						rx: "1"
 					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/chevron-down.tsx
+		function IconChevronDown(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m6 9l6 6l6-6"
 				})
 			});
 		}
@@ -2314,7 +2299,7 @@ window.__ModuleLoader__.load({
 				menuCtx.slots.inject("contextMenu.icon", () => menuCtx.slots.register({
 					name: "contextMenu.icon",
 					key: "dsh-cool-session.delete"
-				}, IconTrash));
+				}, _deepseek_ai_dsh_client_ui_primitives.IconTrashOutlineRegular));
 				menuCtx.effect(() => menuCtx.contextMenus.register({
 					id: "dsh-cool-session.delete",
 					target: "session",

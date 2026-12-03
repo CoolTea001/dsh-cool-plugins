@@ -165,13 +165,86 @@ input {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ui-primary) 18%, transparent);
 }
 
+/* The filters sit above the sheet, under the sticky header: the header keeps
+   the brand and search, and the collection/weight choice scrolls with the wall
+   it filters. The right edge answers how many icons the choice leaves. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.filters-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-count {
+  margin: 0;
+  color: var(--ui-text-dimmed);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--ui-border-accented);
+  border-radius: 10px;
+  background: var(--ui-bg-elevated);
+}
+
+.segment {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.segment:hover {
+  color: var(--ui-text-highlighted);
+}
+
+.segment[aria-pressed='true'] {
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+  box-shadow: 0 0 0 1px var(--ui-border-accented);
+}
+
+.segment:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--ui-primary) 25%, transparent);
+  outline-offset: 1px;
+}
+
 .content {
   position: relative;
   z-index: 1;
   width: 100%;
   max-width: 90rem;
   margin: 0 auto;
-  padding: 32px 32px 64px;
+  padding: 32px 24px 64px;
 }
 
 .sheet {
@@ -183,7 +256,7 @@ input {
 
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 0;
   /* Pull the first row/column outside the sheet so its overflow clipping keeps
      one hairline on every internal edge and leaves the outer edge to the sheet. */
@@ -239,6 +312,9 @@ input {
 }
 
 .icon-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -247,8 +323,10 @@ input {
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  /* The regular and medium weights share a long prefix ("Icon…Outline");
+     cutting both to one ellipsised line made the pair look like one icon. */
+  white-space: normal;
 }
 
 .icon-file {
@@ -257,11 +335,26 @@ input {
   overflow: hidden;
   color: var(--ui-text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.footnote {
+  margin: 16px 0 0;
+  color: var(--ui-text-dimmed);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.footnote code {
+  color: var(--ui-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .empty {
@@ -388,6 +481,7 @@ input {
 
 @media (prefers-reduced-motion: reduce) {
   .search input,
+  .segment,
   .icon-cell,
   .empty button {
     transition: none;

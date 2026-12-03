@@ -764,28 +764,6 @@ window.__ModuleLoader__.load({
 				...rest
 			});
 		}
-		// ../../packages/icons/src/icon.tsx
-		/**
-		* Draw an icon's root `<svg>`.
-		*
-		* Icons own their artwork: their fills, strokes and stroke widths sit on the
-		* children, not here. This wrapper owns only the contract every icon shares —
-		* the namespace, the square size, the decorative/accessible default — so a
-		* plugin-specific glyph can use it too without copying the root attributes.
-		*/
-		function IconBase({ size = 16, className, title, viewBox, children }) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
-				xmlns: "http://www.w3.org/2000/svg",
-				width: size,
-				height: size,
-				viewBox,
-				className,
-				role: title === void 0 ? void 0 : "img",
-				"aria-hidden": title === void 0 ? true : void 0,
-				focusable: "false",
-				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
-			});
-		}
 		// ../../packages/ui/src/layout/resize-handle.tsx
 		/**
 		* The one pointer gesture behind every resizable boundary in this repository.
@@ -2525,6 +2503,28 @@ window.__ModuleLoader__.load({
 			};
 			snapshots.set(repository, snapshot);
 			persist(repository, snapshot);
+		}
+		// ../../packages/icons/src/icon.tsx
+		/**
+		* Draw an icon's root `<svg>`.
+		*
+		* Icons own their artwork: their fills, strokes and stroke widths sit on the
+		* children, not here. This wrapper owns only the contract every icon shares —
+		* the namespace, the square size, the decorative/accessible default — so a
+		* plugin-specific glyph can use it too without copying the root attributes.
+		*/
+		function IconBase({ size = 16, className, title, viewBox, children }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
+				xmlns: "http://www.w3.org/2000/svg",
+				width: size,
+				height: size,
+				viewBox,
+				className,
+				role: title === void 0 ? void 0 : "img",
+				"aria-hidden": title === void 0 ? true : void 0,
+				focusable: "false",
+				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
+			});
 		}
 		// ../../packages/icons/src/alert-circle.tsx
 		function IconAlertCircle(props) {
