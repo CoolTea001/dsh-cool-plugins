@@ -41,7 +41,9 @@
  * {@link withinParseBudget}), because a parser that has to be thrown away a
  * moment later is not worth starting — and the two reasons are cheap to tell
  * apart: a path with no grammar, and a document whose size or line shape makes
- * the tree not worth keeping.
+ * the tree not worth keeping. Neither pane says which one it was: a document
+ * that opens and reads is not a document that needs a caption about its
+ * renderer.
  */
 
 import { LanguageSupport, StreamLanguage } from '@codemirror/language'
@@ -78,7 +80,7 @@ import { toml } from '@codemirror/legacy-modes/mode/toml'
  * under the two megabytes the editor is allowed to read, so a file that loads at
  * all is normally a file that can be coloured.
  */
-export const MAX_PARSE_CHARS = 2_000_000
+const MAX_PARSE_CHARS = 2_000_000
 
 /**
  * Longest single line either pane parses, in UTF-16 units.
@@ -92,18 +94,19 @@ export const MAX_PARSE_CHARS = 2_000_000
  * beyond any line a person writes and well under that failing case, so a large
  * file with ordinary rows keeps its colours while a bundle does not.
  */
-export const MAX_PARSE_LINE = 10_000
+const MAX_PARSE_LINE = 10_000
 
 /**
  * Whether the panes will build a grammar for this text.
  *
- * The one place both the pane and its notice ask, so the colours a reader sees
- * and the sentence above them cannot disagree about the budget.
+ * The one answer `languageOf` uses, so the two rules below cannot be read as
+ * separate limits: a document that fails either one is plain text, and a caller
+ * never has to restate the thresholds to find out which.
  *
  * @param text - the document the pane will draw.
  * @returns whether it is inside the parse budget.
  */
-export function withinParseBudget(text: string): boolean {
+function withinParseBudget(text: string): boolean {
   if (text.length > MAX_PARSE_CHARS) return false
   // A text no longer than the line cap cannot hold a line past it, which is the
   // common case and skips the walk below entirely.

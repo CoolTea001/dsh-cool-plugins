@@ -227,10 +227,6 @@ const FILES_CSS = [
   '.dsh-cf-mode{flex:none;display:inline-flex}',
   '.dsh-cf-mode-trigger svg{display:block;opacity:.85}',
   '.dsh-cf-mode-trigger[aria-expanded=true] svg{opacity:1}',
-  // A failed save is a notice above the body, not a replacement for it: the
-  // draft is still there, and the reader decides whether to reload.
-  '.dsh-cf-save-error{flex:none;display:flex;align-items:center;gap:10px;margin:8px 16px 0;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-error-primary);font-size:11.5px}',
-  '.dsh-cf-save-error-text{flex:1 1 auto;min-width:0}',
   '.dsh-cf-link{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer}',
   // The name and delete questions the row menu opens.
   //
@@ -287,9 +283,34 @@ const FILES_CSS = [
   // component's (`direction="none"` for both source pans), so declaring
   // `overflow` here would compete with its own rule for no gain.
   '.dsh-cf-body{flex:1 1 auto;min-height:0}',
-  // A file the grammar table does not name, or one past the parse budget, is
-  // drawn without colours rather than refused: the rows keep their numbers and
-  // wear the plain foreground. The note above it says which case it is.
+  // The body and the messages floating over it share this box, which is the
+  // positioning context for the messages. Keeping the two together is what lets
+  // a message sit a fixed distance from the body's top edge without either side
+  // knowing the header's height: the wrapper starts where the body starts.
+  '.dsh-cf-body-wrap{position:relative;flex:1 1 auto;display:flex;flex-direction:column;min-height:0}',
+  // The message stack. It is a column centred over the body, so a second message
+  // pushes the first one up rather than covering it, and it takes no pointer
+  // events itself: only the pills do, so the code behind the gaps stays clickable.
+  '.dsh-cf-messages{position:absolute;top:10px;left:50%;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);pointer-events:none}',
+  // One message. It floats rather than taking a row because it describes the
+  // view, not the document: in the flow it would push the file's first line and
+  // its scroll position down, and read as a heading the document does not have.
+  // The elevation is the menu's, so it reads as a layer above the text.
+  '.dsh-cf-message{pointer-events:auto;display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 6px 6px 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11.5px;line-height:1.45;box-shadow:var(--dsw-shadow-lv2,0 2px 10px rgba(0,0,0,.12))}',
+  // A refusal keeps the surface quiet and colours only the words, so the pill
+  // still belongs to the same family as the informational one.
+  '.dsh-cf-message-error{color:var(--dsw-alias-state-error-primary)}',
+  '.dsh-cf-message-icon{flex:none}',
+  '.dsh-cf-message-text{min-width:0}',
+  '.dsh-cf-message-action{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-weight:600;cursor:pointer}',
+  '.dsh-cf-message-action:hover{text-decoration:underline}',
+  '.dsh-cf-message-action:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;border-radius:3px}',
+  '.dsh-cf-message-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}',
+  '.dsh-cf-message-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+  '.dsh-cf-message-close:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+  // The one strip that still sits in the body's flow: the Markdown renderer's
+  // own fallback (see `markdown.tsx`), which is drawn inside the rendered pane
+  // rather than above it. Everything else about the view floats.
   '.dsh-cf-truncated{flex:none;margin:8px 16px 0;padding:6px 10px;border-radius:5px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px}',
   // The image pane. A picture is drawn at its own proportions inside a
   // scrollport rather than cropped to fill the frame: a tall screenshot has to

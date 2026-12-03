@@ -117,8 +117,8 @@ export function wrapExtension(wrap: boolean): Extension {
  *
  * The parse budget lives in the grammar table, so a file outside it answers with
  * plain text from the same call a small file answers a parser from. The text is
- * passed rather than its length because the budget reads its shape as well as its
- * size (see `withinParseBudget`).
+ * passed rather than its length because the budget reads its shape as well as
+ * its size.
  *
  * @param path - the workspace path.
  * @param text - the document the surface will hold.

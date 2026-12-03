@@ -70,8 +70,8 @@ import {
 
 import { CodePreview } from './code.js'
 import { CodeEditor } from './editor.js'
-import { withinParseBudget } from './grammar.js'
 import { ImageView } from './image.js'
+import { Message } from './message.js'
 import { SIDE_BOUNDS, SIDE_STORE } from './layout.js'
 import type { Translate } from './locales.js'
 import { MarkdownPreview, markdownShowsSource } from './markdown.js'
@@ -664,7 +664,17 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   const savingRef = useRef(false)
   /** A save the reader asked for while one was already in flight. */
   const [pendingSave, setPendingSave] = useState(false)
-  const [saveError, setSaveError] = useState<{ readonly text: string; readonly stale: boolean } | null>(null)
+  /**
+   * The last refused write, with the Host's own reason.
+   *
+   * The id is what a dismissal is keyed by: a second ⌘S that fails again is a
+   * new event, and the sentence should come back rather than stay closed.
+   */
+  const [saveError, setSaveError] = useState<{
+    readonly reason: string
+    readonly stale: boolean
+    readonly id: number
+  } | null>(null)
   /** Guards the preview against an answer for a file that is no longer selected. */
   const previewToken = useRef(0)
   /** Guards an editor read against an answer for a tree that is no longer shown. */
@@ -1057,9 +1067,27 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
    * A link the page could not follow, worded for the reader.
    *
    * Cleared by any open: the notice belongs to the click that produced it, not to
-   * the document behind it.
+   * the document behind it. The id has the same job as the save error's — the
+   * same dead link clicked twice is two events, and the second one speaks again.
    */
-  const [linkError, setLinkError] = useState<string | null>(null)
+  const [linkError, setLinkError] = useState<{ readonly text: string; readonly id: number } | null>(null)
+
+  /** The next identity a notice takes; only ever compared, never displayed. */
+  const noticeSeq = useRef(0)
+
+  /**
+   * The notices the reader has closed, by the event each one describes.
+   *
+   * Three identities of three kinds on purpose. The page notice belongs to a
+   * file, so a different file says it again; the two failures belong to one
+   * attempt, so a repeat of the same action says it again. A boolean per notice
+   * would make "closed" a preference the reader never chose.
+   */
+  const [dismissed, setDismissed] = useState<{
+    readonly truncated: string | null
+    readonly missing: number | null
+    readonly save: number | null
+  }>({ truncated: null, missing: null, save: null })
 
   // `toggleDirectory` is declared below, after the effects that reset the tree;
   // a ref keeps this callback off that ordering without making it depend on a
@@ -1101,7 +1129,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
         // replacing a rendered document with an error over it would lose their
         // place for a dead link.
         if (entry === undefined) {
-          setLinkError(t('preview.missing'))
+          setLinkError({ text: t('preview.missing'), id: ++noticeSeq.current })
           return
         }
       }
@@ -1304,8 +1332,11 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
       setSaving(false)
       if (payload.ok !== true) {
         setSaveError({
-          text: payload.reason === 'stale' ? t('editor.stale') : (payload.error ?? t('editor.saveFailed')),
+          // The Host words its own refusal; only the frame around it is this
+          // page's, so a reason the page never anticipated still reads.
+          reason: payload.reason === 'stale' ? t('editor.stale') : (payload.error ?? t('editor.saveUnknown')),
           stale: payload.reason === 'stale',
+          id: ++noticeSeq.current,
         })
         // A refused write wrote nothing, so a queued request has no new token to
         // quote: asking again would be refused the same way. The reader decides.
@@ -2178,16 +2209,6 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   // Whether the pane draws the file as a picture rather than as source. SVG
   // answers yes in preview mode and no in editor mode, where its markup is shown.
   const picturing = isPictureKind(kind) && !(kind === 'svg' && effectiveMode === 'editor')
-  // The text the editor would draw, once the file is open and readable; null
-  // while it is still loading, or when it cannot be edited at all.
-  const editorText = doc !== undefined && !doc.loading && doc.error === null ? draft ?? doc.text : null
-  // Outside the parse budget a file is drawn without a grammar: both pans keep
-  // their rows and their numbers and lose only the colours, and the notice above
-  // the body says so. The budget is the grammar table's own answer rather than a
-  // second threshold here, which is what keeps the sentence and the pane honest
-  // about each other.
-  const plainEdit = editorText !== null && !withinParseBudget(editorText)
-
   // Whether the body will be a CodeMirror surface. The answer decides who owns
   // the scroll: a source pane's own `.cm-scroller` does, while a picture, a
   // rendered document, and the source a document falls back to are page flow.
@@ -2237,6 +2258,28 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
     picturing && entrySize !== undefined && entrySize > IMAGE_MAX_BYTES
       ? t('preview.imageTooLarge', { size: formatSize(IMAGE_MAX_BYTES) })
       : undefined
+
+  // What the pane has to say about itself, as the messages that float over the
+  // body. Each is null when it does not apply *or* when the reader closed it; the
+  // identities they carry are what the dismissals are compared against.
+  //
+  // The page notice is the one fact about the preview's own reach: the Host
+  // handed over the first page of the file, and the rest is not in the pane. A
+  // rendered document reports its own partial read instead (see `markdown.tsx`),
+  // and the editor always holds the whole file, so neither gets this one.
+  const pageNotice =
+    !editing &&
+    kind !== 'markdown' &&
+    selected !== null &&
+    preview !== null &&
+    preview.eof === false &&
+    dismissed.truncated !== selected
+      ? { id: selected, count: preview.lines }
+      : null
+  /** The dead link the reader just followed, unless they have closed it. */
+  const missingNotice = linkError !== null && dismissed.missing !== linkError.id ? linkError : null
+  /** The refused write, with the Host's reason, unless the reader has closed it. */
+  const saveNotice = saveError !== null && dismissed.save !== saveError.id ? saveError : null
 
   return (
     <div
@@ -2474,102 +2517,113 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
               />
             </header>
 
-            {/* The source view's page notice. A rendered document is a page, so it
-                reports its own partial read (see `markdown.tsx`) instead. */}
-            {!editing && kind !== 'markdown' && preview !== null && preview.eof === false ? (
-              <div className="dsh-cf-truncated">{t('preview.truncated', { count: preview.lines })}</div>
-            ) : null}
+            {/* The body and the messages that float over it share this box, which
+                is what lets a message sit a fixed distance from the body's top
+                edge without either side knowing the header's height. The
+                messages are out of the flow on purpose: a sentence about the
+                page must not push the page's rows down. */}
+            <div className="dsh-cf-body-wrap">
+              {/* Keyed by the mode and the file: a new subject starts at its first
+                  line, rather than wherever the previous one left its scroller. An
+                  image also carries the refresh epoch, because the browser fetches
+                  a picture by address and would otherwise keep the cached one.
 
-            {plainEdit ? <div className="dsh-cf-truncated">{t('editor.plain')}</div> : null}
-
-            {linkError === null ? null : (
-              <div className="dsh-cf-truncated" role="alert">
-                {linkError}
-              </div>
-            )}
-
-            {saveError === null ? null : (
-              <div className="dsh-cf-save-error" role="alert">
-                <span className="dsh-cf-save-error-text">{saveError.text}</span>
-                {saveError.stale ? (
-                  <button type="button" className="dsh-cf-link" onClick={reloadDocument}>
-                    {t('editor.reload')}
-                  </button>
-                ) : null}
-              </div>
-            )}
-
-            {/* Keyed by the mode and the file: a new subject starts at its first
-                line, rather than wherever the previous one left its scroller. An
-                image also carries the refresh epoch, because the browser fetches
-                a picture by address and would otherwise keep the cached one.
-
-                The More menu switches how this one pane draws the file rather
-                than selecting a tab panel, so the pane names itself. Without a
-                name, a scroll region a keyboard reader lands in would only
-                announce "region". */}
-            <PanelScroll
-              className="dsh-cf-body"
-              key={`${mode}:${selected}:${imageEpoch}`}
-              // A source pane is one CodeMirror surface whose `.cm-scroller`
-              // owns both axes, so the page must not scroll it too — a page bar
-              // beside it would be a second, empty one. Everything else the body
-              // can draw (a picture, a rendered document, and the notice a
-              // document falls back with) is page flow, and the page scrolls it.
-              direction={sourcePane ? 'none' : 'y'}
-              barOpacity={PANEL_BAR_OPACITY}
-              data-editor={editing ? '' : undefined}
-              role="region"
-              aria-label={t('preview.pane')}
-              // A rendered document holds nothing focusable, so the panel itself
-              // is the tab stop that lets the arrow keys scroll it. A source pane
-              // does not get one: CodeMirror's content is already a stop, and a
-              // second one in front of it would only be a step to walk past.
-              tabIndex={sourcePane ? undefined : 0}
-            >
-              {picturing ? (
-                <ImageView
-                  // The epoch rides in the address as well as the key: a remount
-                  // alone trusts the raw route's `no-store` header, while a new
-                  // address is a request the browser cannot answer from cache.
-                  src={imageUrl(selected, sessionId, imageEpoch)}
-                  alt={baseName(selected)}
-                  refusal={imageRefusal}
-                  t={t}
-                />
-              ) : editing ? (
-                doc === undefined || doc.loading ? (
-                  <div className="dsh-cf-note">{t('editor.loading')}</div>
-                ) : doc.error !== null ? (
-                  <div className="dsh-cf-error">{doc.error}</div>
-                ) : (
-                  <CodeEditor
-                    text={draft ?? doc.text}
+                  The More menu switches how this one pane draws the file rather
+                  than selecting a tab panel, so the pane names itself. Without a
+                  name, a scroll region a keyboard reader lands in would only
+                  announce "region". */}
+              <PanelScroll
+                className="dsh-cf-body"
+                key={`${mode}:${selected}:${imageEpoch}`}
+                // A source pane is one CodeMirror surface whose `.cm-scroller`
+                // owns both axes, so the page must not scroll it too — a page bar
+                // beside it would be a second, empty one. Everything else the body
+                // can draw (a picture, a rendered document, and the notice a
+                // document falls back with) is page flow, and the page scrolls it.
+                direction={sourcePane ? 'none' : 'y'}
+                barOpacity={PANEL_BAR_OPACITY}
+                data-editor={editing ? '' : undefined}
+                role="region"
+                aria-label={t('preview.pane')}
+                // A rendered document holds nothing focusable, so the panel itself
+                // is the tab stop that lets the arrow keys scroll it. A source pane
+                // does not get one: CodeMirror's content is already a stop, and a
+                // second one in front of it would only be a step to walk past.
+                tabIndex={sourcePane ? undefined : 0}
+              >
+                {picturing ? (
+                  <ImageView
+                    // The epoch rides in the address as well as the key: a remount
+                    // alone trusts the raw route's `no-store` header, while a new
+                    // address is a request the browser cannot answer from cache.
+                    src={imageUrl(selected, sessionId, imageEpoch)}
+                    alt={baseName(selected)}
+                    refusal={imageRefusal}
+                    t={t}
+                  />
+                ) : editing ? (
+                  doc === undefined || doc.loading ? (
+                    <div className="dsh-cf-note">{t('editor.loading')}</div>
+                  ) : doc.error !== null ? (
+                    <div className="dsh-cf-error">{doc.error}</div>
+                  ) : (
+                    <CodeEditor
+                      text={draft ?? doc.text}
+                      path={selected}
+                      wrap={wrap}
+                      onChange={editDocument}
+                      onSave={save}
+                      label={selected}
+                    />
+                  )
+                ) : fileLoading ? (
+                  <div className="dsh-cf-note">{t('preview.loading')}</div>
+                ) : fileError !== null ? (
+                  <div className="dsh-cf-error">{fileError}</div>
+                ) : preview === null ? null : kind === 'markdown' ? (
+                  <MarkdownPreview
+                    text={preview.text}
                     path={selected}
                     wrap={wrap}
-                    onChange={editDocument}
-                    onSave={save}
-                    label={selected}
+                    sessionId={sessionId}
+                    partial={preview.partial === true}
+                    onOpenFile={openDocumentAt}
+                    t={t}
                   />
-                )
-              ) : fileLoading ? (
-                <div className="dsh-cf-note">{t('preview.loading')}</div>
-              ) : fileError !== null ? (
-                <div className="dsh-cf-error">{fileError}</div>
-              ) : preview === null ? null : kind === 'markdown' ? (
-                <MarkdownPreview
-                  text={preview.text}
-                  path={selected}
-                  wrap={wrap}
-                  sessionId={sessionId}
-                  partial={preview.partial === true}
-                  onOpenFile={openDocumentAt}
-                  t={t}
-                />
-              ) : (
-                <CodePreview text={preview.text} path={selected} wrap={wrap} line={revealLine} />
-              )}
-            </PanelScroll>
+                ) : (
+                  <CodePreview text={preview.text} path={selected} wrap={wrap} line={revealLine} />
+                )}
+              </PanelScroll>
+
+              {/* Errors first, then the page's own fact: what the reader tried
+                  to do and failed outranks what the pane chose not to draw. */}
+              <div className="dsh-cf-messages">
+                {saveNotice === null ? null : (
+                  <Message
+                    tone="error"
+                    text={t('editor.saveFailedWith', { reason: saveNotice.reason })}
+                    action={saveNotice.stale ? { label: t('editor.reload'), onClick: reloadDocument } : undefined}
+                    dismissLabel={t('notice.dismiss')}
+                    onDismiss={() => setDismissed((current) => ({ ...current, save: saveNotice.id }))}
+                  />
+                )}
+                {missingNotice === null ? null : (
+                  <Message
+                    tone="error"
+                    text={missingNotice.text}
+                    dismissLabel={t('notice.dismiss')}
+                    onDismiss={() => setDismissed((current) => ({ ...current, missing: missingNotice.id }))}
+                  />
+                )}
+                {pageNotice === null ? null : (
+                  <Message
+                    text={t('preview.truncated', { count: pageNotice.count })}
+                    dismissLabel={t('notice.dismiss')}
+                    onDismiss={() => setDismissed((current) => ({ ...current, truncated: pageNotice.id }))}
+                  />
+                )}
+              </div>
+            </div>
           </>
         )}
       </section>

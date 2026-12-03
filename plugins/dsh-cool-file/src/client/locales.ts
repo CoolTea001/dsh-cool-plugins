@@ -82,7 +82,7 @@ const en = {
   'preview.pane': 'File contents',
   'preview.loading': 'Reading file…',
   'preview.lines': '{count} lines',
-  'preview.truncated': 'Showing the first {count} lines; the file continues.',
+  'preview.truncated': 'Content beyond the first {count} lines is hidden.',
   'preview.imageLoading': 'Loading image…',
   'preview.imageFailed': 'Could not load this image',
   'preview.imageTooLarge': 'This image is larger than {size}, so it cannot be previewed.',
@@ -93,7 +93,7 @@ const en = {
   'preview.markdownLarge': 'This document is too large to render, so it is shown as source.',
   'preview.markdownPartial': 'Only the beginning of this document could be read, so it is shown as source.',
   'preview.notText': 'This is not a UTF-8 text file.',
-  'preview.missing': 'This file no longer exists.',
+  'preview.missing': 'This file does not exist.',
 
   'markdown.copy': 'Copy',
   'markdown.copied': 'Copied',
@@ -106,9 +106,11 @@ const en = {
   'editor.missing': 'This file no longer exists.',
   'editor.unsaved': 'Unsaved changes',
   'editor.stale': 'The file changed on disk since you opened it. Reload it to keep editing.',
-  'editor.saveFailed': 'Could not save this file',
+  'editor.saveFailedWith': 'Could not save: {reason}',
+  'editor.saveUnknown': 'unknown reason',
   'editor.reload': 'Reload',
-  'editor.plain': 'This file is large, or has a line too long, so it is drawn without syntax colours.',
+
+  'notice.dismiss': 'Dismiss this notice',
 
   'error.read': 'Could not read this file',
 } satisfies Record<string, string>
@@ -183,7 +185,7 @@ export const zh: typeof en = {
   'preview.pane': '文件内容',
   'preview.loading': '正在读取文件…',
   'preview.lines': '{count} 行',
-  'preview.truncated': '仅显示前 {count} 行，文件还有更多内容。',
+  'preview.truncated': '已隐藏超出 {count} 行之外的内容',
   'preview.imageLoading': '正在加载图片…',
   'preview.imageFailed': '无法加载该图片',
   'preview.imageTooLarge': '图片超过 {size}，无法预览。',
@@ -194,7 +196,7 @@ export const zh: typeof en = {
   'preview.markdownLarge': '文档过大，无法渲染，因此以源文本显示。',
   'preview.markdownPartial': '文档只读取到开头部分，因此以源文本显示。',
   'preview.notText': '该文件不是 UTF-8 文本。',
-  'preview.missing': '文件已不存在。',
+  'preview.missing': '文件不存在',
 
   'markdown.copy': '复制',
   'markdown.copied': '已复制',
@@ -207,9 +209,11 @@ export const zh: typeof en = {
   'editor.missing': '文件已不存在。',
   'editor.unsaved': '未保存',
   'editor.stale': '文件已在磁盘上发生变化，重新加载后可继续编辑。',
-  'editor.saveFailed': '无法保存该文件',
+  'editor.saveFailedWith': '无法保存：{reason}',
+  'editor.saveUnknown': '未知原因',
   'editor.reload': '重新加载',
-  'editor.plain': '文件较大或含超长行，不显示语法高亮。',
+
+  'notice.dismiss': '关闭提示',
 
   'error.read': '无法读取该文件',
 }
