@@ -218,16 +218,34 @@ export const cmSourceTheme = EditorView.theme(
       caretColor: 'var(--dsw-alias-brand-primary)',
     },
     '.cm-line': { padding: '0' },
-    // The ruler is the pane's own: no fill, no border, tabular digits, and the
-    // secondary label colour at the opacity the tree's quiet text uses.
+    // The ruler is the pane's own: tabular digits, and the secondary label
+    // colour at the quiet tone the tree's text uses.
+    //
+    // It is a frosted strip rather than a bare column. CodeMirror's gutter is a
+    // sticky overlay inside the scroller — `position:sticky`, `z-index:200` —
+    // not a column beside the content, so a long row scrolled sideways passes
+    // *under* the numbers. A transparent ruler let the two paint on top of each
+    // other until neither could be read. The strip therefore carries a material
+    // of its own: a scrim in the `layer-2` token, over a backdrop blur, so what
+    // passes beneath becomes texture instead of a second line of text.
+    //
+    // There is deliberately no element `opacity` on the strip. It would fade the
+    // scrim along with the digits — a 0.55 `opacity` leaves a 45% hole in a
+    // frosted pane — and the rows would ghost back through. The quiet tone lives
+    // in the digits' colour instead.
+    //
+    // `layer-2` is the token to build the scrim from because it is the one
+    // surface token the wallpaper hand-off does not clear: the strip keeps its
+    // material whether or not a theme's image is behind the page.
     '.cm-gutters': {
-      backgroundColor: 'transparent',
+      backgroundColor: 'color-mix(in srgb, var(--dsw-alias-bg-layer-2) 20%, transparent)',
+      WebkitBackdropFilter: 'blur(10px)',
+      backdropFilter: 'blur(10px)',
       border: 'none',
-      color: 'var(--dsw-alias-label-secondary)',
-      opacity: '0.55',
+      color: 'color-mix(in srgb, var(--dsw-alias-label-secondary) 55%, transparent)',
     },
-    '.cm-gutterElement': { padding: '0 8px 0 0', fontVariantNumeric: 'tabular-nums' },
-    '.cm-lineNumbers .cm-gutterElement': { minWidth: '0' },
+    '.cm-gutterElement': { fontVariantNumeric: 'tabular-nums' },
+    '.cm-lineNumbers .cm-gutterElement': { minWidth: '0', padding: '0 4px' },
     // The active line is marked in the ruler and not in the text: a wash behind
     // the row would fight the wallpaper and the selection both.
     '.cm-activeLine': { backgroundColor: 'transparent' },
