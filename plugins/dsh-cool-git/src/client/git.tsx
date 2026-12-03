@@ -2603,8 +2603,6 @@ function SettingsDialog(props: {
   const [selection, setSelection] = useState<MessageModel | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
-  /** Where the picker's overlay scrollbar sits, or null when the list fits. */
-  const [thumb, setThumb] = useState<{ readonly top: number; readonly height: number } | null>(null)
   const [collapsed, setCollapsed] = useState<readonly string[]>([])
   const [effortOpen, setEffortOpen] = useState<string | null>(null)
   const [effortLists, setEffortLists] = useState<Readonly<Record<string, readonly string[]>>>({})
@@ -2634,6 +2632,8 @@ function SettingsDialog(props: {
   const modelField = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
+  /** The overlay scrollbar drawn over the list's rows; styled imperatively. */
+  const thumbRef = useRef<HTMLSpanElement | null>(null)
   /** Model keys whose effort list has been asked for, so one row asks once. */
   const effortsAsked = useRef<Set<string>>(new Set())
 
@@ -2710,30 +2710,46 @@ function SettingsDialog(props: {
    * gutter of its own. The thumb drawn here is the same bar, overlaid on the rows'
    * own padding instead, so the layout is the same width whether the catalog
    * overflows or not. It is measured from the scrollport itself, which is why it
-   * is re-read on every render that can change the rows (search, folding, a
-   * loaded catalog) as well as on every scroll.
+   * is re-read on every scroll and after every change to the rows (search,
+   * folding, a loaded catalog).
+   *
+   * The result is written straight to the element rather than kept in React state.
+   * The thumb is a pure function of the list's own geometry, so a state copy has to
+   * be re-measured after every render — including the render that write itself
+   * causes. A scrollport whose content and viewport shrink by different amounts
+   * (search narrows a long catalog while the browser keeps the scroll position
+   * stable) can answer with a different pair of numbers on each pass, and a
+   * `useLayoutEffect` that runs on every render and calls `setState` then loops
+   * until React gives up with "Maximum update depth exceeded". Two style
+   * properties cannot start a render, so measuring can never re-arm itself.
    */
   const measureThumb = useCallback((): void => {
     const list = listRef.current
-    if (list === null) return
+    const thumb = thumbRef.current
+    if (list === null || thumb === null) return
     const { scrollTop, scrollHeight, clientHeight } = list
     if (scrollHeight <= clientHeight + 1) {
-      setThumb(current => (current === null ? current : null))
+      if (thumb.style.display !== 'none') thumb.style.display = 'none'
       return
     }
     const height = Math.max(PICKER_THUMB_MIN, Math.round((clientHeight / scrollHeight) * clientHeight))
     const top = Math.round((scrollTop / (scrollHeight - clientHeight)) * (clientHeight - height))
-    setThumb(current => (current !== null && current.top === top && current.height === height
-      ? current
-      : { top, height }))
+    thumb.style.display = ''
+    thumb.style.top = `${top}px`
+    thumb.style.height = `${height}px`
   }, [])
 
   // The rows move without the list firing a scroll event — a fold, a search, a
   // catalog that just arrived — so the thumb is re-placed after those renders too.
-  // It sets state only when the answer changed, which ends the loop.
+  // The dependencies name exactly what changes the rows, and the effect itself
+  // writes no state: nothing it does can make it run again, which is what keeps a
+  // scrollport that reports shifting geometry from turning into an update loop.
   useLayoutEffect(() => {
-    if (pickerOpen) measureThumb()
-  })
+    if (!pickerOpen) return
+    measureThumb()
+    window.addEventListener('resize', measureThumb)
+    return () => window.removeEventListener('resize', measureThumb)
+  }, [pickerOpen, measureThumb, query, collapsed, groups])
 
   // What the platform's position hook cannot know: how wide the field made the
   // panel, how much room its list may take, which side of the field has room,
@@ -3172,15 +3188,15 @@ function SettingsDialog(props: {
                           ? <p className="dsh-cg-settings-picker-empty">{t('settings.searchEmpty')}</p>
                           : null}
                         </div>
-                        {thumb === null
-                          ? null
-                          : (
-                            <span
-                              className="dsh-cg-settings-picker-thumb"
-                              style={{ top: thumb.top, height: thumb.height }}
-                              aria-hidden="true"
-                            />
-                          )}
+                        {/* Always mounted and styled by `measureThumb`: the thumb's
+                            presence is geometry, not a render decision. It starts
+                            empty and invisible (no content, no height) and the
+                            layout effect places it before the first paint. */}
+                        <span
+                          ref={thumbRef}
+                          className="dsh-cg-settings-picker-thumb"
+                          aria-hidden="true"
+                        />
                       </div>
                     </div>,
                     document.body,

@@ -5573,8 +5573,6 @@ window.__ModuleLoader__.load({
 			const [selection, setSelection] = (0, react.useState)(null);
 			const [pickerOpen, setPickerOpen] = (0, react.useState)(false);
 			const [query, setQuery] = (0, react.useState)("");
-			/** Where the picker's overlay scrollbar sits, or null when the list fits. */
-			const [thumb, setThumb] = (0, react.useState)(null);
 			const [collapsed, setCollapsed] = (0, react.useState)([]);
 			const [effortOpen, setEffortOpen] = (0, react.useState)(null);
 			const [effortLists, setEffortLists] = (0, react.useState)({});
@@ -5593,6 +5591,8 @@ window.__ModuleLoader__.load({
 			const modelField = (0, react.useRef)(null);
 			const panelRef = (0, react.useRef)(null);
 			const listRef = (0, react.useRef)(null);
+			/** The overlay scrollbar drawn over the list's rows; styled imperatively. */
+			const thumbRef = (0, react.useRef)(null);
 			/** Model keys whose effort list has been asked for, so one row asks once. */
 			const effortsAsked = (0, react.useRef)(/* @__PURE__ */ new Set());
 			(0, react.useEffect)(() => {
@@ -5661,27 +5661,46 @@ window.__ModuleLoader__.load({
 			* gutter of its own. The thumb drawn here is the same bar, overlaid on the rows'
 			* own padding instead, so the layout is the same width whether the catalog
 			* overflows or not. It is measured from the scrollport itself, which is why it
-			* is re-read on every render that can change the rows (search, folding, a
-			* loaded catalog) as well as on every scroll.
+			* is re-read on every scroll and after every change to the rows (search,
+			* folding, a loaded catalog).
+			*
+			* The result is written straight to the element rather than kept in React state.
+			* The thumb is a pure function of the list's own geometry, so a state copy has to
+			* be re-measured after every render — including the render that write itself
+			* causes. A scrollport whose content and viewport shrink by different amounts
+			* (search narrows a long catalog while the browser keeps the scroll position
+			* stable) can answer with a different pair of numbers on each pass, and a
+			* `useLayoutEffect` that runs on every render and calls `setState` then loops
+			* until React gives up with "Maximum update depth exceeded". Two style
+			* properties cannot start a render, so measuring can never re-arm itself.
 			*/
 			const measureThumb = (0, react.useCallback)(() => {
 				const list = listRef.current;
-				if (list === null) return;
+				const thumb = thumbRef.current;
+				if (list === null || thumb === null) return;
 				const { scrollTop, scrollHeight, clientHeight } = list;
 				if (scrollHeight <= clientHeight + 1) {
-					setThumb((current) => current === null ? current : null);
+					if (thumb.style.display !== "none") thumb.style.display = "none";
 					return;
 				}
 				const height = Math.max(PICKER_THUMB_MIN, Math.round(clientHeight / scrollHeight * clientHeight));
 				const top = Math.round(scrollTop / (scrollHeight - clientHeight) * (clientHeight - height));
-				setThumb((current) => current !== null && current.top === top && current.height === height ? current : {
-					top,
-					height
-				});
+				thumb.style.display = "";
+				thumb.style.top = `${top}px`;
+				thumb.style.height = `${height}px`;
 			}, []);
 			(0, react.useLayoutEffect)(() => {
-				if (pickerOpen) measureThumb();
-			});
+				if (!pickerOpen) return;
+				measureThumb();
+				window.addEventListener("resize", measureThumb);
+				return () => window.removeEventListener("resize", measureThumb);
+			}, [
+				pickerOpen,
+				measureThumb,
+				query,
+				collapsed,
+				groups
+			]);
 			(0, react.useLayoutEffect)(() => {
 				if (!open || !pickerOpen) return;
 				const measure = () => {
@@ -6080,12 +6099,9 @@ window.__ModuleLoader__.load({
 												children: t("settings.searchEmpty")
 											}) : null
 										]
-									}), thumb === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										ref: thumbRef,
 										className: "dsh-cg-settings-picker-thumb",
-										style: {
-											top: thumb.top,
-											height: thumb.height
-										},
 										"aria-hidden": "true"
 									})]
 								})]
