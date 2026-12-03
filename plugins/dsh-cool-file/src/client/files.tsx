@@ -132,6 +132,18 @@ const PAGE: CSSProperties = {
  */
 const PANEL_BAR_OPACITY = 0.4
 
+/**
+ * How far the tree's edge shade reaches in, in CSS pixels.
+ *
+ * One row is 12.5px of type on a 1.5 line height plus 4px of padding either
+ * side — about 27px — so a 28px shade covers roughly one row: what the fold cuts
+ * reads as a row dissolving into the page rather than as the tree being sliced
+ * off under the search field. It is the default `PanelShadow` uses, restated
+ * here because the number is a row measurement of this tree, not of the panels
+ * beside it.
+ */
+const TREE_SHADE_SIZE = 28
+
 /** What one open preview holds. */
 interface Preview {
   readonly text: string
@@ -2354,17 +2366,29 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
           </div>
         </div>
 
-        {/* The tree is a `PanelScroll` rather than a plain box: the bar belongs to
-            the pointer, and it keeps its own width whether shown or hidden, so
-            the rows do not shift as the pointer crosses the edge. Only `y` is
+        {/* The tree is a `PanelShadow` rather than a plain box: it draws the two
+            things this list needs as one element. The bar belongs to the
+            pointer, and it keeps its own width whether shown or hidden, so the
+            rows do not shift as the pointer crosses the edge. Only `y` is
             allowed — a name is elided, never reached by scrolling sideways, so a
             horizontal bar here would advertise a gesture with nothing behind it.
+
+            The shade is why the tree begins its scroll region right under a
+            fixed search field rather than under a header of its own: without it
+            the first row is cut in half by the fold, which reads as a broken row
+            instead of a list that continues. `PanelShadow` masks the scroller
+            itself, so the rows lose alpha and the page behind them shows
+            through; it also measures the gutter so the mask stops short of the
+            bar. The fade only appears while the fold really hides a row, so a
+            tree short enough to fit keeps an unmarked first row.
 
             The alpha is the pane's own: a tree bar sits among rows it would
             otherwise cut, so it is held at `PANEL_BAR_OPACITY` in both preview
             and tree. */}
-        <PanelScroll
+        <PanelShadow
           className="dsh-cf-list"
+          axis="y"
+          shadeSize={TREE_SHADE_SIZE}
           direction="y"
           barOpacity={PANEL_BAR_OPACITY}
           // Not a tab stop: the keyboard already reaches every row, and this
@@ -2408,7 +2432,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
               ) : null}
             </div>
           )}
-        </PanelScroll>
+        </PanelShadow>
 
       </ResizablePanel>
 

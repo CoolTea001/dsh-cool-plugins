@@ -129,13 +129,14 @@ const FILES_CSS = [
   // depth. The arrow is the branch's own disclosure: it points right while
   // closed and turns down while open, and it keeps its 12px seat on files so
   // every name in a level starts on the same axis.
-  // The tree's scrollport is `@dsh-cool/ui`'s `PanelScroll`: the bar belongs to
-  // the pointer, and the axis is stated by the component rather than inferred
-  // from an `overflow` value here. What stays is this pane's own box and inset —
-  // the scroll region must keep filling the sidebar, and its rows keep the same
-  // 6–10px breathing room they had. `overflow` is deliberately absent: the
-  // shared rules own it, and a second declaration here would be a peer the
-  // cascade could pick on the wrong side.
+  // The tree's scrollport is `@dsh-cool/ui`'s `PanelShadow`: the bar belongs to
+  // the pointer, the axis is stated by the component rather than inferred from
+  // an `overflow` value here, and the fold dissolves the row it cuts rather than
+  // slicing it in half under the search field. What stays is this pane's own box
+  // and inset — the scroll region must keep filling the sidebar, and its rows
+  // keep the same 6–10px breathing room they had. `overflow` and the mask are
+  // deliberately absent: the shared rules own both, and a second declaration
+  // here would be a peer the cascade could pick on the wrong side.
   //
   // The bottom inset is deliberately deeper than the others. Scrolled to the
   // end, the pane's padding is the only part of it the pointer can reach that is
