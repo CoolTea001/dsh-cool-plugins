@@ -280,39 +280,6 @@ export const cmSourceTheme = EditorView.theme(
       backgroundColor: 'color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent)',
       outline: 'none',
     },
-    '.cm-searchMatch': {
-      backgroundColor: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 28%, transparent)',
-    },
-    '.cm-searchMatch.cm-searchMatch-selected': {
-      backgroundColor: 'color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, transparent)',
-    },
-    // The find panel is CodeMirror's own strip. The page draws its menus through
-    // the shell's `Menu`, but a find bar is not a menu; it is dressed in the same
-    // surface tokens so it does not arrive in the library's default grey.
-    '.cm-panels': {
-      backgroundColor: 'var(--dsw-alias-bg-layer-2)',
-      color: 'var(--dsw-alias-label-primary)',
-      fontFamily: 'var(--dsw-font-family, sans-serif)',
-      fontSize: '11.5px',
-    },
-    '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--dsw-alias-border-l2)' },
-    '.cm-textfield': {
-      backgroundColor: 'var(--dsw-alias-bg-base)',
-      border: '1px solid var(--dsw-alias-border-l2)',
-      borderRadius: '4px',
-      color: 'var(--dsw-alias-label-primary)',
-      fontFamily: 'inherit',
-      fontSize: 'inherit',
-    },
-    '.cm-button': {
-      backgroundImage: 'none',
-      backgroundColor: 'var(--dsw-alias-bg-layer-2)',
-      border: '1px solid var(--dsw-alias-border-l2)',
-      borderRadius: '4px',
-      color: 'var(--dsw-alias-label-primary)',
-      fontFamily: 'inherit',
-      fontSize: 'inherit',
-    },
   },
   { dark: true },
 )

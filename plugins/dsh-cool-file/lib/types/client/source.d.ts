@@ -5,8 +5,8 @@
  * tokenized HTML, and the same block with a transparent textarea laid over it.
  * They are one editor now. `CodePreview` builds a frozen view and `CodeEditor`
  * builds an editable one, and everything between them — the grammar, the
- * palette, the ruler, the search panel — is assembled here, so the
- * two modes cannot disagree about how a file looks.
+ * palette, the ruler — is assembled here, so the two modes cannot disagree
+ * about how a file looks.
  *
  * ## Why one view instead of two renderings
  *
@@ -32,8 +32,7 @@
  *    fold arrows beside every brace turns a file into a tree the reader did not
  *    ask to prune.
  * 3. **The keys.** The preview keeps the browser's own bindings and the page's
- *    scroll handling; the editor owns history, the find panel and the
- *    indentation keys.
+ *    scroll handling; the editor owns history and the indentation keys.
  *
  * ## The scroller
  *

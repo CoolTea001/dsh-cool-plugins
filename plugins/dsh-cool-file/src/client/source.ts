@@ -5,8 +5,8 @@
  * tokenized HTML, and the same block with a transparent textarea laid over it.
  * They are one editor now. `CodePreview` builds a frozen view and `CodeEditor`
  * builds an editable one, and everything between them — the grammar, the
- * palette, the ruler, the search panel — is assembled here, so the
- * two modes cannot disagree about how a file looks.
+ * palette, the ruler — is assembled here, so the two modes cannot disagree
+ * about how a file looks.
  *
  * ## Why one view instead of two renderings
  *
@@ -32,8 +32,7 @@
  *    fold arrows beside every brace turns a file into a tree the reader did not
  *    ask to prune.
  * 3. **The keys.** The preview keeps the browser's own bindings and the page's
- *    scroll handling; the editor owns history, the find panel and the
- *    indentation keys.
+ *    scroll handling; the editor owns history and the indentation keys.
  *
  * ## The scroller
  *
@@ -54,7 +53,7 @@ import {
 } from '@codemirror/view'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
+import { highlightSelectionMatches } from '@codemirror/search'
 import { languageOf } from './grammar.js'
 import { cmSourceHighlight, cmSourceTheme, languageExtension } from './palette.js'
 
@@ -160,8 +159,7 @@ function sharedExtensions(options: SourceOptions, seats: SourceSeats): Extension
       highlightActiveLine(),
       highlightActiveLineGutter(),
       highlightSelectionMatches(),
-      search({ top: true }),
-      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     )
     if (label !== undefined) {
       extensions.push(EditorView.contentAttributes.of({ 'aria-label': label, role: 'textbox' }))

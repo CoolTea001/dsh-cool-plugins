@@ -3,7 +3,7 @@
  *
  * This is `CodePreview` in edit mode. It was a textarea with transparent glyphs
  * laid over painted rows; it is now a CodeMirror view, which is why the caret,
- * the selection, the undo history, the find panel and the bracket match are the
+ * the selection, the undo history and the bracket match are the
  * library's rather than this plugin's. The rows, the
  * colours and the ruler are still the preview's — both modes build their state
  * in `source.ts` — so switching between reading and editing a file changes what
