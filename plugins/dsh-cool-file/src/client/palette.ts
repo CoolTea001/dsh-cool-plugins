@@ -245,7 +245,7 @@ export const cmSourceTheme = EditorView.theme(
       color: 'color-mix(in srgb, var(--dsw-alias-label-secondary) 55%, transparent)',
     },
     '.cm-gutterElement': { fontVariantNumeric: 'tabular-nums' },
-    '.cm-lineNumbers .cm-gutterElement': { minWidth: '0', padding: '0 4px' },
+    '.cm-lineNumbers .cm-gutterElement': { minWidth: '0', padding: '0 8px' },
     // The active line is marked in the ruler and not in the text: a wash behind
     // the row would fight the wallpaper and the selection both.
     '.cm-activeLine': { backgroundColor: 'transparent' },

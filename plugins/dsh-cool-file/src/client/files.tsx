@@ -55,7 +55,7 @@ import {
   type ReactElement,
 } from 'react'
 import { IconFile, IconFolder, IconFolderOpened, IconSearch, IconX } from '@dsh-cool/icons'
-import { Input, PanelScroll, ResizablePanel, Toast, useComposerSeatSuppression, writeClipboard } from '@dsh-cool/ui'
+import { Input, PanelScroll, PanelShadow, ResizablePanel, Toast, useComposerSeatSuppression, writeClipboard } from '@dsh-cool/ui'
 import {
   createEntry,
   deleteEntry,
@@ -115,8 +115,8 @@ const PAGE: CSSProperties = {
  * and the preview are read together, and a bar that is darker in one than the
  * other reads as a different kind of surface.
  *
- * A third strength, not half: at this alpha the thumb reads as a quiet cue that
- * the pane continues rather than a stripe competing with the rows beside it, and
+ * Four tenths, not half: at this alpha the thumb reads as a quiet cue that the
+ * pane continues rather than a stripe competing with the rows beside it, and
  * it stays legible against the canvas on both light and dark appearances — below
  * roughly a quarter the thumb all but disappears into a white pane. It is still
  * the platform's own colour — only lighter — so it follows a theme that retints
@@ -130,7 +130,7 @@ const PAGE: CSSProperties = {
  * the pointer — but it does mean the thumb is not meant to be hunted by eye
  * alone.
  */
-const PANEL_BAR_OPACITY = 0.3
+const PANEL_BAR_OPACITY = 0.4
 
 /** What one open preview holds. */
 interface Preview {
@@ -582,8 +582,8 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   const [search, setSearch] = useState('')
   /** The current search's answer, or null while the field is empty. */
   const [searchState, setSearchState] = useState<SearchState | null>(null)
-  /** A tree row a directory result asked to reveal, cleared once it is in view. */
-  const [pendingReveal, setPendingReveal] = useState<string | null>(null)
+  /** Folders a reader closed inside the filtered tree; the rest start open. */
+  const [collapsedResults, setCollapsedResults] = useState<ReadonlySet<string>>(() => new Set())
   /** The newest search, so an answer for an older query is dropped. */
   const searchToken = useRef(0)
   /** The search field's frame, used to put the caret back after a clear. */
@@ -717,6 +717,12 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
     }, 200)
     return () => window.clearTimeout(timer)
   }, [search, sessionId, showHidden])
+
+  // A new query is a new tree: folds applied to the previous result set do not
+  // belong to it, and every branch of a fresh search starts open.
+  useEffect(() => {
+    setCollapsedResults((previous) => (previous.size === 0 ? previous : new Set()))
+  }, [search])
 
   // Layout effect, not a passive one: the composer seat is already in the tree
   // when this View mounts, and a passive effect would paint one frame of an
@@ -870,45 +876,23 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   directoriesRef.current = directories
 
   /**
-   * Open the tree at a directory a search found, and scroll to its row.
+   * Fold or unfold one branch of the filtered tree.
    *
-   * A search is flat and the tree is not: the folder and every ancestor above
-   * it have to be open before the row exists to scroll to. A branch with no
-   * answer yet is read through the tree's own walk, so a reveal is not a second
-   * way of reading a directory.
+   * The search's tree is a view of the matches, not the workspace tree: a fold
+   * here changes only what the current results show, and leaving the search is a
+   * separate act. Nothing is read from the workspace — the flat answer already
+   * holds every path the tree can show.
+   *
+   * @param path - the directory whose branch is toggled.
    */
-  const revealSearchMatch = useCallback((path: string): void => {
-    const parts = path.split('/')
-    const branches = [...expandedRef.current]
-    for (let index = 1; index <= parts.length; index += 1) {
-      const directory = parts.slice(0, index).join('/')
-      if (!branches.includes(directory)) branches.push(directory)
-      if (directoriesRef.current[directory] === undefined) loadRef.current(directory)
-    }
-    setExpanded(branches)
-    setSearch('')
-    setSearchState(null)
-    setPendingReveal(path)
+  const toggleResultFolder = useCallback((path: string): void => {
+    setCollapsedResults((previous) => {
+      const next = new Set(previous)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
   }, [])
-
-  // The row a directory result asked for exists only after its branch has been
-  // read, so the reveal waits on the answers rather than on the click. A path
-  // that never appears — it was deleted between the search and the click — is
-  // dropped after a moment instead of staying pending.
-  useEffect(() => {
-    if (pendingReveal === null) return
-    const row = page.current?.querySelector<HTMLElement>(
-      `.dsh-cf-row[data-path="${CSS.escape(pendingReveal)}"]`,
-    )
-    if (row !== null && row !== undefined) {
-      row.scrollIntoView({ block: 'nearest' })
-      row.focus({ preventScroll: true })
-      setPendingReveal(null)
-      return
-    }
-    const timer = window.setTimeout(() => setPendingReveal(null), 3000)
-    return () => window.clearTimeout(timer)
-  }, [pendingReveal, directories, expanded])
   /**
    * The editor's documents and drafts, read by the row commands.
    *
@@ -1162,7 +1146,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
     setRevealLine(undefined)
     setSearch('')
     setSearchState(null)
-    setPendingReveal(null)
+    setCollapsedResults(new Set())
     searchToken.current += 1
     loadRef.current('')
     // The file is read again rather than remembered: only its path was saved, so
@@ -2022,7 +2006,6 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
           <button
             type="button"
             className="dsh-cf-row"
-            data-path={target}
             data-type={entry.type}
             data-ignored={entry.ignored === true ? '' : undefined}
             data-selected={!isDirectory && selected === target ? '' : undefined}
@@ -2114,35 +2097,40 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
    * @returns the rows, with their children under them.
    */
   const drawSearchLevel = (nodes: readonly SearchTreeNode[]): ReactElement[] =>
-    nodes.map((node) => (
-      <div className="dsh-cf-node" key={node.path}>
-        <button
-          type="button"
-          className="dsh-cf-row"
-          data-path={node.path}
-          data-type={node.type}
-          data-selected={node.type !== 'directory' && selected === node.path ? '' : undefined}
-          title={node.path}
-          aria-expanded={node.type === 'directory' ? true : undefined}
-          disabled={node.type === 'other'}
-          onClick={() => {
-            if (node.type === 'directory') {
-              revealSearchMatch(node.path)
-              return
-            }
-            if (node.type === 'file') openFile(node.path)
-          }}
-        >
-          <span className="dsh-cf-row-icon" aria-hidden="true">
-            {node.type === 'directory' ? <IconFolderOpened size={15} /> : <IconFile size={15} />}
-          </span>
-          <span className="dsh-cf-row-name">{node.name}</span>
-        </button>
-        {node.children.length === 0 ? null : (
-          <div className="dsh-cf-children">{drawSearchLevel(node.children)}</div>
-        )}
-      </div>
-    ))
+    nodes.map((node) => {
+      const directory = node.type === 'directory'
+      const collapsed = directory && collapsedResults.has(node.path)
+      return (
+        <div className="dsh-cf-node" key={node.path}>
+          <button
+            type="button"
+            className="dsh-cf-row"
+            data-type={node.type}
+            data-selected={!directory && selected === node.path ? '' : undefined}
+            title={node.path}
+            aria-expanded={directory ? !collapsed : undefined}
+            disabled={node.type === 'other'}
+            onClick={() => {
+              if (directory) {
+                toggleResultFolder(node.path)
+                return
+              }
+              if (node.type === 'file') openFile(node.path)
+            }}
+          >
+            <span className="dsh-cf-row-icon" aria-hidden="true">
+              {directory
+                ? collapsed ? <IconFolder size={15} /> : <IconFolderOpened size={15} />
+                : <IconFile size={15} />}
+            </span>
+            <span className="dsh-cf-row-name">{node.name}</span>
+          </button>
+          {collapsed || node.children.length === 0 ? null : (
+            <div className="dsh-cf-children">{drawSearchLevel(node.children)}</div>
+          )}
+        </div>
+      )
+    })
 
   const searchQuery = search.trim()
   // An answer only speaks for the text it was asked for: while a new query is
@@ -2323,6 +2311,49 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
           />
         </div>
 
+        {/* The search is the sidebar's chrome, not the tree's content: it sits
+            between the header and the scrollport, so it stays put while a deep
+            tree scrolls under it. A filter over the tree would only see the
+            branches already open, while the field promises the whole
+            workspace; the results replace the tree until the field is cleared.
+            Nothing paints behind it either — the scrollport clips its own rows
+            — so it needs no sticky offset and no backdrop of its own. */}
+        <div className="dsh-cf-search">
+          <div className="dsh-cf-search-box" ref={searchBox}>
+            <Input
+              className="dsh-cf-search-field"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && search !== '') {
+                  event.preventDefault()
+                  setSearch('')
+                }
+              }}
+              placeholder={t('side.search')}
+              aria-label={t('side.search')}
+              icon={<IconSearch size={14} />}
+              spellCheck={false}
+              autoComplete="off"
+            />
+            {search === '' ? null : (
+              <button
+                type="button"
+                className="dsh-cf-search-clear"
+                aria-label={t('side.searchClear')}
+                title={t('side.searchClear')}
+                onClick={() => {
+                  setSearch('')
+                  searchBox.current?.querySelector('input')?.focus()
+                }}
+              >
+                <IconX size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* The tree is a `PanelScroll` rather than a plain box: the bar belongs to
             the pointer, and it keeps its own width whether shown or hidden, so
             the rows do not shift as the pointer crosses the edge. Only `y` is
@@ -2344,57 +2375,17 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
             // without it a workspace whose root holds nothing could only be given
             // a first file through the header, and a long tree would leave the
             // empty half of the sidebar inert. A row claims its own right-click
-            // and stops the event, and the search field keeps its native menu
-            // because the frame is a text control; everything that reaches here
-            // — the pane's padding, the space under the last row, the gutter
-            // beside an indented child, an empty tree — means the root, and the
-            // platform's own menu is never the answer inside this pane.
-            if (event.target instanceof Element && event.target.closest('.dsh-cf-row, .dsh-cf-search') !== null) return
+            // and stops the event; everything that reaches here — the pane's
+            // padding, the space under the last row, the gutter beside an
+            // indented child, an empty tree — means the root, and the platform's
+            // own menu is never the answer inside this pane. (The search field is
+            // the sidebar's chrome rather than the tree's, so it never reaches
+            // this handler and keeps its native menu.)
+            if (event.target instanceof Element && event.target.closest('.dsh-cf-row') !== null) return
             event.preventDefault()
             openRootMenu(event.currentTarget, event.clientX, event.clientY)
           }}
         >
-          {/* The search belongs to the tree's scroll content, not to the
-              sidebar's fixed chrome: it is the first row of what scrolls, so a
-              reader who has scrolled away from the top scrolls back to it. A
-              filter over the tree would only see the branches already open,
-              while the field promises the whole workspace; the results replace
-              the tree until the field is cleared. */}
-          <div className="dsh-cf-search">
-            <div className="dsh-cf-search-box" ref={searchBox}>
-              <Input
-                className="dsh-cf-search-field"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && search !== '') {
-                    event.preventDefault()
-                    setSearch('')
-                  }
-                }}
-                placeholder={t('side.search')}
-                aria-label={t('side.search')}
-                icon={<IconSearch size={14} />}
-                spellCheck={false}
-                autoComplete="off"
-              />
-              {search === '' ? null : (
-                <button
-                  type="button"
-                  className="dsh-cf-search-clear"
-                  aria-label={t('side.searchClear')}
-                  title={t('side.searchClear')}
-                  onClick={() => {
-                    setSearch('')
-                    searchBox.current?.querySelector('input')?.focus()
-                  }}
-                >
-                  <IconX size={12} />
-                </button>
-              )}
-            </div>
-          </div>
           {searchQuery === '' ? (
             drawLevel('')
           ) : (

@@ -97,12 +97,14 @@ const FILES_CSS = [
   '.dsh-cf-side-head{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 10px;border-bottom:.5px solid var(--dsw-alias-border-l3)}',
   '.dsh-cf-side-title{flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow:hidden}',
   '.dsh-cf-side-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:11.5px;font-weight:600}',
-  // The search field is the first row of the tree's scroll content, so it
-  // scrolls away with the list above it rather than staying pinned under the
-  // workspace's header. It is the shell's own `Input`, so the frame, icon
-  // gutter and focus ring are the product's; the height, corner and type size
-  // are the sidebar's, which is narrower and denser than a form.
-  '.dsh-cf-search{padding:2px 0 6px}',
+  // The search sits in the sidebar's chrome, between the header and the tree's
+  // scrollport, so it stays where it is while the tree moves under it. It is
+  // the shell's own `Input`, so the frame, icon gutter and focus ring are the
+  // product's; the height, corner and type size are the sidebar's, which is
+  // narrower and denser than a form. The horizontal inset is the list's, so the
+  // field lines up with the rows' pills rather than standing a few pixels out
+  // from them.
+  '.dsh-cf-search{flex:none;padding:6px}',
   // The shell field is a block-level flex here so its frame height is exactly
   // the 26px the clear button is centred against, not an inline box plus
   // baseline air.
@@ -268,6 +270,14 @@ const FILES_CSS = [
   '.dsh-cf-source{flex:1 1 auto;display:flex;min-width:0;min-height:0;height:100%;overflow:hidden}',
   '.dsh-cf-source .cm-editor{flex:1 1 auto;min-width:0;height:100%}',
   '.dsh-cf-source .cm-scroller{-webkit-font-variant-ligatures:none;font-variant-ligatures:none}',
+  // CodeMirror owns the source pane's scrollbar, so the outer `PanelScroll`'s
+  // bar is not the one painted here. The port still sets
+  // `--dsh-ui-panel-bar-alpha` from `PANEL_BAR_OPACITY`, and the scroller is a
+  // descendant; these declarations make the platform `::-webkit-scrollbar-thumb`
+  // read that alpha explicitly, and only while the pane would show its own bar.
+  // One token pair — the same l2 thumb the other panels use — so a retint
+  // reaches the source pane too.
+  '.dsh-cf-body[data-bar=show] .cm-scroller{--dsh-scrollbar-thumb:color-mix(in srgb,var(--dsw-alias-scrollbar-bg-l2) var(--dsh-ui-panel-bar-alpha,100%),transparent);--dsh-scrollbar-thumb-hover:color-mix(in srgb,var(--dsw-alias-scrollbar-hover-l2) var(--dsh-ui-panel-bar-alpha,100%),transparent)}',
   // A frozen surface still takes a click and a selection — a reader copies out of
   // it — but draws no caret, because `editable:false` leaves the content box
   // focusable and a caret in a pane that refuses typing reads as a bug.
