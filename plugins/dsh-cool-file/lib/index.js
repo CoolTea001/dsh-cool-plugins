@@ -1082,6 +1082,8 @@ const READ_LINES = 5e3;
 const EDIT_BYTES = 2097152;
 /** Copy may read a whole text file without making it editable in the browser. */
 const COPY_BYTES = 16777216;
+/** Longest search query a route accepts; it is one ripgrep argument, not a document. */
+const MAX_SEARCH_QUERY = 256;
 /**
 * The workspace's display name for the page's breadcrumb.
 *
@@ -1153,6 +1155,65 @@ async function listDirectory(ctx, sessionId, rawPath) {
 			truncated: listing.truncated === true,
 			writable: writableWorkspace(ctx, sessionId),
 			desktop: desktopFacts(ctx)
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			error: messageOf(error)
+		};
+	}
+}
+/**
+* Search the session's workspace by entry name or relative path.
+*
+* The scan itself is the composed `workspaceFiles` service's: it runs the
+* packaged ripgrep over the workspace with the project's own ignore rules, so
+* one request is a bounded scan rather than a crawl this route would have to
+* reimplement. The route validates the query, names the session's scope, and
+* keeps the answer to the payload shape the page knows: paths, types, and the
+* two independent cut-off flags.
+*
+* @param ctx - the Host plugin context.
+* @param sessionId - the session the page belongs to, when it named one.
+* @param rawQuery - the search text; trimmed, and refused when empty.
+* @param includeHidden - whether hidden files and directories may match.
+* @returns the matches, or an `ok: false` answer.
+*/
+async function searchWorkspace(ctx, sessionId, rawQuery, includeHidden) {
+	const query = typeof rawQuery === "string" ? rawQuery.trim() : "";
+	if (query === "") return {
+		ok: false,
+		error: "The search query must not be empty"
+	};
+	if (query.length > MAX_SEARCH_QUERY) return {
+		ok: false,
+		error: `The search query must be at most ${MAX_SEARCH_QUERY} characters`
+	};
+	const root = await resolveRoot(ctx, sessionId);
+	if (root === void 0) return {
+		ok: false,
+		error: "This session has no working directory to browse"
+	};
+	const files = ctx.get("workspaceFiles");
+	if (files === void 0) return {
+		ok: false,
+		error: "The workspace file service is not mounted"
+	};
+	try {
+		const result = await files.search(scopeOf(sessionId, root), {
+			query,
+			excludedPaths: [],
+			includeHidden: includeHidden === true,
+			respectGitignore: true
+		}, new AbortController().signal);
+		return {
+			ok: true,
+			matches: Array.isArray(result?.matches) ? result.matches.filter((match) => typeof match?.path === "string" && match.path !== "").map((match) => ({
+				path: match.path,
+				type: match.type === "directory" || match.type === "other" ? match.type : "file"
+			})) : [],
+			truncated: result?.truncated === true,
+			incomplete: result?.incomplete === true
 		};
 	} catch (error) {
 		return {
@@ -1460,12 +1521,13 @@ async function saveFile(ctx, sessionId, rawPath, rawText, rawVersion) {
 /**
 * Route table, kept in one place so the two halves cannot drift.
 *
-* Five read, one edits, four change the tree: the row commands the context menu
+* Six read, one edits, four change the tree: the row commands the context menu
 * offers. Every one of them answers JSON and never rejects, and every one of
 * them is fenced by the session's own workspace and sandbox policy.
 */
 const ROUTES = {
 	list: "/dsh-cool-file/api/list",
+	search: "/dsh-cool-file/api/search",
 	read: "/dsh-cool-file/api/read",
 	text: "/dsh-cool-file/api/text",
 	write: "/dsh-cool-file/api/write",
@@ -1628,6 +1690,7 @@ function registerRoutes(ctx) {
 	});
 	const disposers = [
 		route(ROUTES.list, (req, res) => handle(req, res, (body) => listDirectory(ctx, body.sessionId, body.path))),
+		route(ROUTES.search, (req, res) => handle(req, res, (body) => searchWorkspace(ctx, body.sessionId, body.query, body.includeHidden))),
 		route(ROUTES.read, (req, res) => handle(req, res, (body) => readFile(ctx, body.sessionId, body.path))),
 		route(ROUTES.text, (req, res) => handle(req, res, (body) => readWholeFile(ctx, body.sessionId, body.path, body.purpose === "copy" ? "copy" : "edit"))),
 		route(ROUTES.write, (req, res) => handle(req, res, (body) => saveFile(ctx, body.sessionId, body.path, body.text, body.version), MAX_WRITE_BODY_BYTES)),

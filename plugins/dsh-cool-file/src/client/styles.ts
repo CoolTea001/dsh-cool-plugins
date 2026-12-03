@@ -97,6 +97,24 @@ const FILES_CSS = [
   '.dsh-cf-side-head{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 10px;border-bottom:.5px solid var(--dsw-alias-border-l3)}',
   '.dsh-cf-side-title{flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow:hidden}',
   '.dsh-cf-side-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:11.5px;font-weight:600}',
+  // The search field is the first row of the tree's scroll content, so it
+  // scrolls away with the list above it rather than staying pinned under the
+  // workspace's header. It is the shell's own `Input`, so the frame, icon
+  // gutter and focus ring are the product's; the height, corner and type size
+  // are the sidebar's, which is narrower and denser than a form.
+  '.dsh-cf-search{padding:2px 0 6px}',
+  // The shell field is a block-level flex here so its frame height is exactly
+  // the 26px the clear button is centred against, not an inline box plus
+  // baseline air.
+  '.dsh-cf-search-box{position:relative}',
+  '.dsh-cf-search-field{display:flex;width:100%;height:26px;padding:0 7px;border-radius:5px}',
+  '.dsh-cf-search-field input{font-size:12px;padding-right:22px}',
+  // The native cancel button is Chromium's, not the product's: the themed X
+  // below replaces it, so the browser's own is never painted.
+  '.dsh-cf-search-field input::-webkit-search-cancel-button,.dsh-cf-search-field input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}',
+  '.dsh-cf-search-clear{position:absolute;top:50%;right:4px;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transform:translateY(-50%)}',
+  '.dsh-cf-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+  '.dsh-cf-search-clear:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
   '.dsh-cf-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
   '.dsh-cf-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
   '.dsh-cf-icon-btn:disabled{opacity:.45;cursor:default}',
@@ -148,15 +166,12 @@ const FILES_CSS = [
   '.dsh-cf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
   '.dsh-cf-row[data-selected]{background:var(--dsw-alias-interactive-bg-active)}',
   '.dsh-cf-row[data-type=other]{cursor:default;opacity:.55}',
-  '.dsh-cf-twist{flex:none;display:inline-flex;align-items:center;justify-content:center;width:12px;height:16px;color:var(--dsw-alias-label-secondary);opacity:.75}',
-  '.dsh-cf-twist svg{width:12px;height:12px;transition:transform .12s ease-out}',
-  '.dsh-cf-row[data-open] .dsh-cf-twist svg{transform:rotate(90deg)}',
   '.dsh-cf-children{padding-left:16px}',
-  // One colour for every glyph in the tree — folders and files alike. The folder
-  // is told apart by its shape and by the twist before it, not by a brand tint:
-  // a coloured column of folders pulls the eye off the names it is there to
-  // introduce, and the accent is what the page spends on what the reader chose
-  // (the selected row, the caret, a link) rather than on the furniture.
+  // One colour for every glyph in the tree — folders and files alike. A folder
+  // is told apart by its shape and by its open or closed state, not by a brand
+  // tint: a coloured column of folders pulls the eye off the names it is there
+  // to introduce, and the accent is what the page spends on what the reader
+  // chose (the selected row, the caret, a link) rather than on the furniture.
   '.dsh-cf-row-icon{flex:none;display:inline-flex;color:var(--dsw-alias-label-secondary)}',
   '.dsh-cf-row-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   // An entry the workspace's own ignore rules leave out. It is still a row the

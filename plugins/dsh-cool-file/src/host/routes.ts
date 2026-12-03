@@ -23,7 +23,7 @@
  */
 
 import { RAW_ROUTE } from '../shared/kinds.js'
-import { listDirectory, readFile, readImage, readWholeFile, saveFile } from './files.js'
+import { listDirectory, readFile, readImage, readWholeFile, saveFile, searchWorkspace } from './files.js'
 import { createEntry, deleteEntry, renameEntry, revealEntry } from './changes.js'
 import type {
   ListPayload,
@@ -31,18 +31,20 @@ import type {
   ReadPayload,
   RevealPayload,
   SavePayload,
+  SearchPayload,
   TextPayload,
 } from '../shared/contract.js'
 
 /**
  * Route table, kept in one place so the two halves cannot drift.
  *
- * Five read, one edits, four change the tree: the row commands the context menu
+ * Six read, one edits, four change the tree: the row commands the context menu
  * offers. Every one of them answers JSON and never rejects, and every one of
  * them is fenced by the session's own workspace and sandbox policy.
  */
 export const ROUTES = {
   list: '/dsh-cool-file/api/list',
+  search: '/dsh-cool-file/api/search',
   read: '/dsh-cool-file/api/read',
   text: '/dsh-cool-file/api/text',
   write: '/dsh-cool-file/api/write',
@@ -140,7 +142,7 @@ async function handle(
   res: any,
   run: (
     body: Record<string, unknown>,
-  ) => Promise<ListPayload | ReadPayload | TextPayload | SavePayload | MutationPayload | RevealPayload>,
+  ) => Promise<ListPayload | SearchPayload | ReadPayload | TextPayload | SavePayload | MutationPayload | RevealPayload>,
   limit: number = MAX_BODY_BYTES,
 ): Promise<void> {
   if (!methodAllowed(req, res, ['POST'])) return
@@ -216,6 +218,8 @@ export function registerRoutes(ctx: any): () => void {
   // applied; the returned disposer is what the plugin's own effect owns.
   const disposers = [
     route(ROUTES.list, (req, res) => handle(req, res, (body) => listDirectory(ctx, body.sessionId, body.path))),
+    route(ROUTES.search, (req, res) =>
+      handle(req, res, (body) => searchWorkspace(ctx, body.sessionId, body.query, body.includeHidden))),
     route(ROUTES.read, (req, res) => handle(req, res, (body) => readFile(ctx, body.sessionId, body.path))),
     route(ROUTES.text, (req, res) => handle(req, res, (body) => readWholeFile(ctx, body.sessionId, body.path, body.purpose === 'copy' ? 'copy' : 'edit'))),
     route(ROUTES.write, (req, res) =>

@@ -12,6 +12,7 @@ import type {
   ReadPayload,
   RevealPayload,
   SavePayload,
+  SearchPayload,
   TextPayload,
 } from '../shared/contract.js'
 
@@ -51,6 +52,22 @@ async function postJson(path: string, body: unknown): Promise<any> {
  */
 export function fetchListing(sessionId: string | undefined, path: string): Promise<ListPayload> {
   return postJson('/list', { sessionId, path })
+}
+
+/**
+ * Search the whole session workspace by entry name or relative path.
+ *
+ * @param sessionId - the session whose workspace is searched, when known.
+ * @param query - the search text; the Host trims it and refuses an empty one.
+ * @param includeHidden - whether hidden entries may match.
+ * @returns the matches, or an `ok: false` answer.
+ */
+export function searchFiles(
+  sessionId: string | undefined,
+  query: string,
+  includeHidden: boolean,
+): Promise<SearchPayload> {
+  return postJson('/search', { sessionId, query, includeHidden })
 }
 
 /**

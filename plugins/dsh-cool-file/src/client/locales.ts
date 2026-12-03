@@ -22,6 +22,14 @@ const en = {
   'side.truncated': 'Only the first entries are shown',
   'side.filtered': 'Only hidden items here',
 
+  'side.search': 'Search files…',
+  'side.searchClear': 'Clear search',
+  'side.searching': 'Searching…',
+  'side.searchEmpty': 'No matching files',
+  'side.searchError': 'Could not search this workspace',
+  'side.searchTruncated': 'Only the first results are shown',
+  'side.searchIncomplete': 'Some files were not scanned',
+
   'action.refresh': 'Refresh',
   'action.collapseAll': 'Collapse all',
   'action.toggleHidden': 'Show hidden files',
@@ -114,6 +122,14 @@ export const zh: typeof en = {
   'side.loading': '加载中…',
   'side.truncated': '仅显示前若干个条目',
   'side.filtered': '此处只有隐藏项',
+
+  'side.search': '搜索文件…',
+  'side.searchClear': '清除搜索',
+  'side.searching': '搜索中…',
+  'side.searchEmpty': '没有匹配的文件',
+  'side.searchError': '无法搜索该工作区',
+  'side.searchTruncated': '仅显示前若干个结果',
+  'side.searchIncomplete': '部分文件未被扫描',
 
   'action.refresh': '刷新',
   'action.collapseAll': '全部折叠',

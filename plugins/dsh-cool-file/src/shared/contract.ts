@@ -77,6 +77,26 @@ export interface ListPayload {
   readonly desktop?: DesktopFacts
 }
 
+/** One workspace entry a search found. */
+export interface SearchMatch {
+  /** `/`-joined path relative to the workspace root, never empty. */
+  readonly path: string
+  /** What the entry resolves to, as a listing reports it. */
+  readonly type: FileEntryType
+}
+
+/** `POST /search`: a workspace-wide search by entry name or relative path. */
+export interface SearchPayload {
+  readonly ok: boolean
+  /** Raw diagnostic text, when the answer failed. */
+  readonly error?: string
+  readonly matches?: readonly SearchMatch[]
+  /** The service's result cap dropped matches from `matches`. */
+  readonly truncated?: boolean
+  /** The service stopped listing files early, so the scan is partial. */
+  readonly incomplete?: boolean
+}
+
 /**
  * The desktop facts the page needs before it offers a native action.
  *

@@ -22,7 +22,7 @@ import { ignoredNames } from './gitignore.js'
 import { isHiddenName, platformHiddenNames } from './hidden.js'
 import { absoluteOf, hasCode, messageOf, policyFor, readPath, resolveRoot, scopeOf } from './scope.js'
 import { desktopFacts, writableWorkspace } from './changes.js'
-import type { FileEntry, ListPayload, ReadPayload, SavePayload, TextPayload } from '../shared/contract.js'
+import type { FileEntry, ListPayload, ReadPayload, SavePayload, SearchMatch, SearchPayload, TextPayload } from '../shared/contract.js'
 
 /** How many lines one preview asks for; the service's own cap still applies. */
 const READ_LINES = 5000
@@ -40,6 +40,9 @@ const EDIT_BYTES = 2 * 1024 * 1024
 
 /** Copy may read a whole text file without making it editable in the browser. */
 const COPY_BYTES = 16 * 1024 * 1024
+
+/** Longest search query a route accepts; it is one ripgrep argument, not a document. */
+const MAX_SEARCH_QUERY = 256
 
 /**
  * The workspace's display name for the page's breadcrumb.
@@ -129,6 +132,70 @@ export async function listDirectory(ctx: any, sessionId: unknown, rawPath: unkno
       // exists at all.
       writable: writableWorkspace(ctx, sessionId),
       desktop: desktopFacts(ctx),
+    }
+  } catch (error) {
+    return { ok: false, error: messageOf(error) }
+  }
+}
+
+/**
+ * Search the session's workspace by entry name or relative path.
+ *
+ * The scan itself is the composed `workspaceFiles` service's: it runs the
+ * packaged ripgrep over the workspace with the project's own ignore rules, so
+ * one request is a bounded scan rather than a crawl this route would have to
+ * reimplement. The route validates the query, names the session's scope, and
+ * keeps the answer to the payload shape the page knows: paths, types, and the
+ * two independent cut-off flags.
+ *
+ * @param ctx - the Host plugin context.
+ * @param sessionId - the session the page belongs to, when it named one.
+ * @param rawQuery - the search text; trimmed, and refused when empty.
+ * @param includeHidden - whether hidden files and directories may match.
+ * @returns the matches, or an `ok: false` answer.
+ */
+export async function searchWorkspace(
+  ctx: any,
+  sessionId: unknown,
+  rawQuery: unknown,
+  includeHidden: unknown,
+): Promise<SearchPayload> {
+  const query = typeof rawQuery === 'string' ? rawQuery.trim() : ''
+  if (query === '') return { ok: false, error: 'The search query must not be empty' }
+  if (query.length > MAX_SEARCH_QUERY) {
+    return { ok: false, error: `The search query must be at most ${MAX_SEARCH_QUERY} characters` }
+  }
+
+  const root = await resolveRoot(ctx, sessionId)
+  if (root === undefined) return { ok: false, error: 'This session has no working directory to browse' }
+
+  const files = ctx.get('workspaceFiles')
+  if (files === undefined) return { ok: false, error: 'The workspace file service is not mounted' }
+
+  try {
+    const result = await files.search(
+      scopeOf(sessionId, root),
+      {
+        query,
+        excludedPaths: [],
+        includeHidden: includeHidden === true,
+        respectGitignore: true,
+      },
+      new AbortController().signal,
+    )
+    const matches: SearchMatch[] = Array.isArray(result?.matches)
+      ? result.matches
+        .filter((match: any): boolean => typeof match?.path === 'string' && match.path !== '')
+        .map((match: any): SearchMatch => ({
+          path: match.path,
+          type: match.type === 'directory' || match.type === 'other' ? match.type : 'file',
+        }))
+      : []
+    return {
+      ok: true,
+      matches,
+      truncated: result?.truncated === true,
+      incomplete: result?.incomplete === true,
     }
   } catch (error) {
     return { ok: false, error: messageOf(error) }
