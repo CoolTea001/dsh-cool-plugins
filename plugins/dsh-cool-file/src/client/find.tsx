@@ -552,7 +552,9 @@ export function FindBar({ api, canReplace, t }: FindBarProps): ReactElement {
     // F3 / ⌘G keep working while the caret is in either field: the reader who
     // typed a query and wants the next hit presses the same key as in VS Code,
     // and the editor behind the widget never sees it because the input has focus.
-    if (event.key === 'F3' || ((event.metaKey || event.ctrlKey) && event.key === 'g')) {
+    // `toLowerCase` because macOS reports Shift+g as `G`: a literal `'g'` would
+    // leave ⇧⌘G, the "previous match" key this bar advertises, doing nothing.
+    if (event.key === 'F3' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g')) {
       event.preventDefault()
       if (event.shiftKey) api.previous()
       else api.next()
