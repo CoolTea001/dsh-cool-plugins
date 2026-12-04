@@ -25,15 +25,15 @@
  * ## The find widget
  *
  * The bar is React's and floats over the pane (`find.tsx`); the view is CM's.
- * The two are joined through `FindSeat`, which the surface hands the keys to,
- * and through `onUpdate`, which is how the match count follows an edit or a
- * click the bar did not cause.
+ * The bar belongs to the page and outlives this surface, so this module only
+ * points it at the view while the view exists (`attach`/`detach`) and feeds it
+ * updates, which is how the match count follows an edit or a click the bar did
+ * not cause. The keys reach it through `FindSeat`.
  */
 
 import { useEffect, useRef, type ReactElement } from 'react'
 import { EditorView } from '@codemirror/view'
-import { FindBar, useFind } from './find.js'
-import type { Translate } from './locales.js'
+import type { FindApi } from './find.js'
 import { createSeats, createState, wrapExtension, type FindSeat, type SourceSeats } from './source.js'
 
 /** Props of the editor body. */
@@ -50,8 +50,8 @@ interface CodeEditorProps {
   readonly onSave: () => void
   /** Accessible name for the surface: the file's workspace path. */
   readonly label: string
-  /** The bar's copy. */
-  readonly t: Translate
+  /** The page's find bar, which this surface points at its document while mounted. */
+  readonly find: FindApi
 }
 
 /**
@@ -72,12 +72,11 @@ export function CodeEditor({
   onChange,
   onSave,
   label,
-  t,
+  find,
 }: CodeEditorProps): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const seats = useRef<SourceSeats>(createSeats())
-  const find = useFind(view, true)
 
   const change = useRef(onChange)
   change.current = onChange
@@ -121,14 +120,28 @@ export function CodeEditor({
       ),
     })
     view.current = mounted
-    mounted.focus()
+    // A reader typing in the find bar and clicking another file is still typing
+    // a query, so the new document must not take the keyboard out of the field.
+    // The field survives the switch — it is the page's — while the surface it was
+    // typing into does not, which is why the check is on the field's own DOM
+    // focus rather than on `document.activeElement` after the fact.
+    const typing = mounted.dom.ownerDocument.activeElement === finder.current.searchField.current
+    finder.current.attach(mounted)
+    if (!typing) mounted.focus()
     // The caret starts at the first line, not at the end: a file opened for
     // editing is a file the reader is about to read, and `EditorState.create`
     // would otherwise leave the selection at position 0 anyway — the explicit
     // dispatch is for the scroll, which a long file would otherwise open at the
     // bottom with.
-    mounted.dispatch({ selection: { anchor: 0 }, scrollIntoView: true })
+    //
+    // Skipped while a search is open, because `attach` has just moved the caret
+    // onto the first match in this file: resetting it here would undo that, and
+    // scroll the reader away from the very line the count names.
+    if (!finder.current.fields.open) {
+      mounted.dispatch({ selection: { anchor: 0 }, scrollIntoView: true })
+    }
     return () => {
+      finder.current.detach(mounted)
       mounted.destroy()
       view.current = null
     }
@@ -157,7 +170,6 @@ export function CodeEditor({
   return (
     <div className="dsh-cf-source dsh-cf-source-edit">
       <div className="dsh-cf-source-mount" ref={host} />
-      {find.fields.open ? <FindBar api={find} canReplace t={t} /> : null}
     </div>
   )
 }

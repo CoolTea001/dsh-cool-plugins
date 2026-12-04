@@ -70,6 +70,7 @@ import {
 
 import { CodePreview } from './code.js'
 import { CodeEditor } from './editor.js'
+import { FindBar, useFind } from './find.js'
 import { ImageView } from './image.js'
 import { Message } from './message.js'
 import { SIDE_BOUNDS, SIDE_STORE } from './layout.js'
@@ -554,6 +555,15 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
   const { t } = props
   const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : undefined
   const page = useRef<HTMLDivElement | null>(null)
+  /**
+   * The one find bar this page draws.
+   *
+   * Held here rather than inside a source surface because the query is the
+   * reader's question about the workspace, not about the file that happened to
+   * answer it: switching files while a search is open must keep both the text
+   * and the highlights, and only the document under them changes.
+   */
+  const find = useFind()
 
   /**
    * The browsing shape this session's workspace was left in, read once during
@@ -1188,6 +1198,10 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
     setSearchState(null)
     setCollapsedResults(new Set())
     searchToken.current += 1
+    // The find bar is the page's, so it also outlives the tree: a session
+    // switch is a different workspace, and a query written for one of them would
+    // be answering a question about files that are no longer on screen.
+    find.reset()
     loadRef.current('')
     // The file is read again rather than remembered: only its path was saved, so
     // what comes back is the file as it is now.
@@ -2574,7 +2588,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
                       onChange={editDocument}
                       onSave={save}
                       label={selected}
-                      t={t}
+                      find={find}
                     />
                   )
                 ) : fileLoading ? (
@@ -2589,13 +2603,37 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
                     sessionId={sessionId}
                     partial={preview.partial === true}
                     onOpenFile={openDocumentAt}
+                    find={find}
                     t={t}
                   />
                 ) : (
-                  <CodePreview text={preview.text} path={selected} wrap={wrap} line={revealLine} t={t} />
-
+                  <CodePreview
+                    text={preview.text}
+                    path={selected}
+                    wrap={wrap}
+                    line={revealLine}
+                    find={find}
+                  />
                 )}
               </PanelScroll>
+
+              {/* The find bar is the page's, not the body's, and floats inside
+                  this box rather than inside a source surface. A source surface
+                  is keyed by the file and remounted on every switch, so a bar
+                  drawn by one would be destroyed by the next — which is exactly
+                  what made the query vanish between files. Here it outlives every
+                  pane and only the document it points at changes.
+                  It is drawn whenever the reader has it open, even over a
+                  picture or a rendered document, where nothing can match: a
+                  widget that hid itself on those files would look closed, and
+                  the one thing the reader asked for is that it stays. */}
+              {find.fields.open ? (
+                // `sourcePane` rather than `editing`: a file opened for editing
+                // that is still loading, or that failed to read, draws a notice
+                // instead of a surface, and there would be no document to
+                // replace in.
+                <FindBar api={find} canReplace={editing && sourcePane} t={t} />
+              ) : null}
 
               {/* Errors first, then the page's own fact: what the reader tried
                   to do and failed outranks what the pane chose not to draw. */}

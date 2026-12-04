@@ -46,6 +46,7 @@ import {
   useMarkdownDelegate,
 } from '@dsh-cool/ui'
 import { CodePreview } from './code.js'
+import type { FindApi } from './find.js'
 import type { Translate } from './locales.js'
 import { splitFrontMatter } from './frontmatter.js'
 import { imageUrlOf, markdownImageUrl, resolveDecodedPath } from './raw.js'
@@ -85,6 +86,8 @@ interface MarkdownPreviewProps {
    * assume the path is inside the workspace.
    */
   readonly onOpenFile: (path: string, line?: number) => void
+  /** The page's find bar, which the source fallback points at its document. */
+  readonly find: FindApi
   /** The page's translate seat. */
   readonly t: Translate
 }
@@ -123,6 +126,7 @@ export function MarkdownPreview({
   sessionId,
   partial,
   onOpenFile,
+  find,
   t,
 }: MarkdownPreviewProps): ReactElement {
   // One stable object per language: the renderer discards its parse cache when
@@ -201,7 +205,7 @@ export function MarkdownPreview({
         <div className="dsh-cf-truncated">
           {partial ? t('preview.markdownPartial') : t('preview.markdownLarge')}
         </div>
-        <CodePreview text={text} path={path} wrap={wrap} t={t} />
+        <CodePreview text={text} path={path} wrap={wrap} find={find} />
 
       </>
     )

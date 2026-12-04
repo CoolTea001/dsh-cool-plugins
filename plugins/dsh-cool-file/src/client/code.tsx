@@ -24,15 +24,16 @@
  *
  * ⌘F works here too. Reading is where a reader most often wants to locate a word
  * in a file they are not editing, and a tab that only searched in one of its two
- * modes would be answering half the question. The bar is the editor's with the
- * replace row taken out (`canReplace` is false), because a frozen document
- * refuses every change.
+ * modes would be answering half the question. The bar belongs to the page
+ * (`find.tsx`) and simply points at this surface while it is mounted, which is
+ * what lets the same query follow the reader from file to file; the replace row
+ * is absent here because `EditorState.readOnly` says this document takes no
+ * change.
  */
 
 import { useEffect, useRef, type ReactElement } from 'react'
 import { EditorView } from '@codemirror/view'
-import { FindBar, useFind } from './find.js'
-import type { Translate } from './locales.js'
+import type { FindApi } from './find.js'
 import { createSeats, createState, revealLine, wrapExtension, type FindSeat, type SourceSeats } from './source.js'
 
 /** Props of the preview body. */
@@ -50,8 +51,8 @@ interface CodePreviewProps {
    * wants.
    */
   readonly line?: number | undefined
-  /** The find bar's copy. */
-  readonly t: Translate
+  /** The page's find bar, which this surface points at its document while mounted. */
+  readonly find: FindApi
 }
 
 /**
@@ -65,11 +66,10 @@ interface CodePreviewProps {
  * @param props - the text to draw and the path it came from.
  * @returns the code body.
  */
-export function CodePreview({ text, path, wrap, line, t }: CodePreviewProps): ReactElement {
+export function CodePreview({ text, path, wrap, line, find }: CodePreviewProps): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const seats = useRef<SourceSeats>(createSeats())
-  const find = useFind(view, false)
 
   // The reveal is a fact about the file that was opened, not about the render.
   // Captured in a ref so the mount effect can read it without listing it as a
@@ -114,8 +114,10 @@ export function CodePreview({ text, path, wrap, line, t }: CodePreviewProps): Re
       ),
     })
     view.current = mounted
+    finder.current.attach(mounted)
     if (revealTo.current !== undefined) revealLine(mounted, revealTo.current)
     return () => {
+      finder.current.detach(mounted)
       mounted.destroy()
       view.current = null
     }
@@ -140,7 +142,6 @@ export function CodePreview({ text, path, wrap, line, t }: CodePreviewProps): Re
   return (
     <div className="dsh-cf-source dsh-cf-source-preview">
       <div className="dsh-cf-source-mount" ref={host} />
-      {find.fields.open ? <FindBar api={find} canReplace={false} t={t} /> : null}
     </div>
   )
 }

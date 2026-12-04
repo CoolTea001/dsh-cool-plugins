@@ -1,10 +1,21 @@
 /**
- * The in-editor find/replace bar, drawn like VS Code's widget.
+ * The find/replace bar, drawn like VS Code's widget and shared by every file the
+ * page draws.
  *
  * The matching is CodeMirror's: this module keeps the query in React state,
- * pushes it into the editor with `setSearchQuery`, and calls the library's
- * commands for next/previous/replace. None of the matching, wrapping or `$1`
- * substitution is re-implemented here.
+ * pushes it into the attached editor with `setSearchQuery`, and calls the
+ * library's commands for next/previous/replace. None of the matching, wrapping
+ * or `$1` substitution is re-implemented here.
+ *
+ * ## Why the bar is the page's rather than the pane's
+ *
+ * The fields used to live inside each source surface, so every file switch
+ * unmounted them: the query, the options and the open state all belonged to a
+ * document that was no longer on screen. A reader who searches a word and then
+ * walks the tree has not changed what they are looking for, so the fields are
+ * held above the surfaces and the surface only says which document the bar is
+ * pointed at (`attach`). One widget, rendered by `files.tsx`, outliving every
+ * file until the reader closes it.
  *
  * ## Why the panel is invisible
  *
@@ -98,7 +109,13 @@ export interface FindApi {
   readonly searchField: RefObject<HTMLInputElement>
   show(replace?: boolean): void
   close(): void
+  /** Close the bar and forget the query, for a page that now holds another workspace. */
+  reset(): void
   update(patch: Partial<Omit<FindFields, 'open'>>): void
+  /** Point the bar at the document a surface just mounted. */
+  attach(view: EditorView): void
+  /** Let go of a surface that is going away, unless it has already been replaced. */
+  detach(view: EditorView): void
   /** Re-count after an edit or a selection change the bar did not cause. */
   noteUpdate(update: ViewUpdate): void
   next(): void
@@ -203,29 +220,37 @@ function scan(view: EditorView, query: SearchQuery): FindStats {
   return { total, index: exact === 0 ? upcoming : exact, capped }
 }
 
+/** The fields a bar that has never been opened holds. */
+const CLOSED: FindFields = {
+  open: false,
+  replacing: false,
+  search: '',
+  replacement: '',
+  caseSensitive: false,
+  regexp: false,
+  wholeWord: false,
+}
+
 /**
- * Keep one editor's find state and hand the bar what it reads.
+ * Hold one search across every document the page draws.
  *
- * @param view - the editor the bar drives.
- * @param canReplace - whether the surface accepts document changes.
+ * The bar outlives the surfaces it drives: `attach` points it at whichever
+ * document is on screen now, and the query, the options and the open state stay
+ * put across the switch. Nothing here belongs to a file except `origin`, which
+ * is where the search resumes from inside the document just attached.
+ *
  * @returns the fields, the counts, and the commands.
  */
-export function useFind(view: RefObject<EditorView | null>, canReplace: boolean): FindApi {
-  const [fields, setFields] = useState<FindFields>({
-    open: false,
-    replacing: false,
-    search: '',
-    replacement: '',
-    caseSensitive: false,
-    regexp: false,
-    wholeWord: false,
-  })
-  // Bumped when the document or the selection moved under an open bar, so the
-  // count below is recomputed without the bar having to know why.
+export function useFind(): FindApi {
+  const [fields, setFields] = useState<FindFields>(CLOSED)
+  // Bumped when the document or the selection moved under an open bar, and when
+  // the bar is pointed at another document, so the count below is recomputed
+  // without it having to know why.
   const [epoch, setEpoch] = useState(0)
   const searchField = useRef<HTMLInputElement>(null)
   const fieldsRef = useRef(fields)
   fieldsRef.current = fields
+  const viewRef = useRef<EditorView | null>(null)
   const panelOpen = useRef(false)
   // Where the reader was when the query started. VS Code keeps searching from
   // there while the query is typed; jumping from the current match instead makes
@@ -237,9 +262,17 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
   // keystrokes keep the caret where it is: moving it on every character would
   // drag the reader's eye down the file while they type.
   const seeding = useRef(true)
+  /**
+   * Counts the requests to put the focus in the field.
+   *
+   * A counter rather than a flag on `open`, because the bar can be open already
+   * when ⌘F is pressed again — the reader clicked into the code and wants the
+   * field back — and a boolean that does not change would not re-run the effect.
+   */
+  const [focusTick, setFocusTick] = useState(0)
 
   const apply = useCallback((): void => {
-    const editor = view.current
+    const editor = viewRef.current
     if (editor === null) return
     const current = fieldsRef.current
     if (!current.open) {
@@ -256,7 +289,7 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
       panelOpen.current = true
     }
     editor.dispatch({ effects: setSearchQuery.of(queryOf(current)) })
-  }, [view])
+  }, [])
 
   /**
    * Put the caret on a match while the query is typed.
@@ -266,7 +299,7 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
    * "replace this one" a "jump somewhere else and replace that".
    */
   const seed = useCallback((): void => {
-    const editor = view.current
+    const editor = viewRef.current
     if (editor === null) return
     const current = fieldsRef.current
     const query = queryOf(current)
@@ -279,7 +312,7 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
       selection: { anchor: nearest.from, head: nearest.to },
       effects: EditorView.scrollIntoView(nearest.from, { y: 'center' }),
     })
-  }, [view])
+  }, [])
 
   // The query is pushed on every field, the caret only when the thing being
   // searched for changed. Typing a replacement must not move the document.
@@ -291,25 +324,28 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
     seed()
   }, [seed, fields.open, fields.search, fields.caseSensitive, fields.regexp, fields.wholeWord])
 
-  // Focusing every time the bar opens is what makes ⌘F reach the field rather
-  // than the document behind it.
+  // Focusing when the bar opens is what makes ⌘F reach the field rather than the
+  // document behind it. It is deliberately not tied to the attached document: a
+  // reader who opens a second file with a search still running is browsing, and
+  // pulling the focus into the field would take the arrow keys away from the
+  // tree they are walking.
   useEffect(() => {
     if (!fields.open) return
     const input = searchField.current
     if (input === null) return
     input.focus()
     input.select()
-  }, [fields.open])
+  }, [fields.open, focusTick])
 
   // The count reads that same memo rather than the editor's state: `apply`
   // dispatches `setSearchQuery` in an effect, so on the render after a keystroke
   // the state still holds the previous query and a count read from it would lag
   // one keystroke behind the highlights.
   const stats = useMemo(() => {
-    const editor = view.current
+    const editor = viewRef.current
     if (!fields.open || fields.search === '' || editor === null) return null
     return scan(editor, query)
-  }, [fields.open, fields.search, query, epoch, view])
+  }, [fields.open, fields.search, query, epoch])
 
   const invalid = useMemo(
     () => fields.regexp && fields.search !== '' && !isValidRegExp(fields.search),
@@ -317,9 +353,10 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
   )
 
   const show = useCallback((replace = false): void => {
-    const editor = view.current
+    const editor = viewRef.current
     if (editor !== null) origin.current = editor.state.selection.main.from
     seeding.current = true
+    setFocusTick((value) => value + 1)
     setFields((previous) => {
       let seed = previous.search
       if (editor !== null) {
@@ -331,18 +368,22 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
       }
       return { ...previous, open: true, replacing: replace || previous.replacing, search: seed }
     })
-  }, [view])
+  }, [])
 
   const close = useCallback((): void => {
     setFields((previous) => (previous.open ? { ...previous, open: false } : previous))
-    view.current?.focus()
-  }, [view])
+    viewRef.current?.focus()
+  }, [])
+
+  const reset = useCallback((): void => {
+    setFields((previous) => (previous === CLOSED ? previous : CLOSED))
+  }, [])
 
   const update = useCallback((patch: Partial<Omit<FindFields, 'open'>>): void => {
     // The origin is the selection the reader had before the query began, so it is
     // re-read only when the query goes from empty to something: a reader who
     // clears the field and types again is asking from where they stand now.
-    const editor = view.current
+    const editor = viewRef.current
     if (editor !== null && (patch.search ?? '').length > 0 && fieldsRef.current.search === '') {
       origin.current = editor.state.selection.main.from
       seeding.current = true
@@ -350,7 +391,47 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
       seeding.current = false
     }
     setFields((previous) => ({ ...previous, ...patch }))
-  }, [view])
+  }, [])
+
+  /**
+   * Point the bar at the document a surface just mounted.
+   *
+   * A new document is a new origin and a fresh seed: the caret has not been
+   * anywhere in it yet, so the search resumes at its top rather than at an
+   * offset that belonged to the file the reader left. The panel that draws the
+   * highlights is per-editor, so the new view starts with it closed.
+   *
+   * The query is pushed here rather than left to the effect that watches
+   * `fields`: those dependencies have not changed, so that effect would not run
+   * at all, and the new file would sit unhighlighted until the reader typed.
+   * The caret is placed by the same call, so the file opens on its first match
+   * rather than at the line the previous file was left at.
+   *
+   * The epoch is what re-renders the bar: {@link attach} is not state the page
+   * can watch, so without it the count on screen would still be the previous
+   * document's.
+   */
+  const attach = useCallback(
+    (next: EditorView): void => {
+      viewRef.current = next
+      panelOpen.current = false
+      origin.current = 0
+      seeding.current = true
+      apply()
+      seed()
+      setEpoch((value) => value + 1)
+    },
+    [apply, seed],
+  )
+
+  const detach = useCallback((leaving: EditorView): void => {
+    // A surface unmounts after the replacement has already attached, so this
+    // only lets go when the view going away is the one the bar holds.
+    if (viewRef.current !== leaving) return
+    viewRef.current = null
+    panelOpen.current = false
+    setEpoch((value) => value + 1)
+  }, [])
 
   const noteUpdate = useCallback((update: ViewUpdate): void => {
     if (!fieldsRef.current.open) return
@@ -360,7 +441,7 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
 
   const run = useCallback(
     (command: (editor: EditorView) => boolean, fresh = false): void => {
-      const editor = view.current
+      const editor = viewRef.current
       if (editor === null) return
       // A replace issued from a key press can outrun the effect that pushes the
       // replacement into the query, so the query is re-applied first.
@@ -372,12 +453,12 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
 
   const next = useCallback((): void => run(findNext), [run])
   const previous = useCallback((): void => run(findPrevious), [run])
-  const replaceOne = useCallback((): void => {
-    if (canReplace) run(replaceNext, true)
-  }, [canReplace, run])
-  const replaceEverything = useCallback((): void => {
-    if (canReplace) run(replaceAll, true)
-  }, [canReplace, run])
+  // Whether this document accepts the change is the document's answer, not the
+  // page's: the bar rides across a preview and an editor, and a frozen surface
+  // refuses every write. `replaceNext`/`replaceAll` already return silently on a
+  // read-only state, so no check stands in front of them here.
+  const replaceOne = useCallback((): void => run(replaceNext, true), [run])
+  const replaceEverything = useCallback((): void => run(replaceAll, true), [run])
 
   return {
     fields,
@@ -386,7 +467,10 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
     searchField,
     show,
     close,
+    reset,
     update,
+    attach,
+    detach,
     noteUpdate,
     next,
     previous,
@@ -398,6 +482,16 @@ export function useFind(view: RefObject<EditorView | null>, canReplace: boolean)
 /** What {@link FindBar} draws. */
 interface FindBarProps {
   readonly api: FindApi
+  /**
+   * Whether the document on screen accepts changes.
+   *
+   * A prop rather than a fact read off the attached view: the view is created in
+   * an effect, so on the first frame after a file switch there is none yet, and a
+   * bar that learned the answer from it would draw the replace row a frame late —
+   * a visible collapse and re-expansion of the widget on every file switch. The
+   * page knows the answer synchronously, because it is the page that chose which
+   * surface to draw.
+   */
   readonly canReplace: boolean
   readonly t: Translate
 }

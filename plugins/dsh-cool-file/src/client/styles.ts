@@ -288,10 +288,12 @@ const FILES_CSS = [
   // Code's does, so it covers code rather than pushing it down: a bar in the flow
   // would move every row the moment the reader searched.
   //
-  // It is positioned against the surface's box, which this rule makes the
-  // positioning context: CM's own `.cm-editor` is already relative, but the
-  // widget is a sibling of it (the mount node holds the editor), not a child.
-  '.dsh-cf-source{position:relative}',
+  // It is positioned against the body wrapper rather than against a source
+  // surface, because the widget is the page's and a surface is rebuilt for every
+  // file (see `find.tsx`): a bar anchored to one would have been destroyed by
+  // the next file's mount. The wrapper already declares the positioning context
+  // that the message stack uses, and it starts where the body starts, so the
+  // bar sits at the same place it did when it lived inside the pane.
   '.dsh-cf-source-mount{flex:1 1 auto;display:flex;min-width:0;min-height:0;height:100%}',
   // The two rows are one grid, not two flex rows: a row is `display:contents`,
   // so its children are placed in the widget's own columns. That is what makes
