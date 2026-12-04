@@ -21,11 +21,20 @@
  *    (`save` in `files.tsx`).
  * 3. **The wrap switch.** Re-applied through a compartment, not by rebuilding:
  *    a rebuilt view would lose the undo stack and the scroll offset.
+ *
+ * ## The find widget
+ *
+ * The bar is React's and floats over the pane (`find.tsx`); the view is CM's.
+ * The two are joined through `FindSeat`, which the surface hands the keys to,
+ * and through `onUpdate`, which is how the match count follows an edit or a
+ * click the bar did not cause.
  */
 
 import { useEffect, useRef, type ReactElement } from 'react'
 import { EditorView } from '@codemirror/view'
-import { createSeats, createState, wrapExtension, type SourceSeats } from './source.js'
+import { FindBar, useFind } from './find.js'
+import type { Translate } from './locales.js'
+import { createSeats, createState, wrapExtension, type FindSeat, type SourceSeats } from './source.js'
 
 /** Props of the editor body. */
 interface CodeEditorProps {
@@ -41,6 +50,8 @@ interface CodeEditorProps {
   readonly onSave: () => void
   /** Accessible name for the surface: the file's workspace path. */
   readonly label: string
+  /** The bar's copy. */
+  readonly t: Translate
 }
 
 /**
@@ -61,10 +72,12 @@ export function CodeEditor({
   onChange,
   onSave,
   label,
+  t,
 }: CodeEditorProps): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const seats = useRef<SourceSeats>(createSeats())
+  const find = useFind(view, true)
 
   const change = useRef(onChange)
   change.current = onChange
@@ -72,10 +85,24 @@ export function CodeEditor({
   save.current = onSave
   const wrapped = useRef(wrap)
   wrapped.current = wrap
+  const finder = useRef(find)
+  finder.current = find
 
   useEffect(() => {
     const parent = host.current
     if (parent === null) return
+    // Read through the ref so the seat is stable for the life of the view: the
+    // keymap captures this object, and a new one per render would leave the
+    // surface answering to a bar that is no longer mounted.
+    const seat: FindSeat = {
+      open: (replace) => finder.current.show(replace),
+      close: () => {
+        if (!finder.current.fields.open) return false
+        finder.current.close()
+        return true
+      },
+      active: () => finder.current.fields.open,
+    }
     const mounted = new EditorView({
       parent,
       state: createState(
@@ -87,6 +114,8 @@ export function CodeEditor({
           label,
           onChange: (value) => change.current(value),
           onSave: () => save.current(),
+          onUpdate: (update) => finder.current.noteUpdate(update),
+          find: seat,
         },
         seats.current,
       ),
@@ -125,5 +154,10 @@ export function CodeEditor({
     mounted.dispatch({ effects: seats.current.wrap.reconfigure(wrapExtension(wrap)) })
   }, [wrap])
 
-  return <div className="dsh-cf-source dsh-cf-source-edit" ref={host} />
+  return (
+    <div className="dsh-cf-source dsh-cf-source-edit">
+      <div className="dsh-cf-source-mount" ref={host} />
+      {find.fields.open ? <FindBar api={find} canReplace t={t} /> : null}
+    </div>
+  )
 }

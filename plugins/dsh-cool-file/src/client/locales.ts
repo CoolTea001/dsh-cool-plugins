@@ -110,6 +110,21 @@ const en = {
   'editor.saveUnknown': 'unknown reason',
   'editor.reload': 'Reload',
 
+  'find.label': 'Find and replace',
+  'find.placeholder': 'Find',
+  'find.replacePlaceholder': 'Replace',
+  'find.toggleReplace': 'Toggle replace',
+  'find.matchCase': 'Match case',
+  'find.wholeWord': 'Match whole word',
+  'find.regexp': 'Use regular expression',
+  'find.previous': 'Previous match',
+  'find.next': 'Next match',
+  'find.close': 'Close find',
+  'find.invalid': 'Invalid regexp',
+  'find.results': '{index} / {total}',
+  'find.replace': 'Replace',
+  'find.replaceAll': 'Replace all',
+
   'notice.dismiss': 'Dismiss this notice',
 
   'error.read': 'Could not read this file',
@@ -212,6 +227,21 @@ export const zh: typeof en = {
   'editor.saveFailedWith': '无法保存：{reason}',
   'editor.saveUnknown': '未知原因',
   'editor.reload': '重新加载',
+
+  'find.label': '查找与替换',
+  'find.placeholder': '查找',
+  'find.replacePlaceholder': '替换',
+  'find.toggleReplace': '切换替换',
+  'find.matchCase': '区分大小写',
+  'find.wholeWord': '全字匹配',
+  'find.regexp': '使用正则表达式',
+  'find.previous': '上一个匹配',
+  'find.next': '下一个匹配',
+  'find.close': '关闭查找',
+  'find.invalid': '正则无效',
+  'find.results': '{index} / {total}',
+  'find.replace': '替换',
+  'find.replaceAll': '全部替换',
 
   'notice.dismiss': '关闭提示',
 

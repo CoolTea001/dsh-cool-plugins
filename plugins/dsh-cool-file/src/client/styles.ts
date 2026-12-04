@@ -118,8 +118,12 @@ const FILES_CSS = [
   '.dsh-cf-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
   '.dsh-cf-search-clear:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
   '.dsh-cf-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
-  '.dsh-cf-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-  '.dsh-cf-icon-btn:disabled{opacity:.45;cursor:default}',
+  // The hover bubble hangs off this span rather than the button, because a
+  // disabled button emits no pointer events and would never raise one.
+  '.dsh-cf-tip{display:inline-flex}',
+  '.dsh-cf-tip .dsh-cf-icon-btn:disabled{pointer-events:none}',
+  '.dsh-cf-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+  '.dsh-cf-icon-btn:disabled{opacity:.45;cursor:not-allowed}',
   '.dsh-cf-icon-btn svg{display:block;width:14px;height:14px}',
 
   // 4. The tree.
@@ -279,6 +283,77 @@ const FILES_CSS = [
   // it — but draws no caret, because `editable:false` leaves the content box
   // focusable and a caret in a pane that refuses typing reads as a bug.
   '.dsh-cf-source:not(.dsh-cf-source-edit) .cm-content{cursor:text;caret-color:transparent}',
+
+  // The find widget. It floats over the editor's top-right corner the way VS
+  // Code's does, so it covers code rather than pushing it down: a bar in the flow
+  // would move every row the moment the reader searched.
+  //
+  // It is positioned against the surface's box, which this rule makes the
+  // positioning context: CM's own `.cm-editor` is already relative, but the
+  // widget is a sibling of it (the mount node holds the editor), not a child.
+  '.dsh-cf-source{position:relative}',
+  '.dsh-cf-source-mount{flex:1 1 auto;display:flex;min-width:0;min-height:0;height:100%}',
+  // The two rows are one grid, not two flex rows: a row is `display:contents`,
+  // so its children are placed in the widget's own columns. That is what makes
+  // the find field and the replace field the same width — in separate flex rows
+  // each field stretched into whatever its own row had left, and the replace row
+  // has no count or prev/next buttons, so it came out wider.
+  //
+  // Columns: reveal seat, the field, the count, prev, next, close. The replace
+  // row reuses column 2 for its field and columns 4-5 for its two buttons, and
+  // leaves the close cell empty, so both fields end on the same axis.
+  '.dsh-cf-find{position:absolute;top:8px;right:14px;z-index:10;display:grid;grid-template-columns:16px minmax(0,1fr) auto 24px 24px 24px;align-items:center;column-gap:4px;row-gap:4px;box-sizing:border-box;width:min(440px,calc(100% - 28px));padding:6px 8px;border:.5px solid var(--dsw-alias-border-l3);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12px;box-shadow:var(--dsw-shadow-lv2,0 4px 16px rgba(0,0,0,.18))}',
+  // A pane that cannot replace has no reveal seat either, so its row is one
+  // column narrower and the field starts at the left edge. The replace row
+  // cannot exist here, which is why only the column list changes.
+  '.dsh-cf-find[data-can-replace=off]{grid-template-columns:minmax(0,1fr) auto 24px 24px 24px}',
+  '.dsh-cf-find-row{display:contents}',
+  // The replace field keeps the find field's column, so the two stay the same
+  // width. Its buttons start at the left edge of the following cell — spanning
+  // the rest of the row rather than owning one column each, because a column
+  // sized to two buttons would also widen the count cell above it.
+  '.dsh-cf-find-row-replace>:nth-child(1){grid-column:2;grid-row:2}',
+  '.dsh-cf-find-row-replace>:nth-child(2){grid-column:3/-1;grid-row:2;justify-self:start}',
+  '.dsh-cf-find-replace-actions{display:inline-flex;align-items:center;gap:4px}',
+  // The disclosure triangle that expands the replace row. It keeps the 14px seat
+  // even on the replace row, so the two fields start on the same axis.
+  '.dsh-cf-find-reveal{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+  'button.dsh-cf-find-reveal:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+  // The field's frame is one bordered box holding the text and the three option
+  // toggles, which is how VS Code packs them: the options are part of the field,
+  // not a row of their own.
+  '.dsh-cf-find-frame{flex:1 1 auto;display:flex;align-items:center;min-width:0;height:26px;padding:0 4px 0 7px;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;background:var(--dsw-alias-bg-base)}',
+  '.dsh-cf-find-frame:focus-within{border-color:var(--dsw-alias-brand-primary)}',
+  '.dsh-cf-find-input{flex:1 1 auto;min-width:0;height:100%;padding:0;border:0;outline:none;background:transparent;color:inherit;font-family:inherit;font-size:12px;line-height:1.4}',
+  '.dsh-cf-find-input::placeholder{color:var(--dsw-alias-label-secondary);opacity:.75}',
+  '.dsh-cf-find-options{flex:none;display:inline-flex;align-items:center;gap:1px;padding-left:4px}',
+  '.dsh-cf-find-option{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 3px;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font-family:var(--dsw-font-family-mono,ui-monospace,monospace);font-size:10.5px;line-height:1;cursor:pointer}',
+  '.dsh-cf-find-option:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+  '.dsh-cf-find-option[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-brand-primary)}',
+  '.dsh-cf-find-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+  // The whole-word glyph is `ab` with a rule under it, which is what the label
+  // means; a border under the button would underline the seat instead.
+  '.dsh-cf-find-option[data-word]{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}',
+  // The count is a status, not a control: it changes colour only for the `0 / 0`
+  // state, where the reader has to notice that nothing matched.
+  //
+  // Every state prints through one `{index} / {total}` template, so the slot
+  // measures the same whether nothing matched, three did, or the query is still
+  // empty — which is what keeps the field beside it from resizing as the reader
+  // types. It is sized by its content rather than to a fixed box: the template
+  // makes the content itself stable, and a fixed box wide enough for
+  // `1000+ / 1000+` left a hole of dead space beside every ordinary count.
+  '.dsh-cf-find-status{flex:none;min-width:5ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}',
+  '.dsh-cf-find-status[data-empty]{color:var(--dsw-alias-label-secondary);opacity:.9}',
+  // `0 / 0` is also what an uncompilable pattern prints, so the numbers alone
+  // cannot say "your regexp is broken" — the colour and the title do.
+  '.dsh-cf-find-status[data-invalid]{color:var(--dsw-alias-state-error-primary)}',
+  // A match CM marked, and the one the caret is on. Both are the accent the page
+  // spends on a selection, one step weaker for the rest and the token's own for
+  // the current one, so "this is my match" and "these are the others" stay
+  // distinguishable in a pane whose highlight colour is already the accent.
+  '.dsh-cf-source .cm-searchMatch{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 26%,transparent);border-radius:2px}',
+  '.dsh-cf-source .cm-searchMatch-selected{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 52%,transparent);outline:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 70%,transparent);border-radius:2px}',
   // The body is the flex box the surface fills. The scrollport itself is the
   // component's (`direction="none"` for both source pans), so declaring
   // `overflow` here would compete with its own rule for no gain.

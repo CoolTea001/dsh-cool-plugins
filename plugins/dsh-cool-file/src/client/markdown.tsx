@@ -201,7 +201,8 @@ export function MarkdownPreview({
         <div className="dsh-cf-truncated">
           {partial ? t('preview.markdownPartial') : t('preview.markdownLarge')}
         </div>
-        <CodePreview text={text} path={path} wrap={wrap} />
+        <CodePreview text={text} path={path} wrap={wrap} t={t} />
+
       </>
     )
   }

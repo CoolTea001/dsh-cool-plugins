@@ -19,11 +19,21 @@
  *    past the parse budget, is plain text: it keeps its numbers and its rows and
  *    loses only the colours. The frozen view draws that without a special case,
  *    because "no language" is a legal state for it.
+ *
+ * ## Finding in a preview
+ *
+ * ⌘F works here too. Reading is where a reader most often wants to locate a word
+ * in a file they are not editing, and a tab that only searched in one of its two
+ * modes would be answering half the question. The bar is the editor's with the
+ * replace row taken out (`canReplace` is false), because a frozen document
+ * refuses every change.
  */
 
 import { useEffect, useRef, type ReactElement } from 'react'
 import { EditorView } from '@codemirror/view'
-import { createSeats, createState, revealLine, wrapExtension, type SourceSeats } from './source.js'
+import { FindBar, useFind } from './find.js'
+import type { Translate } from './locales.js'
+import { createSeats, createState, revealLine, wrapExtension, type FindSeat, type SourceSeats } from './source.js'
 
 /** Props of the preview body. */
 interface CodePreviewProps {
@@ -40,6 +50,8 @@ interface CodePreviewProps {
    * wants.
    */
   readonly line?: number | undefined
+  /** The find bar's copy. */
+  readonly t: Translate
 }
 
 /**
@@ -53,10 +65,11 @@ interface CodePreviewProps {
  * @param props - the text to draw and the path it came from.
  * @returns the code body.
  */
-export function CodePreview({ text, path, wrap, line }: CodePreviewProps): ReactElement {
+export function CodePreview({ text, path, wrap, line, t }: CodePreviewProps): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const seats = useRef<SourceSeats>(createSeats())
+  const find = useFind(view, false)
 
   // The reveal is a fact about the file that was opened, not about the render.
   // Captured in a ref so the mount effect can read it without listing it as a
@@ -69,13 +82,34 @@ export function CodePreview({ text, path, wrap, line }: CodePreviewProps): React
   const wrapped = useRef(wrap)
   wrapped.current = wrap
 
+  const finder = useRef(find)
+  finder.current = find
+
   useEffect(() => {
     const parent = host.current
     if (parent === null) return
+    const seat: FindSeat = {
+      open: (replace) => finder.current.show(replace),
+      close: () => {
+        if (!finder.current.fields.open) return false
+        finder.current.close()
+        return true
+      },
+      active: () => finder.current.fields.open,
+    }
     const mounted = new EditorView({
       parent,
       state: createState(
-        { text, path, wrap: wrapped.current, mode: 'preview' },
+        {
+          text,
+          path,
+          wrap: wrapped.current,
+          mode: 'preview',
+          // A preview never edits, so `onChange` and `onSave` stay off; the find
+          // bar still needs the selection changes to keep its count honest.
+          onUpdate: (update) => finder.current.noteUpdate(update),
+          find: seat,
+        },
         seats.current,
       ),
     })
@@ -103,5 +137,10 @@ export function CodePreview({ text, path, wrap, line }: CodePreviewProps): React
     })
   }, [wrap])
 
-  return <div className="dsh-cf-source" ref={host} />
+  return (
+    <div className="dsh-cf-source dsh-cf-source-preview">
+      <div className="dsh-cf-source-mount" ref={host} />
+      {find.fields.open ? <FindBar api={find} canReplace={false} t={t} /> : null}
+    </div>
+  )
 }

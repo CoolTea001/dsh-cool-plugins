@@ -41,7 +41,7 @@
  * arrangement this module exists to avoid.
  */
 
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state'
 import {
   EditorView,
   drawSelection,
@@ -50,10 +50,13 @@ import {
   highlightSpecialChars,
   keymap,
   lineNumbers,
+  type KeyBinding,
+  type Panel,
+  type ViewUpdate,
 } from '@codemirror/view'
 import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { highlightSelectionMatches } from '@codemirror/search'
+import { findNext, findPrevious, highlightSelectionMatches, search } from '@codemirror/search'
 import { languageOf } from './grammar.js'
 import { cmSourceHighlight, cmSourceTheme, languageExtension } from './palette.js'
 
@@ -76,6 +79,25 @@ export interface SourceOptions {
   readonly onSave?: () => void
   /** The accessible name of the editable surface. Editor mode only. */
   readonly label?: string
+  /** Called after every view update, so a host can follow selection changes. */
+  readonly onUpdate?: (update: ViewUpdate) => void
+  /** The find bar's side of the keyboard: the editor only routes keys here. */
+  readonly find?: FindSeat
+}
+
+/**
+ * The two commands the editor sends to the find bar.
+ *
+ * The bar is React's and the keys are CodeMirror's, so the editor cannot own
+ * either end; this is the narrow seam between them.
+ */
+export interface FindSeat {
+  /** Open the widget, with the replace row already expanded when asked. */
+  open(replace: boolean): void
+  /** Close the widget. Returns whether it was open, so Escape can fall through. */
+  close(): boolean
+  /** Whether the widget is on screen; the editor's find keys are inert otherwise. */
+  active(): boolean
 }
 
 /**
@@ -129,6 +151,70 @@ export function languageExtensionFor(path: string, text: string): Extension {
 }
 
 /**
+ * The stand-in for `@codemirror/search`'s own panel.
+ *
+ * The library only paints match highlights while `searchPanelOpen` is true, so a
+ * panel has to exist; it must not be drawn, because the widget is React's. A
+ * `display:none` node keeps the highlighter on and puts nothing on the page.
+ *
+ * @returns a panel whose DOM is an empty hidden box.
+ */
+function hiddenPanel(): Panel {
+  const dom = document.createElement('div')
+  dom.style.display = 'none'
+  return { dom, top: true }
+}
+
+/**
+ * ⌘F / ⌘H / F3 in the editor, routed to the widget.
+ *
+ * `searchKeymap` is deliberately not used: its ⌘F would open the hidden panel and
+ * focus nothing, and its Escape would close the highlighter while leaving the
+ * widget on screen. Every binding answers false when the widget declines, so a
+ * key this pane does not want keeps falling through to the browser.
+ *
+ * @param find - the seat the keys are routed to.
+ * @returns the bindings to append to the surface's keymap.
+ */
+function findKeymap(find: FindSeat): KeyBinding[] {
+  return [
+    {
+      key: 'Mod-f',
+      preventDefault: true,
+      run: () => {
+        find.open(false)
+        return true
+      },
+    },
+    {
+      key: 'Mod-h',
+      preventDefault: true,
+      run: () => {
+        find.open(true)
+        return true
+      },
+    },
+    // `findNext` falls back to opening CM's own panel when no query is loaded,
+    // which with the hidden panel means highlights with no widget. These keys
+    // therefore do nothing while the bar is closed.
+    {
+      key: 'F3',
+      run: (view) => (find.active() ? findNext(view) : false),
+      shift: (view) => (find.active() ? findPrevious(view) : false),
+    },
+    {
+      key: 'Mod-g',
+      run: (view) => (find.active() ? findNext(view) : false),
+      shift: (view) => (find.active() ? findPrevious(view) : false),
+    },
+    {
+      key: 'Escape',
+      run: () => find.close(),
+    },
+  ]
+}
+
+/**
  * The extensions both modes share.
  *
  * `basicSetup` is deliberately not used: it brings a completion source, a lint
@@ -140,7 +226,7 @@ export function languageExtensionFor(path: string, text: string): Extension {
  * @returns the extensions to create the state with.
  */
 function sharedExtensions(options: SourceOptions, seats: SourceSeats): Extension[] {
-  const { text, path, wrap, mode, onChange, onSave, label } = options
+  const { text, path, wrap, mode, onChange, onSave, label, onUpdate, find } = options
   const editing = mode === 'editor'
   const extensions: Extension[] = [
     lineNumbers(),
@@ -153,11 +239,19 @@ function sharedExtensions(options: SourceOptions, seats: SourceSeats): Extension
     EditorState.tabSize.of(2),
     seats.language.of(languageExtensionFor(path, text)),
     seats.wrap.of(wrapExtension(wrap)),
+    // Both modes search: reading a file is where a reader most often looks for
+    // a word. The panel this extension insists on is replaced with a hidden node
+    // because the widget is React's (see `find.tsx`).
+    search({ createPanel: hiddenPanel }),
   ]
 
   if (editing) {
     extensions.push(
       history(),
+      // Without this the editor keeps only the main range, so every multi-caret
+      // command silently collapses to one selection — CM reports success while
+      // nothing changed.
+      EditorState.allowMultipleSelections.of(true),
       highlightActiveLine(),
       highlightActiveLineGutter(),
       highlightSelectionMatches(),
@@ -166,6 +260,23 @@ function sharedExtensions(options: SourceOptions, seats: SourceSeats): Extension
     if (label !== undefined) {
       extensions.push(EditorView.contentAttributes.of({ 'aria-label': label, role: 'textbox' }))
     }
+  }
+
+  if (find !== undefined) {
+    // `Prec.high` puts these before `defaultKeymap`, whose Escape
+    // (`simplifySelection`) would otherwise swallow the key whenever a second
+    // selection existed, leaving the widget open.
+    extensions.push(Prec.high(keymap.of(findKeymap(find))))
+    // A frozen pane is `contenteditable=false`, which also makes it unreachable
+    // by keyboard and therefore deaf to ⌘F. A tab stop restores that without
+    // making it writable: the document refuses every change either way.
+    if (!editing) {
+      extensions.push(EditorView.contentAttributes.of({ tabindex: '0' }))
+    }
+  }
+
+  if (onUpdate !== undefined) {
+    extensions.push(EditorView.updateListener.of(onUpdate))
   }
 
   // Registered for both modes rather than only the editor: a preview's state is

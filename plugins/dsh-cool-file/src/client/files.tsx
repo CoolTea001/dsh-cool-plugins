@@ -2574,6 +2574,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
                       onChange={editDocument}
                       onSave={save}
                       label={selected}
+                      t={t}
                     />
                   )
                 ) : fileLoading ? (
@@ -2591,7 +2592,8 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
                     t={t}
                   />
                 ) : (
-                  <CodePreview text={preview.text} path={selected} wrap={wrap} line={revealLine} />
+                  <CodePreview text={preview.text} path={selected} wrap={wrap} line={revealLine} t={t} />
+
                 )}
               </PanelScroll>
 
