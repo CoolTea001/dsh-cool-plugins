@@ -255,6 +255,66 @@ const FILES_CSS = [
   // outline reads, which is why the hover wash has to be restated beside it.
   '.dsh-cf-danger-button{color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:var(--dsw-alias-state-error-primary)}',
   '.dsh-cf-danger-button:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent)}',
+  // The editor's keyboard reference. The card is the shell's `Modal`, so it is
+  // portaled outside this page's root and must restate the box rules it relies
+  // on; only the width, the scrolling list and the row grid are this page's.
+  //
+  // The list scrolls rather than shortening: the reference is only useful if it
+  // shows every binding. `max-height:100%` is the cap the Modal documents — it
+  // resolves against the layer's padding box, so the card never grows past the
+  // window and the Close action stays reachable. The list then takes whatever
+  // the title, description and footer leave, which is why every box between the
+  // two declares `min-height:0`: without it a flex item refuses to shrink below
+  // its content and the card clips instead of scrolling.
+  //
+  // The rows are deliberately taller than a menu row. This is a reference to be
+  // read down a column, not a list to be scanned for one command: 8px of air
+  // above and below each label keeps the eye on its line while it travels from
+  // the word to the keys, and 22px between groups keeps each heading attached to
+  // the rows under it rather than floating between two of them.
+  //
+  // The 560px cap is what keeps the card from growing to the height of a tall
+  // window and reading as a full-page sheet: the list is longer than any window
+  // anyway, so the card states its own proportion and scrolls inside it. A short
+  // window still wins — `100%` is the Modal's documented cap and `min()` takes
+  // whichever is smaller.
+  '.dsh-cf-keys-dialog{width:min(560px,100%);max-height:min(100%,560px)}',
+  // No footer means the content column is the card's only flex child, so it has
+  // to take the leftover height itself: the Modal's `.content` is not a flex
+  // item, and without this the list would stop shrinking and the card would
+  // clip at the bottom edge instead of scrolling.
+  '.dsh-cf-keys-content{flex:1 1 auto;min-height:0;overflow:hidden}',
+  '.dsh-cf-keys-content>div:last-child{display:flex;flex-direction:column;min-height:0;overflow:hidden}',
+  // The scroll region carries its own padding, so the first heading does not sit
+  // against the description and the last row does not sit against the footer
+  // rule.
+  //
+  // The top 16px and the bottom 24px are the fade's height, and padding and fade
+  // are one decision. Both edges fade out, so a row crossing either boundary
+  // dissolves instead of being sliced through the middle of its glyphs; because
+  // each pad is exactly as tall as the fade over it, a list at either end leaves
+  // the fade over empty space, which is what makes the fold invisible whenever
+  // everything fits. The bottom fade is the taller of the two because the footer
+  // rule sits directly under it and the last row must not look underlined by it.
+  //
+  // The bar is the elevated surface's own pair — `l2` is what every raised card
+  // in the product scrolls with — mixed down to 35% so it stays a hint that the
+  // list continues rather than a stripe beside the labels. The hover step is
+  // kept above it: an unresponsive bar reads as decoration, not as a control.
+  '.dsh-cf-keys{display:flex;flex:1 1 auto;flex-direction:column;box-sizing:border-box;gap:22px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px calc(var(--dsh-scrollbar-width,5px) + 4px) 24px 0;mask-image:linear-gradient(to bottom,transparent,var(--dsw-alias-bg-layer-2) 16px,var(--dsw-alias-bg-layer-2) calc(100% - 24px),transparent);--dsh-scrollbar-thumb:color-mix(in srgb,var(--dsw-alias-scrollbar-bg-l2) 35%,transparent);--dsh-scrollbar-thumb-hover:color-mix(in srgb,var(--dsw-alias-scrollbar-hover-l2) 60%,transparent)}',
+  '.dsh-cf-keys:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;border-radius:4px}',
+  '.dsh-cf-keys-group{display:flex;flex-direction:column;box-sizing:border-box;gap:6px;min-width:0}',
+  '.dsh-cf-keys-title{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;line-height:18px;letter-spacing:.02em;text-transform:uppercase}',
+  '.dsh-cf-keys-list{display:flex;flex-direction:column;box-sizing:border-box;margin:0;padding:0;list-style:none}',
+  // One row: the gesture's name on the left, its keys on the right, so the eye
+  // runs down one column of words and one column of keycaps.
+  '.dsh-cf-keys-row{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;gap:16px;min-height:38px;padding:8px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+  '.dsh-cf-keys-row:last-child{border-bottom:0}',
+  '.dsh-cf-keys-label{min-width:0;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px}',
+  // The keycaps wear the chip the shell's own shortcut list puts around a
+  // binding: one quiet pill holding the whole combination, so a row's keys read
+  // as one gesture rather than as several loosely spaced words.
+  '.dsh-cf-keys-caps{flex:none;box-sizing:border-box;justify-content:center;height:24px;padding:0 9px;border-radius:6px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:12px}',
   // Both pans are one CodeMirror surface (see `source.ts`), so the body stops
   // being a scroll container: `.cm-scroller` owns both axes, and a page
   // scrollbar beside it would be a second, empty one. The component reaches

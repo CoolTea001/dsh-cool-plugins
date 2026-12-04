@@ -10,15 +10,21 @@
  * two rules, so the two commands read as one group and the checked option stays
  * apart from both.
  *
+ * The header's menu also opens the keyboard reference. That row is a command
+ * rather than a checked option, so it sits in a group of its own between the
+ * wrap switch and Copy: a rule above it separates it from the two settings, and
+ * a rule below keeps Copy from reading as part of the same gesture.
+ *
  * Both menus draw through the shell's `Menu`, which owns the anchored card, the
  * keyboard walk, Escape, and focus return. Neither passes `compact`: the default
  * row metrics are what the rest of this page's menus use.
  */
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconCheck, IconMoreHorizontal } from '@dsh-cool/icons'
 import { Menu, type MenuEntry } from '@dsh-cool/ui'
 import type { Translate } from './locales.js'
+import { ShortcutsDialog } from './shortcuts.js'
 
 /** What the page does with the open file. */
 export type FilesMode = 'preview' | 'editor'
@@ -111,41 +117,65 @@ interface FileMenuProps {
 export function FileMenu(props: FileMenuProps): ReactNode {
   const { mode, editable, wrap, canCopy, canWrap, copied, onSelectMode, onSelectWrap, onCopy, t } = props
   const [open, setOpen] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
+  /** The timer that opens the keyboard reference after the menu has closed. */
+  const pending = useRef<number | undefined>(undefined)
+
+  // A reference opened in the same commit the menu closed would take its focus
+  // snapshot while the row it was chosen from is still the active element, and
+  // hand focus back to a button that no longer exists when it closed. The menu
+  // hands the keyboard to its trigger in a microtask; a timer is the next turn
+  // after it, so the dialog records the trigger as the control to return to.
+  useEffect(() => () => {
+    if (pending.current !== undefined) window.clearTimeout(pending.current)
+  }, [])
+
   const items: readonly MenuEntry[] = [
     { id: 'mode-preview', label: t('mode.previewMode') },
     { id: 'mode-editor', label: t('mode.editorMode'), disabled: !editable },
     { type: 'separator', id: 'wrap-separator' },
     { id: 'wrap-on', label: t('wrap.on'), disabled: !canWrap },
     { id: 'wrap-off', label: t('wrap.off'), disabled: !canWrap },
+    { type: 'separator', id: 'keys-separator' },
+    { id: 'shortcuts', label: t('keys.menu') },
     { type: 'separator', id: 'copy-separator' },
     { id: 'copy', label: copied ? t('action.copied') : t('action.copy'), disabled: !canCopy },
   ]
   const selectedIds = [mode === 'editor' ? 'mode-editor' : 'mode-preview', wrap ? 'wrap-on' : 'wrap-off']
 
   return (
-    <Menu
-      open={open}
-      className="dsh-cf-mode"
-      anchor={(
-        <MoreTrigger
-          open={open}
-          label={copied ? t('action.copied') : t('action.more')}
-          copied={copied}
-          onClick={() => setOpen(value => !value)}
-        />
-      )}
-      items={items}
-      selectedIds={selectedIds}
-      onSelect={(id) => {
-        setOpen(false)
-        if (id === 'mode-preview' || id === 'mode-editor') onSelectMode(id === 'mode-editor' ? 'editor' : 'preview')
-        else if (id === 'wrap-on' || id === 'wrap-off') onSelectWrap(id === 'wrap-on')
-        else if (id === 'copy') onCopy()
-      }}
-      onClose={() => setOpen(false)}
-      align="end"
-      side="bottom"
-    />
+    <>
+      <Menu
+        open={open}
+        className="dsh-cf-mode"
+        anchor={(
+          <MoreTrigger
+            open={open}
+            label={copied ? t('action.copied') : t('action.more')}
+            copied={copied}
+            onClick={() => setOpen(value => !value)}
+          />
+        )}
+        items={items}
+        selectedIds={selectedIds}
+        onSelect={(id) => {
+          setOpen(false)
+          if (id === 'mode-preview' || id === 'mode-editor') onSelectMode(id === 'mode-editor' ? 'editor' : 'preview')
+          else if (id === 'wrap-on' || id === 'wrap-off') onSelectWrap(id === 'wrap-on')
+          else if (id === 'copy') onCopy()
+          else if (id === 'shortcuts') {
+            pending.current = window.setTimeout(() => {
+              pending.current = undefined
+              setKeysOpen(true)
+            }, 0)
+          }
+        }}
+        onClose={() => setOpen(false)}
+        align="end"
+        side="bottom"
+      />
+      {keysOpen ? <ShortcutsDialog onClose={() => setKeysOpen(false)} t={t} /> : null}
+    </>
   )
 }
 

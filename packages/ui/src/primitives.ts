@@ -61,6 +61,8 @@ export { Pill } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 export type { TooltipSide } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Toast } from '@deepseek-ai/dsh-client-ui-primitives'
+// Keycaps, for a page that lists a keyboard reference.
+export { ShortcutKeys } from '@deepseek-ai/dsh-client-ui-primitives'
 
 // Rendered media and text the shell already knows how to draw: the document
 // renderer, its delegate seat (local images and links), the image lightbox.
