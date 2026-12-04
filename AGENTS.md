@@ -1,12 +1,26 @@
 # AGENTS.md
 
+## Comment Rules
+
+1. Comment only when necessary. If deleting the comment, or cutting it down to
+   one sentence, would not change how the code reads, do not write it.
+2. Four cases are worth a comment:
+   - The code depends on external behaviour that cannot be inferred from the
+     code (third-party libraries, the operating system, the host program).
+   - A threshold was measured rather than chosen arbitrarily.
+   - An approach was tried and failed — record it, so nobody tries it again.
+   - A block of code guards against a specific trap: name the trap, so the
+     guard is not deleted as redundant.
+3. Do not restate the signature, and do not copy a value another file already
+   states — use the constant name or a link.
+
 ## Commit & Push Rules
 
 1. Do not run git commit or git push without permission.
 
 ## README Rules
 
-1. Do not update the README (`README.md` / `README.zh.md`) without permission.
+1. Do not update the README (`README.md` / `README.zh.md`) without permission, but you may suggest updates.
 
 ## Icon Rules
 
