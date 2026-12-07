@@ -34,7 +34,7 @@ lives here.
     </tr>
     <tr>
       <td width="200"><a href="plugins/dsh-cool-file/README.md"><code>dsh-cool-file</code></a></td>
-      <td>A Files tab: the workspace file tree, with preview and editing</td>
+      <td>File management plugin — workspace file tree, file management (create, delete, rename, find), code preview/media preview, and a code editor (a VS Code-like experience, with keyboard shortcuts and find/replace).</td>
       <td align="center">✅</td>
     </tr>
     <tr>

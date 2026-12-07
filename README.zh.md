@@ -32,7 +32,7 @@
     </tr>
     <tr>
       <td width="200"><a href="plugins/dsh-cool-file/README.md"><code>dsh-cool-file</code></a></td>
-      <td>Files 标签页：工作区文件树，支持预览与编辑</td>
+      <td>文件管理插件 —— 工作区文件树，文件管理（增删改查），代码预览/媒体预览，代码编辑器（类似 VScode 体验，支持快捷键、代码查找/替换）。</td>
       <td align="center">✅</td>
     </tr>
     <tr>
