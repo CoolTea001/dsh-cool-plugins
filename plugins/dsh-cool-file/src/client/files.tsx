@@ -1341,7 +1341,7 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
     // The draft this request is responsible for. Anything typed after it is not
     // in the text below and must survive the answer.
     const sent = draft
-    void saveFile(sessionId, path, toEol(sent, doc.eol), doc.version).then((payload) => {
+    void saveFile(sessionId, path, toEol(sent, doc.eol), doc.version, doc.text).then((payload) => {
       savingRef.current = false
       setSaving(false)
       if (payload.ok !== true) {

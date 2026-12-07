@@ -1418,22 +1418,80 @@ function lineCount(text) {
 	return lines;
 }
 /**
+* A stored text in the form the editor holds it: CRLF folded to LF.
+*
+* The comparison below crosses an editor that normalizes line endings on the way
+* in and a file that may store the other convention; folding both sides is what
+* keeps a CRLF document from reading as a conflict with its own save.
+*/
+function normalizedText(text) {
+	return text.replace(/\r\n/g, "\n");
+}
+/** How many times one save re-reads after losing the write race. */
+const SAVE_ATTEMPTS = 3;
+/**
+* The text a file holds right now, or undefined when it cannot be read as text.
+*
+* The answer is what the guard compares, so "undefined" has to mean "this cannot
+* be judged", not "probably fine": a file the editor opened as text that now
+* holds NUL bytes, or is past the edit cap, or is no longer UTF-8, was replaced
+* by something else and the caller refuses the save.
+*
+* @param fs - the composed filesystem service.
+* @param target - the resolved file.
+* @param limit - largest body worth reading, in bytes.
+* @returns the decoded text, or undefined when it cannot be read as UTF-8.
+*/
+async function comparableText(fs, target, limit) {
+	try {
+		const data = await fs.readBytes(target, void 0, limit);
+		if (data.includes(0)) return void 0;
+		return new TextDecoder("utf-8", { fatal: true }).decode(data);
+	} catch {
+		return;
+	}
+}
+/**
 * Replace one workspace text file with what the editor holds.
 *
 * Three fences stand between the page and the disk. The path must stay inside
 * the workspace (the same grammar the reads use); the content must be UTF-8 text
-* within the edit cap; and the write is version-guarded by the token the editor
-* read, so a file the agent — or another editor — changed since it was opened is
-* refused with `reason: 'stale'` instead of silently losing that change.
+* within the edit cap; and the write is guarded against concurrent edits, so a
+* file the agent — or another editor — changed since it was opened is refused
+* with `reason: 'stale'` instead of silently losing that change.
+*
+* ## Why the guard is the baseline text and not the version token
+*
+* The backend's version token is `dev:ino:size:mtimeNs:ctimeNs`, and macOS
+* rewrites an extended attribute (`com.apple.macl`) asynchronously after a file
+* inside a protected folder — Desktop, Documents, Downloads — is replaced. That
+* re-stamp bumps only the ctime: the bytes, the size and the mtime are the ones
+* this very save wrote. A token-only guard cannot tell that apart from a real
+* edit, so opening a file, saving it, and saving again reported "changed on
+* disk" about a change the page had just made itself, and no amount of waiting
+* helped — the token returned by a successful save was already stale by the time
+* it reached the page.
+*
+* So the guard is the text the editor based its draft on (`rawBase`): the file
+* is compared as content, and a file whose text still matches may be written
+* over no matter how its metadata moved. The token is still used, but only as
+* the write's own compare-and-swap: it names the exact version the comparison
+* observed, so a write that lands after some other change is refused by the
+* backend instead of published. Losing that race re-reads and re-compares, which
+* is what makes a metadata-only bump after this plugin's own write harmless.
+*
+* A request with no baseline — an older page — keeps the token-only behaviour it
+* had, so the route stays safe for a client that does not send one.
 *
 * @param ctx - the Host plugin context.
 * @param sessionId - the session the page belongs to, when it named one.
 * @param rawPath - the file as a workspace path.
 * @param rawText - the complete new content.
 * @param rawVersion - the freshness token the editor's read returned.
+* @param rawBase - the text the editor's draft is based on, when it sent one.
 * @returns the save outcome, or an `ok: false` answer.
 */
-async function saveFile(ctx, sessionId, rawPath, rawText, rawVersion) {
+async function saveFile(ctx, sessionId, rawPath, rawText, rawVersion, rawBase) {
 	const path = readPath(rawPath);
 	if (path === void 0 || path === "") return {
 		ok: false,
@@ -1458,29 +1516,71 @@ async function saveFile(ctx, sessionId, rawPath, rawText, rawVersion) {
 		ok: false,
 		error: "The filesystem service is not mounted"
 	};
+	const base = typeof rawBase === "string" ? normalizedText(rawBase) : void 0;
+	const policy = policyFor(ctx, sessionId);
 	try {
 		const target = await fs.resolve(path, { cwd: root });
-		const info = await fs.stat(target);
-		if (info === void 0) return {
-			ok: false,
-			reason: "missing",
-			error: "This file no longer exists"
-		};
-		if (info.type !== "file") return {
-			ok: false,
-			error: "This path is not a regular file"
-		};
-		const version = typeof rawVersion === "string" && rawVersion !== "" ? rawVersion : String(info.version);
-		const outcome = await fs.writeText(target, rawText, {
-			kind: "replaceIfVersion",
-			version
-		}, void 0, policyFor(ctx, sessionId));
+		let version = typeof rawVersion === "string" && rawVersion !== "" ? rawVersion : void 0;
+		for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+			const before = await fs.stat(target);
+			if (before === void 0) return {
+				ok: false,
+				reason: "missing",
+				error: "This file no longer exists"
+			};
+			if (before.type !== "file") return {
+				ok: false,
+				error: "This path is not a regular file"
+			};
+			if (base !== void 0) {
+				const text = await comparableText(fs, target, EDIT_BYTES);
+				const after = await fs.stat(target);
+				if (after === void 0) return {
+					ok: false,
+					reason: "missing",
+					error: "This file no longer exists"
+				};
+				if (String(before.version) !== String(after.version)) {
+					version = void 0;
+					continue;
+				}
+				if (text === void 0 || normalizedText(text) !== base) return {
+					ok: false,
+					reason: "stale",
+					error: "The file changed on disk since it was opened"
+				};
+				version = String(after.version);
+			} else if (version === void 0) version = String(before.version);
+			const expected = version === void 0 ? void 0 : {
+				kind: "replaceIfVersion",
+				version
+			};
+			try {
+				const outcome = await fs.writeText(target, rawText, expected, void 0, policy);
+				return {
+					ok: true,
+					path,
+					lines: lineCount(rawText),
+					bytes,
+					version: String(outcome.version)
+				};
+			} catch (error) {
+				if (!hasCode(error, "FS_STALE_VERSION")) return {
+					ok: false,
+					error: messageOf(error)
+				};
+				if (base === void 0) return {
+					ok: false,
+					reason: "stale",
+					error: "The file changed on disk since it was opened"
+				};
+				version = void 0;
+			}
+		}
 		return {
-			ok: true,
-			path,
-			lines: lineCount(rawText),
-			bytes,
-			version: String(outcome.version)
+			ok: false,
+			reason: "stale",
+			error: "The file kept changing while it was being saved"
 		};
 	} catch (error) {
 		if (hasCode(error, "FS_STALE_VERSION")) return {
@@ -1693,7 +1793,7 @@ function registerRoutes(ctx) {
 		route(ROUTES.search, (req, res) => handle(req, res, (body) => searchWorkspace(ctx, body.sessionId, body.query, body.includeHidden))),
 		route(ROUTES.read, (req, res) => handle(req, res, (body) => readFile(ctx, body.sessionId, body.path))),
 		route(ROUTES.text, (req, res) => handle(req, res, (body) => readWholeFile(ctx, body.sessionId, body.path, body.purpose === "copy" ? "copy" : "edit"))),
-		route(ROUTES.write, (req, res) => handle(req, res, (body) => saveFile(ctx, body.sessionId, body.path, body.text, body.version), MAX_WRITE_BODY_BYTES)),
+		route(ROUTES.write, (req, res) => handle(req, res, (body) => saveFile(ctx, body.sessionId, body.path, body.text, body.version, body.base), MAX_WRITE_BODY_BYTES)),
 		route(ROUTES.raw, (req, res) => handleRaw(ctx, req, res)),
 		route(ROUTES.rename, (req, res) => handle(req, res, (body) => renameEntry(ctx, body.sessionId, body.path, body.name))),
 		route(ROUTES.create, (req, res) => handle(req, res, (body) => createEntry(ctx, body.sessionId, body.path, body.name, body.kind === "directory" ? "directory" : "file"))),

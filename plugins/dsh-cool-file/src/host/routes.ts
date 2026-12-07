@@ -226,7 +226,7 @@ export function registerRoutes(ctx: any): () => void {
       handle(
         req,
         res,
-        (body) => saveFile(ctx, body.sessionId, body.path, body.text, body.version),
+        (body) => saveFile(ctx, body.sessionId, body.path, body.text, body.version, body.base),
         MAX_WRITE_BODY_BYTES,
       ),
     ),

@@ -99,7 +99,10 @@ export function fetchText(sessionId: string | undefined, path: string, purpose: 
  * @param sessionId - the session whose workspace is browsed, when known.
  * @param path - the file as a workspace path.
  * @param text - the complete new content.
- * @param version - the freshness token the read returned, so a stale save is refused.
+ * @param version - the freshness token the read returned, so a write based on a
+ *   version that has since been replaced is refused rather than published.
+ * @param base - the text the draft was built on, which is what the Host compares
+ *   to tell a concurrent edit from a metadata-only change.
  * @returns the save payload.
  */
 export function saveFile(
@@ -107,8 +110,9 @@ export function saveFile(
   path: string,
   text: string,
   version: string | undefined,
+  base: string | undefined,
 ): Promise<SavePayload> {
-  return postJson('/write', { sessionId, path, text, version })
+  return postJson('/write', { sessionId, path, text, version, base })
 }
 
 /**

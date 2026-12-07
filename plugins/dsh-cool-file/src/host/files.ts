@@ -357,19 +357,80 @@ function lineCount(text: string): number {
 }
 
 /**
+ * A stored text in the form the editor holds it: CRLF folded to LF.
+ *
+ * The comparison below crosses an editor that normalizes line endings on the way
+ * in and a file that may store the other convention; folding both sides is what
+ * keeps a CRLF document from reading as a conflict with its own save.
+ */
+function normalizedText(text: string): string {
+  return text.replace(/\r\n/g, '\n')
+}
+
+/** How many times one save re-reads after losing the write race. */
+const SAVE_ATTEMPTS = 3
+
+/**
+ * The text a file holds right now, or undefined when it cannot be read as text.
+ *
+ * The answer is what the guard compares, so "undefined" has to mean "this cannot
+ * be judged", not "probably fine": a file the editor opened as text that now
+ * holds NUL bytes, or is past the edit cap, or is no longer UTF-8, was replaced
+ * by something else and the caller refuses the save.
+ *
+ * @param fs - the composed filesystem service.
+ * @param target - the resolved file.
+ * @param limit - largest body worth reading, in bytes.
+ * @returns the decoded text, or undefined when it cannot be read as UTF-8.
+ */
+async function comparableText(fs: any, target: any, limit: number): Promise<string | undefined> {
+  try {
+    const data: Uint8Array = await fs.readBytes(target, undefined, limit)
+    if (data.includes(0)) return undefined
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Replace one workspace text file with what the editor holds.
  *
  * Three fences stand between the page and the disk. The path must stay inside
  * the workspace (the same grammar the reads use); the content must be UTF-8 text
- * within the edit cap; and the write is version-guarded by the token the editor
- * read, so a file the agent — or another editor — changed since it was opened is
- * refused with `reason: 'stale'` instead of silently losing that change.
+ * within the edit cap; and the write is guarded against concurrent edits, so a
+ * file the agent — or another editor — changed since it was opened is refused
+ * with `reason: 'stale'` instead of silently losing that change.
+ *
+ * ## Why the guard is the baseline text and not the version token
+ *
+ * The backend's version token is `dev:ino:size:mtimeNs:ctimeNs`, and macOS
+ * rewrites an extended attribute (`com.apple.macl`) asynchronously after a file
+ * inside a protected folder — Desktop, Documents, Downloads — is replaced. That
+ * re-stamp bumps only the ctime: the bytes, the size and the mtime are the ones
+ * this very save wrote. A token-only guard cannot tell that apart from a real
+ * edit, so opening a file, saving it, and saving again reported "changed on
+ * disk" about a change the page had just made itself, and no amount of waiting
+ * helped — the token returned by a successful save was already stale by the time
+ * it reached the page.
+ *
+ * So the guard is the text the editor based its draft on (`rawBase`): the file
+ * is compared as content, and a file whose text still matches may be written
+ * over no matter how its metadata moved. The token is still used, but only as
+ * the write's own compare-and-swap: it names the exact version the comparison
+ * observed, so a write that lands after some other change is refused by the
+ * backend instead of published. Losing that race re-reads and re-compares, which
+ * is what makes a metadata-only bump after this plugin's own write harmless.
+ *
+ * A request with no baseline — an older page — keeps the token-only behaviour it
+ * had, so the route stays safe for a client that does not send one.
  *
  * @param ctx - the Host plugin context.
  * @param sessionId - the session the page belongs to, when it named one.
  * @param rawPath - the file as a workspace path.
  * @param rawText - the complete new content.
  * @param rawVersion - the freshness token the editor's read returned.
+ * @param rawBase - the text the editor's draft is based on, when it sent one.
  * @returns the save outcome, or an `ok: false` answer.
  */
 export async function saveFile(
@@ -378,6 +439,7 @@ export async function saveFile(
   rawPath: unknown,
   rawText: unknown,
   rawVersion: unknown,
+  rawBase: unknown,
 ): Promise<SavePayload> {
   const path = readPath(rawPath)
   if (path === undefined || path === '') return { ok: false, error: 'The path must name a workspace file' }
@@ -392,23 +454,59 @@ export async function saveFile(
   const fs = ctx.get('fs')
   if (fs === undefined) return { ok: false, error: 'The filesystem service is not mounted' }
 
+  const base = typeof rawBase === 'string' ? normalizedText(rawBase) : undefined
+  const policy = policyFor(ctx, sessionId)
+
   try {
     const target = await fs.resolve(path, { cwd: root })
-    const info = await fs.stat(target)
-    if (info === undefined) return { ok: false, reason: 'missing', error: 'This file no longer exists' }
-    if (info.type !== 'file') return { ok: false, error: 'This path is not a regular file' }
+    // `rawVersion` alone guards a client that sends no baseline; the loop below
+    // replaces it with the version the comparison itself observed.
+    let version = typeof rawVersion === 'string' && rawVersion !== '' ? rawVersion : undefined
 
-    // A save that quoted a token is guarded by it; one that did not is guarded by
-    // the version just observed, so even a client that forgot still races safely.
-    const version = typeof rawVersion === 'string' && rawVersion !== '' ? rawVersion : String(info.version)
-    const outcome = await fs.writeText(
-      target,
-      rawText,
-      { kind: 'replaceIfVersion', version },
-      undefined,
-      policyFor(ctx, sessionId),
-    )
-    return { ok: true, path, lines: lineCount(rawText), bytes, version: String(outcome.version) }
+    for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
+      const before = await fs.stat(target)
+      if (before === undefined) return { ok: false, reason: 'missing', error: 'This file no longer exists' }
+      if (before.type !== 'file') return { ok: false, error: 'This path is not a regular file' }
+
+      if (base !== undefined) {
+        // The observed version and the observed text have to come from the same
+        // instant: a stat, the read, then the stat again. A version that moved in
+        // between means the text answers for a state that no longer exists, and
+        // only a fresh pass can say whether it is a real edit.
+        const text = await comparableText(fs, target, EDIT_BYTES)
+        const after = await fs.stat(target)
+        if (after === undefined) return { ok: false, reason: 'missing', error: 'This file no longer exists' }
+        if (String(before.version) !== String(after.version)) {
+          version = undefined
+          continue
+        }
+        // A file the editor opened as text that can no longer be read as text was
+        // replaced by something else — a binary, or a body past the edit cap.
+        // That is a change, and guessing on it is what a guard exists to prevent.
+        if (text === undefined || normalizedText(text) !== base) {
+          return { ok: false, reason: 'stale', error: 'The file changed on disk since it was opened' }
+        }
+        version = String(after.version)
+      } else if (version === undefined) {
+        // No baseline and no quoted token: guard the write by the version observed
+        // here, so even a client that sent neither still races safely.
+        version = String(before.version)
+      }
+
+      const expected = version === undefined ? undefined : { kind: 'replaceIfVersion' as const, version }
+      try {
+        const outcome = await fs.writeText(target, rawText, expected, undefined, policy)
+        return { ok: true, path, lines: lineCount(rawText), bytes, version: String(outcome.version) }
+      } catch (error) {
+        // The text comparison passed but the write lost to another change between
+        // the two: with a baseline another pass re-reads and decides again; without
+        // one there is nothing to compare, so the refusal stands.
+        if (!hasCode(error, 'FS_STALE_VERSION')) return { ok: false, error: messageOf(error) }
+        if (base === undefined) return { ok: false, reason: 'stale', error: 'The file changed on disk since it was opened' }
+        version = undefined
+      }
+    }
+    return { ok: false, reason: 'stale', error: 'The file kept changing while it was being saved' }
   } catch (error) {
     if (hasCode(error, 'FS_STALE_VERSION')) {
       return { ok: false, reason: 'stale', error: 'The file changed on disk since it was opened' }
