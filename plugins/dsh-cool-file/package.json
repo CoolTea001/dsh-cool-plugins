@@ -1,7 +1,7 @@
 {
   "name": "dsh-cool-file",
-  "version": "0.2.0",
-  "description": "DeepSeek Harness file management plugin — manages the files of the corresponding workspace, with code preview/editing, media preview, and creating/deleting files and folders.",
+  "version": "0.3.0",
+  "description": "DeepSeek Harness file management plugin — workspace file tree, file management (create, delete, rename, find), code preview/media preview, and a code editor (a VS Code-like experience, with keyboard shortcuts and find/replace).",
   "type": "module",
   "license": "MIT",
   "author": "CoolTea",
