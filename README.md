@@ -43,6 +43,11 @@ lives here.
       <td align="center">✅</td>
     </tr>
     <tr>
+      <td width="200"><a href="plugins/dsh-cool-reader/README.md"><code>dsh-cool-reader</code></a></td>
+      <td>E-book reader plugin — import .epub, .md and .txt books, and read them inside DSH.</td>
+      <td align="center">❌</td>
+    </tr>
+    <tr>
       <td width="200"><a href="plugins/dsh-cool-daily/README.md"><code>dsh-cool-daily</code></a></td>
       <td>Daily articles from your own prompt, kept as Markdown files in the sidebar</td>
       <td align="center">❌</td>

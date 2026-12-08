@@ -41,6 +41,11 @@
       <td align="center">✅</td>
     </tr>
     <tr>
+      <td width="200"><a href="plugins/dsh-cool-reader/README.md"><code>dsh-cool-reader</code></a></td>
+      <td>电子书阅读插件 —— 导入 .epub、.md、.txt 格式的书籍，并在 DSH 内进行阅读。</td>
+      <td align="center">❌</td>
+    </tr>
+    <tr>
       <td width="200"><a href="plugins/dsh-cool-daily/README.md"><code>dsh-cool-daily</code></a></td>
       <td>按自己的提示词每天生成文章，以 Markdown 文件保存在侧边栏</td>
       <td align="center">❌</td>

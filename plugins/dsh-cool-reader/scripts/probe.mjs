@@ -1,0 +1,586 @@
+/**
+ * End-to-end probe for dsh-cool-reader's Host half.
+ *
+ * It boots the real plugin against a fake Cordis context whose `webServer`
+ * records the routes, then drives those routes the way the page does: POST a
+ * file's bytes to the import route, read the library, open a book, read a
+ * chapter, write a position, fetch the cover and an asset, and delete.
+ *
+ * Run with: node scripts/probe.mjs
+ */
+
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+
+const home = mkdtempSync(join(tmpdir(), 'reader-probe-'))
+process.env.DSH_HOME = home
+
+const plugin = await import('../lib/index.js')
+
+/** Routes the plugin registered, keyed by path. */
+const routes = new Map()
+const ctx = {
+  effect: (factory) => {
+    const dispose = factory()
+    return () => {
+      if (typeof dispose === 'function') dispose()
+    }
+  },
+  get: (name) => (name === 'webServer'
+    ? {
+        register: ({ path, handler }) => {
+          routes.set(path, handler)
+          return () => routes.delete(path)
+        },
+      }
+    : undefined),
+}
+plugin.apply(ctx)
+
+/** A request that streams one body. */
+function request({ method = 'POST', url = '/', body = null, headers = {} }) {
+  const stream = Readable.from(body === null ? [] : [Buffer.from(body)])
+  stream.method = method
+  stream.url = url
+  stream.headers = headers
+  return stream
+}
+
+/** A response that captures what was written. */
+function response() {
+  const state = { status: 0, headers: {}, body: Buffer.alloc(0) }
+  const res = {
+    writeHead(status, headers) {
+      state.status = status
+      state.headers = headers ?? {}
+      return res
+    },
+    end(chunk) {
+      if (chunk !== undefined) state.body = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      return res
+    },
+    get state() {
+      return state
+    },
+  }
+  return res
+}
+
+/** Call one route and return its parsed answer. */
+async function call(path, { method = 'POST', url, body, headers } = {}) {
+  const handler = routes.get(path)
+  if (handler === undefined) throw new Error(`no route ${path}`)
+  const res = response()
+  await handler(request({ method, url: url ?? path, body, headers }), res)
+  return { status: res.state.status, json: parseJson(res.state.body), raw: res.state }
+}
+
+function parseJson(buffer) {
+  try {
+    return JSON.parse(buffer.toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Build the fixture books in memory.
+ *
+ * A zip is written by hand rather than with a library so the probe has no
+ * dependency of its own, and each fixture is deliberately small: the point is to
+ * exercise the shapes (a nav document, a cover, an image, hostile markup, a
+ * GB18030 text file), not to look like a real trade book.
+ */
+async function makeFixtures() {
+  const { zipSync, strToU8 } = await import('fflate')
+
+  const png = Uint8Array.from(Buffer.from(
+    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489'
+    + '0000000a49444154789c6360000002000100ffff03000006000557bfabd4'
+    + '0000000049454e44ae426082', 'hex'))
+
+  const container = '<?xml version="1.0"?>'
+    + '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+    + '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+    + '</rootfiles></container>'
+
+  const opf = (withCover) => '<?xml version="1.0" encoding="utf-8"?>'
+    + '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
+    + '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+    + '<dc:identifier id="id">urn:test:' + (withCover ? 'covered' : 'plain') + '</dc:identifier>'
+    + '<dc:title>' + (withCover ? '有封面的书' : '测试电子书') + '</dc:title>'
+    + '<dc:creator>某作者</dc:creator><dc:language>zh</dc:language>'
+    + '<meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata>'
+    + '<manifest>'
+    + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+    + '<item id="c1" href="chap1.xhtml" media-type="application/xhtml+xml"/>'
+    + (withCover ? '' : '<item id="c2" href="chap2.xhtml" media-type="application/xhtml+xml"/>')
+    + '<item id="pic" href="pic.png" media-type="image/png"'
+    + (withCover ? ' properties="cover-image"' : '') + '/>'
+    + '<item id="css" href="style.css" media-type="text/css"/>'
+    + '</manifest><spine toc="nav"><itemref idref="c1"/>'
+    + (withCover ? '' : '<itemref idref="c2"/>') + '</spine></package>'
+
+  const nav = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+    + '<head><title>目录</title></head><body><nav epub:type="toc"><ol>'
+    + '<li><a href="chap1.xhtml">第一章 起风</a></li>'
+    + '<li><a href="chap2.xhtml">第二章 落雨</a></li>'
+    + '</ol></nav></body></html>'
+
+  // Hostile markup on purpose: a script tag, an inline style, an event handler
+  // and a remote image. None may survive the import.
+  const chap1 = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>一</title>'
+    + '<link rel="stylesheet" href="style.css"/></head><body>'
+    + '<h1>第一章 起风</h1>'
+    + '<p>风从北面来，吹动院子里晾着的衣服。他站在门口，看了很久。</p>'
+    + '<p style="color:red;font-family:KaiTi">这一段在原始文件里是红色楷体，渲染时应被阅读器覆盖。</p>'
+    + '<img src="pic.png" alt="示意图" width="200"/>'
+    + '<script>alert("evil")</script>'
+    + '<p onclick="alert(2)">这一段带着事件处理器，应当被清洗掉属性但保留文字。</p>'
+    + '</body></html>'
+
+  const chap2 = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>二</title></head>'
+    + '<body><h1>第二章 落雨</h1><p>雨下了一整夜。第二天早上，路上全是水。</p>'
+    + '<ul><li>第一件事</li><li>第二件事</li></ul></body></html>'
+
+  const build = (withCover) => zipSync({
+    'mimetype': strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(container),
+    'OEBPS/content.opf': strToU8(opf(withCover)),
+    'OEBPS/nav.xhtml': strToU8(nav),
+    'OEBPS/chap1.xhtml': strToU8(chap1),
+    'OEBPS/chap2.xhtml': strToU8(chap2),
+    'OEBPS/style.css': strToU8('p { color: red; font-size: 40px; }'),
+    'OEBPS/pic.png': png,
+  })
+
+  const markdown = strToU8([
+    '# 一个 Markdown 小册子', '',
+    '## 第一节 关于排版', '',
+    '这是一段正文。它应该被渲染成一个段落。', '',
+    '- 列表项一', '- 列表项二', '',
+    '> 引用的一段话。', '',
+    '## 第二节 关于代码', '',
+    '```js', 'const x = 1', '```', '',
+  ].join('\n'))
+
+  const text = strToU8([
+    '第一章 开端', '',
+    '　　他醒来的时候，屋子里很安静。窗外的光透过旧窗帘，落在木地板上。', '',
+    '第二章 分歧', '',
+    '　　争论发生在下午。没有人提高声音，这让事情显得更严重。', '',
+  ].join('\n'))
+
+  // The two shapes that broke real books, in one fixture.
+  //
+  // `c0` is a spine item with no text — a cover page, as calibre writes one. It
+  // used to be counted as a chapter for labelling purposes even though it makes
+  // none, so every later title was drawn one chapter early.
+  //
+  // `c1` opens with a bold paragraph that repeats its own TOC label, which is
+  // how a publisher usually sets a chapter heading. The view draws the title
+  // from the outline, so that paragraph used to appear a second time as prose.
+  const shiftedOpf = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
+    + '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+    + '<dc:identifier id="id">urn:test:shifted</dc:identifier><dc:title>跳位的书</dc:title>'
+    + '<dc:creator>某作者</dc:creator></metadata>'
+    + '<manifest>'
+    + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+    + '<item id="c0" href="cover.xhtml" media-type="application/xhtml+xml"/>'
+    + '<item id="c1" href="one.xhtml" media-type="application/xhtml+xml"/>'
+    + '<item id="c2" href="two.xhtml" media-type="application/xhtml+xml"/>'
+    + '</manifest><spine toc="nav">'
+    + '<itemref idref="c0"/><itemref idref="c1"/><itemref idref="c2"/></spine></package>'
+
+  const shiftedNav = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+    + '<head><title>目录</title></head><body><nav epub:type="toc"><ol>'
+    + '<li><a href="one.xhtml">第一章 起风</a></li>'
+    + '<li><a href="two.xhtml">第二章 落雨</a></li>'
+    + '</ol></nav></body></html>'
+
+  // No text and no image: this is the one shape that makes no chapter at all,
+  // which is the shape that used to shift every label after it.
+  const coverPage = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>封面</title></head>'
+    + '<body></body></html>'
+
+  // A chapter keeps the publisher's own links. A relative one addresses another
+  // file in the archive, which this reader serves from nowhere: the importer has
+  // to mark it with the chapter it became, or a click navigates the whole window
+  // away from the app and leaves a blank page.
+  const onePage = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>一</title></head><body>'
+    + '<p><strong>第一章 起风</strong></p>'
+    + '<p>风从北面来，吹动院子里晾着的衣服。</p>'
+    + '<p><a href="two.xhtml#rain">下一章</a>'
+    + ' <a href="#local">同章</a>'
+    + ' <a href="https://example.com/x">站外</a>'
+    + ' <a href="../missing.xhtml">无处可去</a>'
+    // A book claiming a marker of its own must lose it: the importer writes the
+    // index after sanitizing, so the value on the stored link is the resolved one.
+    + ' <a href="two.xhtml#spoof" data-dsh-chapter="0">伪标记</a></p>'
+    + '</body></html>'
+
+  const twoPage = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>二</title></head><body>'
+    + '<p id="rain">雨下了一整夜。第二天早上，路上全是水。</p></body></html>'
+
+  const shifted = () => zipSync({
+    'mimetype': strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(container),
+    'OEBPS/content.opf': strToU8(shiftedOpf),
+    'OEBPS/nav.xhtml': strToU8(shiftedNav),
+    'OEBPS/cover.xhtml': strToU8(coverPage),
+    'OEBPS/one.xhtml': strToU8(onePage),
+    'OEBPS/two.xhtml': strToU8(twoPage),
+    'OEBPS/pic.png': png,
+  })
+
+  // A whole book in one spine document, as InDesign and calibre both emit: the
+  // TOC addresses sections by fragment, and every one of them lives in the same
+  // file. Left unsplit this imports as a single 800k-character "chapter", which
+  // is the bug this fixture exists to keep fixed.
+  const wholeOpf = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">'
+    + '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+    + '<dc:identifier id="id">urn:test:whole</dc:identifier><dc:title>一本书装在一个文件里</dc:title>'
+    + '<dc:creator>某作者</dc:creator></metadata>'
+    + '<manifest>'
+    + '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+    + '<item id="all" href="all.xhtml" media-type="application/xhtml+xml"/>'
+    + '</manifest><spine toc="nav"><itemref idref="all"/></spine></package>'
+
+  const wholeNav = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+    + '<head><title>目录</title></head><body><nav epub:type="toc"><ol>'
+    + '<li><a href="all.xhtml#s1">第一章 山</a>'
+    + '<ol><li><a href="all.xhtml#s1-1">第一节 山脚</a></li></ol></li>'
+    + '<li><a href="all.xhtml#s2">第二章 海</a></li>'
+    + '</ol></nav></body></html>'
+
+  // The front matter before the first cut, two chapter sections, and a section
+  // heading that is a sub-entry — it must not become a chapter of its own.
+  // The links are the point of the fixture: in a split book the target of a link
+  // is a section id, not a file, so only the offsets can say which chapter it
+  // belongs to. `#s2` is a cut point (chapter 2); `#s1-1` is a sub-section that
+  // stays inside chapter 1.
+  const wholeBody = '<?xml version="1.0" encoding="utf-8"?>'
+    + '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>整本</title></head><body>'
+    + '<h1>版权信息</h1><p>这一本书装在一个文件里，正文从下面开始。</p>'
+    + '<p><a href="all.xhtml#s2">跳到海那一章</a></p>'
+    + '<h1 id="s1">第一章 山</h1><p>山在远处，看起来不高。</p>'
+    + '<h2 id="s1-1">第一节 山脚</h2><p>山脚下有一条小路，通向树林。</p>'
+    + '<p><a href="all.xhtml#s1-1">去看山脚</a></p>'
+    + '<h1 id="s2">第二章 海</h1><p>海是平的，一直铺到天边。</p>'
+    + '</body></html>'
+
+  // Two top-level sections in one file, plus a third file with no fragment of
+  // its own — the shape that has to keep working exactly as before.
+  const whole = () => zipSync({
+    'mimetype': strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(container),
+    'OEBPS/content.opf': strToU8(wholeOpf),
+    'OEBPS/nav.xhtml': strToU8(wholeNav),
+    'OEBPS/all.xhtml': strToU8(wholeBody),
+  })
+
+  return { epub: build(false), covered: build(true), markdown, text, shifted: shifted(), whole: whole() }
+}
+
+const checks = []
+function check(label, condition, detail) {
+  checks.push({ label, ok: Boolean(condition), detail })
+}
+
+// 1. Import the three formats.
+// The fixtures are generated on the spot, so the probe has no checked-in books:
+// `makeFixtures` builds a small EPUB with a nav document, an image and hostile
+// markup, plus a Markdown and a plain-text book.
+const { epub, markdown, text, covered: coveredEpub, shifted: shiftedEpub, whole: wholeEpub } = await makeFixtures()
+
+const imported = {}
+for (const [name, bytes] of [['test.epub', epub], ['book.md', markdown], ['book.txt', text]]) {
+  const answer = await call(plugin.API_PATHS.import, {
+    url: `${plugin.API_PATHS.import}?name=${encodeURIComponent(name)}`,
+    body: bytes,
+    headers: { 'content-type': 'application/octet-stream' },
+  })
+  imported[name] = answer
+  check(`import ${name}`, answer.json?.ok === true && answer.json.results[0].status === 'added', JSON.stringify(answer.json).slice(0, 240))
+}
+
+// 2. The library lists three books.
+const library = await call(plugin.API_PATHS.library, { method: 'GET' })
+check('library lists 3 books', library.json?.books?.length === 3, `got ${library.json?.books?.length}`)
+
+const epubBook = library.json?.books?.find((book) => book.format === 'epub')
+check('epub title from metadata', epubBook?.title === '测试电子书', epubBook?.title)
+check('epub author from metadata', epubBook?.author === '某作者', epubBook?.author)
+check('epub has cover', epubBook?.hasCover === false, `hasCover=${epubBook?.hasCover}`)
+check('epub chapter count = 2', epubBook?.chapterCount === 2, String(epubBook?.chapterCount))
+
+// 3. Open it: the outline comes from the nav document, not from the spine's order.
+const opened = await call(plugin.API_PATHS.open, { body: JSON.stringify({ bookId: epubBook.id }) })
+check('open returns outline', opened.json?.outline?.length === 2, JSON.stringify(opened.json?.outline))
+check(
+  'outline labels come from nav.xhtml',
+  opened.json?.outline?.[0]?.title === '第一章 起风' && opened.json?.outline?.[1]?.title === '第二章 落雨',
+  JSON.stringify(opened.json?.outline?.map((entry) => entry.title)),
+)
+
+// 4. Read a chapter: hostile markup is gone, the image was rewritten, the text
+//    projection is what a bookmark offsets into.
+const chapter = await call(plugin.API_PATHS.chapter, { body: JSON.stringify({ bookId: epubBook.id, chapterIndex: 0 }) })
+const html = chapter.json?.chapter?.html ?? ''
+check('chapter has no script', !/<script/iu.test(html), html.slice(0, 120))
+check('chapter has no event handler', !/\sonclick=/iu.test(html), html.slice(0, 120))
+check('chapter has no inline style attribute', !/\sstyle=/iu.test(html), html.slice(0, 160))
+check('chapter keeps the text of a sanitized paragraph', html.includes('事件处理器'), '')
+check('image src rewritten to a stored asset', /<img[^>]+src="[a-f0-9]{24}\.png"/u.test(html), html.match(/<img[^>]*>/u)?.[0] ?? 'no img')
+check('text projection non-empty', (chapter.json?.chapter?.text?.length ?? 0) > 40, String(chapter.json?.chapter?.text?.length))
+check('text has no markup', !chapter.json?.chapter?.text?.includes('<'), chapter.json?.chapter?.text?.slice(0, 60))
+check('chars matches text length', chapter.json?.chapter?.chars === chapter.json?.chapter?.text?.length, '')
+check('next title present', chapter.json?.next === '第二章 落雨', String(chapter.json?.next))
+
+// 5. The chapter's image is served back as bytes.
+const assetName = /<img[^>]+src="([^"]+)"/u.exec(html)?.[1]
+const asset = await call(plugin.API_PATHS.asset, {
+  method: 'GET',
+  url: `${plugin.API_PATHS.asset}?bookId=${epubBook.id}&name=${encodeURIComponent(assetName ?? '')}`,
+})
+check('asset served as png', asset.raw.headers['content-type'] === 'image/png', asset.raw.headers['content-type'])
+check('asset bytes match the source png', asset.raw.body.length === 75, String(asset.raw.body.length))
+
+// 6. A position round-trips.
+await call(plugin.API_PATHS.progress, { body: JSON.stringify({ bookId: epubBook.id, chapterIndex: 1, offset: 12 }) })
+await new Promise((resolve) => setTimeout(resolve, 1800))
+const after = await call(plugin.API_PATHS.library, { method: 'GET' })
+const stored = after.json?.books?.find((book) => book.id === epubBook.id)
+check('progress persisted after debounce', stored?.progress?.chapterIndex === 1 && stored?.progress?.offset === 12, JSON.stringify(stored?.progress))
+
+// 6b. Reopening inside the debounce window reads the position just written, not
+// the one before it. This is the case a restored book hits on every return: the
+// reader leaves the page and comes back before the debounce has fired.
+await call(plugin.API_PATHS.progress, { body: JSON.stringify({ bookId: epubBook.id, chapterIndex: 1, offset: 34 }) })
+const reopened = await call(plugin.API_PATHS.open, { body: JSON.stringify({ bookId: epubBook.id }) })
+check(
+  'reopening flushes the pending position',
+  reopened.json?.book?.progress?.chapterIndex === 1 && reopened.json?.book?.progress?.offset === 34,
+  JSON.stringify(reopened.json?.book?.progress),
+)
+
+// 7. Re-importing the same bytes is a duplicate, not a second book.
+const duplicate = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('again.epub')}`,
+  body: epub,
+})
+check('re-import is a duplicate', duplicate.json?.results?.[0]?.status === 'duplicate', JSON.stringify(duplicate.json).slice(0, 160))
+
+// 8. A broken file fails alone, with a message.
+const broken = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('broken.epub')}`,
+  body: Buffer.from('this is not a zip file at all'),
+})
+check('broken epub fails with a reason', broken.json?.results?.[0]?.status === 'failed' && typeof broken.json.results[0].error === 'string', JSON.stringify(broken.json).slice(0, 200))
+
+// 9. An unsupported suffix is refused.
+const wrong = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('book.pdf')}`,
+  body: Buffer.from('%PDF-1.4'),
+})
+check('pdf refused', wrong.json?.results?.[0]?.status === 'failed', JSON.stringify(wrong.json).slice(0, 160))
+
+// 10. A cross-origin request is refused.
+const crossOrigin = await call(plugin.API_PATHS.library, {
+  method: 'GET',
+  headers: { origin: 'https://evil.example', host: 'good.example' },
+})
+check('cross-origin refused', crossOrigin.status === 403, String(crossOrigin.status))
+
+// 10b. A declared cover is stored and served.
+const coveredBytes = coveredEpub
+const covered = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('covered.epub')}`,
+  body: coveredBytes,
+})
+const coveredBook = covered.json?.results?.[0]?.book
+check('covered epub imported', covered.json?.results?.[0]?.status === 'added', JSON.stringify(covered.json).slice(0, 160))
+check('covered epub reports a cover', coveredBook?.hasCover === true, `hasCover=${coveredBook?.hasCover}`)
+const cover = await call(plugin.API_PATHS.cover, {
+  method: 'GET',
+  url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+})
+check('cover served as png', cover.raw.headers['content-type'] === 'image/png', cover.raw.headers['content-type'])
+check('cover bytes present', cover.raw.body.length === 75, String(cover.raw.body.length))
+
+// 11. Deleting removes exactly one book.
+const removed = await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: epubBook.id }) })
+const remaining = await call(plugin.API_PATHS.library, { method: 'GET' })
+check('delete removes one book', removed.json?.ok === true && remaining.json?.books?.length === 3, String(remaining.json?.books?.length))
+
+// 12. A spine item that yields no chapter does not shift the labels after it,
+//     and a chapter that repeats its own heading in the body keeps it once.
+const shiftedImport = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('shifted.epub')}`,
+  body: shiftedEpub,
+})
+const shiftedBook = shiftedImport.json?.results?.[0]?.book
+check('shifted epub imported', shiftedImport.json?.results?.[0]?.status === 'added', JSON.stringify(shiftedImport.json).slice(0, 160))
+check('a cover-only spine item makes no chapter', shiftedBook?.chapterCount === 2, String(shiftedBook?.chapterCount))
+
+const shiftedOpen = await call(plugin.API_PATHS.open, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '' }) })
+check(
+  'labels stay on their own chapter',
+  shiftedOpen.json?.outline?.[0]?.title === '第一章 起风' && shiftedOpen.json?.outline?.[1]?.title === '第二章 落雨',
+  JSON.stringify(shiftedOpen.json?.outline?.map((entry) => entry.title)),
+)
+
+const shiftedFirst = await call(plugin.API_PATHS.chapter, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', chapterIndex: 0 }) })
+const shiftedHtml = shiftedFirst.json?.chapter?.html ?? ''
+check(
+  'a heading repeated as a paragraph is kept once',
+  !/第一章 起风/u.test(shiftedHtml) && shiftedHtml.includes('风从北面来'),
+  shiftedHtml.slice(0, 140),
+)
+check(
+  'the dropped heading leaves the text projection too',
+  !(shiftedFirst.json?.chapter?.text ?? '').includes('第一章 起风'),
+  (shiftedFirst.json?.chapter?.text ?? '').slice(0, 60),
+)
+check(
+  'chars still matches the projection after the drop',
+  shiftedFirst.json?.chapter?.chars === shiftedFirst.json?.chapter?.text?.length,
+  `${shiftedFirst.json?.chapter?.chars} vs ${shiftedFirst.json?.chapter?.text?.length}`,
+)
+
+// 13. A link to another chapter of the book is marked with that chapter's index;
+//     a link the importer cannot place keeps its href and gains no marker.
+const marked = shiftedHtml
+check(
+  'a chapter link carries its chapter index',
+  /href="two\.xhtml#rain"\s+data-dsh-chapter="1"/u.test(marked) || /data-dsh-chapter="1"[^>]*href="two\.xhtml#rain"/u.test(marked),
+  marked.slice(0, 400),
+)
+check(
+  'a fragment-only link gains no marker',
+  /<a href="#local">/u.test(marked),
+  marked.match(/<a [^>]*>[^<]*同章/u)?.[0] ?? 'not found',
+)
+check(
+  'an external link gains no marker',
+  /<a href="https:\/\/example\.com\/x">/u.test(marked),
+  marked.match(/<a [^>]*>[^<]*站外/u)?.[0] ?? 'not found',
+)
+check(
+  'a link into an unserved file gains no marker',
+  /<a href="\.\.\/missing\.xhtml">/u.test(marked),
+  marked.match(/<a [^>]*>[^<]*无处/u)?.[0] ?? 'not found',
+)
+check(
+  'a marker written by the book is replaced, not kept',
+  /<a href="two\.xhtml#spoof"[^>]*data-dsh-chapter="1"/u.test(marked)
+    && !/data-dsh-chapter="0"/u.test(marked),
+  marked.slice(0, 400),
+)
+const shiftedSecond = await call(plugin.API_PATHS.chapter, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', chapterIndex: 1 }) })
+check(
+  'the fragment a marker names survives into the target chapter',
+  /id="rain"/u.test(shiftedSecond.json?.chapter?.html ?? ''),
+  (shiftedSecond.json?.chapter?.html ?? '').slice(0, 160),
+)
+check(
+  'marking a link does not move an offset',
+  shiftedSecond.json?.chapter?.chars === shiftedSecond.json?.chapter?.text?.length,
+  `${shiftedSecond.json?.chapter?.chars} vs ${shiftedSecond.json?.chapter?.text?.length}`,
+)
+
+
+// 14. A book whose whole text is one spine document is divided at the ids its
+//     TOC names, at the TOC's own top level only.
+const wholeImport = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=${encodeURIComponent('whole.epub')}`,
+  body: wholeEpub,
+})
+const wholeBook = wholeImport.json?.results?.[0]?.book
+check('single-file epub imported', wholeImport.json?.results?.[0]?.status === 'added', JSON.stringify(wholeImport.json).slice(0, 200))
+check('a single spine document is split at its TOC anchors', wholeBook?.chapterCount === 3, String(wholeBook?.chapterCount))
+
+const wholeOpen = await call(plugin.API_PATHS.open, { body: JSON.stringify({ bookId: wholeBook?.id ?? '' }) })
+const wholeTitles = wholeOpen.json?.outline?.map((entry) => entry.title) ?? []
+check(
+  'the split keeps the TOC labels',
+  wholeTitles[1] === '第一章 山' && wholeTitles[2] === '第二章 海',
+  JSON.stringify(wholeTitles),
+)
+check(
+  'front matter before the first cut is its own chapter',
+  wholeTitles[0] === '版权信息',
+  JSON.stringify(wholeTitles),
+)
+check(
+  'a sub-entry is not made a chapter of its own',
+  wholeTitles.length === 3 && wholeTitles.includes('第一节 山脚') === false,
+  JSON.stringify(wholeTitles),
+)
+
+const wholeChapters = []
+for (let index = 0; index < 3; index += 1) {
+  const answer = await call(plugin.API_PATHS.chapter, { body: JSON.stringify({ bookId: wholeBook?.id ?? '', chapterIndex: index }) })
+  wholeChapters.push(answer.json?.chapter)
+}
+check(
+  'each slice carries only its own text',
+  wholeChapters[1]?.text?.includes('山在远处') === true
+    && wholeChapters[1]?.text?.includes('海是平的') === false
+    && wholeChapters[2]?.text?.includes('海是平的') === true,
+  JSON.stringify(wholeChapters.map((chapter) => chapter?.text?.slice(0, 18))),
+)
+check(
+  'a sub-section stays inside its chapter',
+  wholeChapters[1]?.text?.includes('山脚下有一条小路') === true,
+  JSON.stringify(wholeChapters[1]?.text?.slice(0, 40)),
+)
+check(
+  'the split loses no character',
+  wholeChapters.reduce((sum, chapter) => sum + (chapter?.chars ?? 0), 0) === wholeBook?.chars,
+  `${wholeChapters.reduce((sum, chapter) => sum + (chapter?.chars ?? 0), 0)} vs ${wholeBook?.chars}`,
+)
+check(
+  'every slice keeps chars equal to its text length',
+  wholeChapters.every((chapter) => chapter?.chars === chapter?.text?.length),
+  JSON.stringify(wholeChapters.map((chapter) => chapter?.chars)),
+)
+// The fragment decides which chapter, not the file: both links point at the same
+// document, and they must resolve to different chapters.
+const markerOf = (html, text) => {
+  const tag = new RegExp(`<a\\b[^>]*>${text}</a>`, 'u').exec(html ?? '')?.[0] ?? ''
+  return /data-dsh-chapter="(\d+)"/u.exec(tag)?.[1] ?? ''
+}
+check(
+  'a link to a cut point names that chapter',
+  markerOf(wholeChapters[0]?.html, '跳到海那一章') === '2',
+  markerOf(wholeChapters[0]?.html, '跳到海那一章'),
+)
+check(
+  'a link to a sub-section names the chapter that contains it',
+  markerOf(wholeChapters[1]?.html, '去看山脚') === '1',
+  markerOf(wholeChapters[1]?.html, '去看山脚'),
+)
+
+// Report.
+let failed = 0
+for (const entry of checks) {
+  if (!entry.ok) failed += 1
+  const mark = entry.ok ? 'ok  ' : 'FAIL'
+  console.log(`${mark} ${entry.label}${entry.ok ? '' : `  → ${entry.detail}`}`)
+}
+console.log(`\n${checks.length - failed}/${checks.length} passed`)
+rmSync(home, { recursive: true, force: true })
+process.exit(failed === 0 ? 0 : 1)

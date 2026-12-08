@@ -1,0 +1,7 @@
+# dsh-cool-reader bundle patch: mount the host half.
+#
+# The browser half is declared by this package's `dsh.client` manifest; the
+# Reader tab it contributes needs no second row.
+- insert:
+    - id: dsh-cool-reader
+      name: dsh-cool-reader

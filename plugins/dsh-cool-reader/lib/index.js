@@ -1,0 +1,1969 @@
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, posix } from "node:path";
+import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { strFromU8, unzipSync } from "fflate";
+import { XMLParser } from "fast-xml-parser";
+import sanitizeHtml from "sanitize-html";
+import { marked } from "marked";
+// src/shared/contract.ts
+/** Every route below this prefix is owned by this plugin. */
+const API_PREFIX = "/dsh-cool-reader/api";
+/** Route paths, kept in one place so both halves address the same surface. */
+const API_PATHS = {
+	library: `${API_PREFIX}/library`,
+	import: `${API_PREFIX}/import`,
+	open: `${API_PREFIX}/open`,
+	chapter: `${API_PREFIX}/chapter`,
+	progress: `${API_PREFIX}/progress`,
+	remove: `${API_PREFIX}/delete`,
+	cover: `${API_PREFIX}/cover`,
+	asset: `${API_PREFIX}/asset`
+};
+/** Suffixes this version accepts, mapped to the parser each one uses. */
+const FORMAT_OF_SUFFIX = {
+	".epub": "epub",
+	".md": "markdown",
+	".markdown": "markdown",
+	".txt": "text"
+};
+/**
+* Largest source file accepted, in bytes.
+*
+* A 30 MB EPUB is a large trade book with images; past this the import is
+* refused with its own message rather than filling the disk.
+*/
+const MAX_SOURCE_BYTES = 67108864;
+// src/host/paths.ts
+/**
+* Where dsh-cool-reader keeps its data.
+*
+* `$DSH_HOME/cool-reader/books`, the same convention the other cool plugins use,
+* with `DSH_HOME` winning and `~/.dsh` as the fallback. One directory per book,
+* named by its content hash, so two imports of the same bytes cannot disagree
+* about where the book lives.
+*/
+/** The harness home, resolved the way the rest of DSH resolves it. */
+function harnessHome() {
+	const configured = process.env.DSH_HOME?.trim();
+	return configured ? configured : join(homedir(), ".dsh");
+}
+/** Root of this plugin's data. */
+function dataRoot() {
+	return join(harnessHome(), "cool-reader");
+}
+/** The directory holding one subdirectory per book. */
+function booksRoot() {
+	return join(dataRoot(), "books");
+}
+/** One book's directory. */
+function bookDir(id) {
+	return join(booksRoot(), id);
+}
+/** One book's metadata document. */
+function metaPath(id) {
+	return join(bookDir(id), "meta.json");
+}
+/** One chapter's document, named by its zero-padded index. */
+function chapterPath(id, index) {
+	return join(bookDir(id), `chapter-${String(index).padStart(4, "0")}.json`);
+}
+/** The directory holding a book's stored images. */
+function assetsDir(id) {
+	return join(bookDir(id), "assets");
+}
+/** The cover image's path, when the book has one. */
+function coverPath(id, extension) {
+	return join(assetsDir(id), `cover${extension}`);
+}
+// src/host/library.ts
+/**
+* The book store: one directory per book, and an index rebuilt from the disk.
+*
+* Every book is a directory named by its content hash, holding `meta.json`, one
+* `chapter-NNNN.json` per chapter, and the images its chapters reference. There
+* is no separate index file: listing the library reads the directories, so a
+* book directory removed by hand disappears from the grid instead of leaving a
+* row that points at nothing, and no index can disagree with what is on disk.
+*
+* Chapters are separate files rather than one document because reading touches
+* one or two chapters at a time, and a 30 MB single-file JSON would be rewritten
+* on every progress update.
+*
+* Writes are atomic (temp file, then rename) and progress updates are debounced
+* per book, so a reading session does not produce one write per page turn.
+*/
+/** Book ids are content hashes: hex, fixed length, and safe as a path segment. */
+const ID_PATTERN = /^[a-f0-9]{16,64}$/;
+/** Whether a value is a book id this plugin would have written. */
+function isBookId(value) {
+	return typeof value === "string" && ID_PATTERN.test(value);
+}
+/**
+* Write a file through a temporary sibling and a rename.
+*
+* A rename inside one directory is atomic on every platform this runs on, so a
+* reader that opens the book mid-write sees the previous complete file rather
+* than a truncated one.
+*/
+async function writeFileAtomic(path, data) {
+	const directory = dirname(path);
+	await mkdir(directory, { recursive: true });
+	const temporary = join(directory, `.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`);
+	await writeFile(temporary, data, "utf8");
+	await rename(temporary, path);
+}
+/** Read and parse one JSON document, or null when it is absent or unreadable. */
+async function readJson(path) {
+	try {
+		const text = await readFile(path, "utf8");
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+}
+/** Build the value the library grid consumes from stored metadata. */
+function toSummary(meta) {
+	return {
+		id: meta.id,
+		title: meta.title,
+		author: meta.author,
+		format: meta.format,
+		chapterCount: meta.chapterCount,
+		chars: meta.chars,
+		hasCover: meta.coverExtension !== null,
+		importedAt: meta.importedAt,
+		openedAt: meta.openedAt,
+		progress: meta.progress,
+		contentHash: meta.contentHash
+	};
+}
+/**
+* Whether a stored record is one this version can serve.
+*
+* The check is on shape, not on existence, because the directory may hold a
+* record written by an older or different implementation: this plugin's data
+* root is a plain path under `DSH_HOME`, so an earlier prototype of the same
+* idea can leave a `meta.json` there with other field names. Such a record is
+* treated as not a book rather than passed to the page, where a missing
+* `chapterCount` would render as a crash instead of as an absent book.
+*/
+function isBookMeta(value, id) {
+	if (value === null || typeof value !== "object") return false;
+	const meta = value;
+	return meta.id === id && typeof meta.title === "string" && typeof meta.author === "string" && (meta.format === "epub" || meta.format === "markdown" || meta.format === "text") && Number.isInteger(meta.chapterCount) && typeof meta.chars === "number" && typeof meta.contentHash === "string" && typeof meta.importedAt === "string" && Array.isArray(meta.outline) && meta.outline.every((entry) => entry !== null && typeof entry === "object" && Number.isInteger(entry.chapterIndex) && typeof entry.title === "string" && typeof entry.depth === "number") && (meta.progress === null || typeof meta.progress === "object" && meta.progress !== null && Number.isInteger(meta.progress.chapterIndex) && typeof meta.progress.offset === "number");
+}
+/** Read one book's metadata, or null when its directory is gone or unreadable. */
+async function readMeta(id) {
+	if (!isBookId(id)) return null;
+	const meta = await readJson(metaPath(id));
+	if (!isBookMeta(meta, id)) return null;
+	return meta;
+}
+/**
+* Persist one book and its chapters.
+*
+* The directory is built in a temporary location and renamed into place, so an
+* import interrupted halfway leaves no half-book that the grid would list.
+*/
+async function saveBook(meta, chapters, assets, cover) {
+	await mkdir(booksRoot(), { recursive: true });
+	const final = bookDir(meta.id);
+	const staging = `${final}.importing`;
+	await rm(staging, {
+		recursive: true,
+		force: true
+	});
+	await mkdir(staging, { recursive: true });
+	for (const chapter of chapters) await writeFile(join(staging, `chapter-${String(chapter.index).padStart(4, "0")}.json`), JSON.stringify(chapter), "utf8");
+	if (assets.size > 0) {
+		const directory = join(staging, "assets");
+		await mkdir(directory, { recursive: true });
+		for (const [name, data] of assets) await writeFile(join(directory, name), data);
+	}
+	if (cover !== null) {
+		const directory = join(staging, "assets");
+		await mkdir(directory, { recursive: true });
+		await writeFile(join(directory, `cover${cover.extension}`), cover.data);
+		meta.coverExtension = cover.extension;
+	}
+	await writeFile(join(staging, "meta.json"), JSON.stringify(meta), "utf8");
+	await rm(final, {
+		recursive: true,
+		force: true
+	});
+	await rename(staging, final);
+	return toSummary(meta);
+}
+/**
+* List every readable book.
+*
+* A directory whose `meta.json` is missing or invalid is skipped rather than
+* reported: it is the leftover of an interrupted import, not a book the reader
+* can open.
+*/
+async function listBooks() {
+	let entries;
+	try {
+		entries = await readdir(booksRoot());
+	} catch {
+		return [];
+	}
+	const books = [];
+	for (const entry of entries) {
+		if (!isBookId(entry)) continue;
+		const meta = await readMeta(entry);
+		if (meta === null) continue;
+		books.push(toSummary(meta));
+	}
+	books.sort((left, right) => {
+		const leftOpened = left.openedAt ?? "";
+		const rightOpened = right.openedAt ?? "";
+		if (leftOpened !== rightOpened) return rightOpened.localeCompare(leftOpened);
+		if (left.importedAt !== right.importedAt) return right.importedAt.localeCompare(left.importedAt);
+		return left.title.localeCompare(right.title);
+	});
+	return books;
+}
+/** Read one book's outline. */
+async function readOutline(id) {
+	return (await readMeta(id))?.outline ?? [];
+}
+/** Read one chapter, or null when the book or the chapter is absent. */
+async function readChapter(id, index) {
+	if (!isBookId(id) || !Number.isInteger(index) || index < 0) return null;
+	const chapter = await readJson(chapterPath(id, index));
+	if (chapter === null || chapter.index !== index) return null;
+	return chapter;
+}
+/** Whether a book's directory exists. */
+async function bookExists(id) {
+	if (!isBookId(id)) return false;
+	try {
+		return (await stat(bookDir(id))).isDirectory();
+	} catch {
+		return false;
+	}
+}
+/** Read a stored image by its file name inside a book's assets directory. */
+async function readAsset(id, name) {
+	if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name)) return null;
+	if (!isBookId(id)) return null;
+	try {
+		return await readFile(join(assetsDir(id), name));
+	} catch {
+		return null;
+	}
+}
+/** Read one book's cover image, or null when it has none. */
+async function readCover(id) {
+	const meta = await readMeta(id);
+	if (meta === null || meta.coverExtension === null) return null;
+	try {
+		return {
+			data: await readFile(coverPath(id, meta.coverExtension)),
+			extension: meta.coverExtension
+		};
+	} catch {
+		return null;
+	}
+}
+/** Remove one book and everything stored with it. */
+async function removeBook(id) {
+	if (!isBookId(id)) return false;
+	try {
+		await rm(bookDir(id), {
+			recursive: true,
+			force: true
+		});
+		return true;
+	} catch {
+		return false;
+	}
+}
+/** A progress write that has not landed yet, kept so disposal can flush it. */
+const progressTimers = /* @__PURE__ */ new Map();
+/** How long a progress write waits for the reader to settle. */
+const PROGRESS_DEBOUNCE_MS = 1500;
+/**
+* Record that a book was opened.
+*
+* Opening is written through immediately rather than debounced: it is one write
+* per open, and the grid's ordering depends on it.
+*/
+async function markOpened(id) {
+	const meta = await readMeta(id);
+	if (meta === null) return null;
+	meta.openedAt = (/* @__PURE__ */ new Date()).toISOString();
+	await writeFileAtomic(metaPath(id), JSON.stringify(meta));
+	return toSummary(meta);
+}
+/**
+* Record a reading position, debounced per book.
+*
+* The caller gets the summary immediately; the write lands once the reader has
+* stopped moving. A reader that closes the tab inside the debounce window loses
+* at most one position update, which is the trade for not writing on every
+* scroll event.
+*/
+function scheduleProgress(id, progress) {
+	const pending = progressTimers.get(id);
+	if (pending !== void 0) clearTimeout(pending.timer);
+	progressTimers.set(id, {
+		progress,
+		timer: setTimeout(() => {
+			progressTimers.delete(id);
+			writeProgress(id, progress);
+		}, PROGRESS_DEBOUNCE_MS)
+	});
+}
+/** Write one position now. */
+async function writeProgress(id, progress) {
+	const meta = await readMeta(id);
+	if (meta === null) return null;
+	if (progress.chapterIndex < 0 || progress.chapterIndex >= meta.chapterCount) return null;
+	meta.progress = {
+		chapterIndex: progress.chapterIndex,
+		offset: Math.max(0, Math.trunc(progress.offset))
+	};
+	meta.openedAt = (/* @__PURE__ */ new Date()).toISOString();
+	await writeFileAtomic(metaPath(id), JSON.stringify(meta));
+	return toSummary(meta);
+}
+/**
+* Write one book's pending position now, if it has one.
+*
+* Opening a book reads the position from disk, so a reopen that arrives inside
+* the debounce window would otherwise restore the place *before* the update the
+* reader had just left. Flushing first makes "continue where I was" true even
+* when the reader leaves and returns within a second.
+*/
+async function flushProgressFor(id) {
+	const pending = progressTimers.get(id);
+	if (pending === void 0) return;
+	progressTimers.delete(id);
+	clearTimeout(pending.timer);
+	await writeProgress(id, pending.progress);
+}
+/**
+* Flush every pending progress write, for plugin disposal.
+*
+* The last position a reader reached inside the debounce window is exactly the
+* one worth keeping, so disposal writes it rather than dropping it.
+*/
+async function flushProgress() {
+	const pending = [...progressTimers.entries()];
+	progressTimers.clear();
+	await Promise.all(pending.map(async ([id, entry]) => {
+		clearTimeout(entry.timer);
+		await writeProgress(id, entry.progress);
+	}));
+}
+// src/host/parsers/types.ts
+/** A parser refusing a file, with a message a reader can act on. */
+var ImportError = class extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "ImportError";
+	}
+};
+/** Bytes of an image and the extension to store it under, judged by its magic. */
+function sniffImage(data) {
+	if (data.length < 12) return null;
+	if (data[0] === 137 && data[1] === 80 && data[2] === 78 && data[3] === 71) return { extension: ".png" };
+	if (data[0] === 255 && data[1] === 216 && data[2] === 255) return { extension: ".jpg" };
+	if (data[0] === 71 && data[1] === 73 && data[2] === 70) return { extension: ".gif" };
+	if (data[0] === 82 && data[1] === 73 && data[2] === 70 && data[3] === 70 && data[8] === 87 && data[9] === 69 && data[10] === 66 && data[11] === 80) return { extension: ".webp" };
+	if (data[0] === 66 && data[1] === 77) return { extension: ".bmp" };
+	return null;
+}
+/** The media type an extension is served as. */
+function mediaTypeOf(extension) {
+	switch (extension.toLowerCase()) {
+		case ".png": return "image/png";
+		case ".jpg":
+		case ".jpeg": return "image/jpeg";
+		case ".gif": return "image/gif";
+		case ".webp": return "image/webp";
+		case ".bmp": return "image/bmp";
+		case ".svg": return "image/svg+xml";
+		default: return "application/octet-stream";
+	}
+}
+// src/host/normalize.ts
+/**
+* Normalization: turning arbitrary book markup into something the reader owns.
+*
+* Publisher CSS is dropped on purpose. The reading view re-typesets every book
+* with one stylesheet, which is what makes a light, a sepia and a dark theme
+* work on every book without per-book exceptions, and what keeps a hostile
+* stylesheet in an EPUB from reaching the page at all.
+*
+* What survives is structure that carries meaning: headings, paragraphs,
+* quotations, code, lists, tables, images and emphasis. What does not is
+* everything that only made sense inside the publisher's own layout — fonts,
+* colours, absolute positioning, floats, margins.
+*
+* Two outputs come out of one pass, and they must agree:
+*
+* - `html`, which the view renders, and
+* - `text`, the reading-order concatenation of its text nodes, whose character
+*   offsets are what progress and annotations index into.
+*
+* The text is produced from the sanitized markup rather than from the source, so
+* the two cannot describe different books.
+*/
+/**
+* Tags kept in a normalized chapter.
+*
+* `img` is kept and rewritten to a stored asset; everything that can carry or
+* execute code (`script`, `style`, `iframe`, `object`, `embed`) is absent, and
+* so is anything whose only purpose was the publisher's pagination (`@page`,
+* page breaks) or a layout the reader now owns.
+*/
+const ALLOWED_TAGS = [
+	"p",
+	"div",
+	"span",
+	"br",
+	"hr",
+	"h1",
+	"h2",
+	"h3",
+	"h4",
+	"h5",
+	"h6",
+	"blockquote",
+	"pre",
+	"code",
+	"em",
+	"i",
+	"strong",
+	"b",
+	"u",
+	"s",
+	"sub",
+	"sup",
+	"small",
+	"mark",
+	"ul",
+	"ol",
+	"li",
+	"dl",
+	"dt",
+	"dd",
+	"table",
+	"thead",
+	"tbody",
+	"tfoot",
+	"tr",
+	"th",
+	"td",
+	"caption",
+	"figure",
+	"figcaption",
+	"img",
+	"a",
+	"ruby",
+	"rt",
+	"rp"
+];
+/** Attributes kept on an allowed tag. */
+const ALLOWED_ATTRIBUTES = {
+	"*": [
+		"id",
+		"class",
+		"title",
+		"lang",
+		"dir"
+	],
+	a: ["href"],
+	img: [
+		"src",
+		"alt",
+		"width",
+		"height"
+	],
+	td: ["colspan", "rowspan"],
+	th: [
+		"colspan",
+		"rowspan",
+		"scope"
+	]
+};
+/** Link schemes a book may use; `javascript:` and `data:` are not among them. */
+const ALLOWED_SCHEMES = [
+	"http",
+	"https",
+	"mailto"
+];
+/**
+* Sanitize one chapter's markup with the reader's allowlist.
+*
+* @param markup - the chapter as the parser produced it.
+* @returns safe HTML, with no script, style or event handler surviving.
+*/
+function sanitizeChapter(markup) {
+	return sanitizeHtml(markup, {
+		allowedTags: ALLOWED_TAGS,
+		allowedAttributes: ALLOWED_ATTRIBUTES,
+		allowedSchemes: ALLOWED_SCHEMES,
+		allowProtocolRelative: false,
+		disallowedTagsMode: "discard",
+		nonTextTags: [
+			"script",
+			"style",
+			"textarea",
+			"option",
+			"noscript"
+		]
+	});
+}
+/**
+* Extract reading-order text from sanitized markup.
+*
+* A browser would do this with `innerText`, but the Host has no DOM. This walks
+* the tags instead and inserts the separators a reader would perceive: a line
+* break between block elements, a space between inline ones. The result is what
+* a character offset in a bookmark points at, so the rule has to be stable — it
+* is stated once here and never recomputed from a different rule at read time.
+*
+* @param html - sanitized chapter markup.
+* @returns the chapter's text, blocks separated by newlines.
+*/
+function extractText(html) {
+	const blocks = [];
+	let current = "";
+	let index = 0;
+	const flush = () => {
+		const value = current.replace(/[ \t\u00a0]+/g, " ").trim();
+		if (value !== "") blocks.push(value);
+		current = "";
+	};
+	while (index < html.length) {
+		const open = html.indexOf("<", index);
+		if (open < 0) {
+			current += decodeEntities(html.slice(index));
+			break;
+		}
+		if (open > index) current += decodeEntities(html.slice(index, open));
+		const close = html.indexOf(">", open);
+		if (close < 0) break;
+		const tag = html.slice(open + 1, close);
+		index = close + 1;
+		if (tag.startsWith("/")) {
+			const name = tag.slice(1).trim().toLowerCase();
+			if (BLOCK_TAGS.has(name)) flush();
+			continue;
+		}
+		const name = (tag.split(/[\s/]/, 1)[0] ?? "").toLowerCase();
+		if (name === "br") {
+			flush();
+			continue;
+		}
+		if (BLOCK_TAGS.has(name) && !SELF_CLOSING.has(name)) flush();
+	}
+	flush();
+	return blocks.join("\n");
+}
+/** Tags that begin a new block for the purposes of reading-order text. */
+const BLOCK_TAGS = /* @__PURE__ */ new Set([
+	"p",
+	"div",
+	"h1",
+	"h2",
+	"h3",
+	"h4",
+	"h5",
+	"h6",
+	"blockquote",
+	"pre",
+	"ul",
+	"ol",
+	"li",
+	"dl",
+	"dt",
+	"dd",
+	"table",
+	"tr",
+	"th",
+	"td",
+	"caption",
+	"figure",
+	"figcaption",
+	"section",
+	"article",
+	"header",
+	"footer",
+	"aside",
+	"nav",
+	"main",
+	"br",
+	"hr"
+]);
+/** Tags that never carry a closing tag in practice. */
+const SELF_CLOSING = /* @__PURE__ */ new Set([
+	"br",
+	"hr",
+	"img"
+]);
+/** The entity names an EPUB chapter is likely to carry in its text. */
+const ENTITIES = {
+	amp: "&",
+	lt: "<",
+	gt: ">",
+	quot: "\"",
+	apos: "'",
+	nbsp: " ",
+	mdash: "—",
+	ndash: "–",
+	hellip: "…",
+	lsquo: "‘",
+	rsquo: "’",
+	ldquo: "“",
+	rdquo: "”",
+	middot: "·",
+	bull: "•",
+	copy: "©"
+};
+/**
+* Decode the entities that survive sanitization.
+*
+* `sanitize-html` re-encodes `&`, `<` and `>` so the markup stays valid; the text
+* projection has to undo that, or a chapter about JavaScript would report the
+* wrong offset for every character after its first `<`.
+*/
+function decodeEntities(value) {
+	return value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity) => {
+		if (entity.startsWith("#")) {
+			const hex = entity[1] === "x" || entity[1] === "X";
+			const code = Number.parseInt(hex ? entity.slice(2) : entity.slice(1), hex ? 16 : 10);
+			return Number.isFinite(code) && code > 0 && code <= 1114111 ? String.fromCodePoint(code) : match;
+		}
+		return ENTITIES[entity.toLowerCase()] ?? match;
+	});
+}
+/**
+* Give a chapter a title, falling back through the places one may be found.
+*
+* @param candidates - TOC label, first heading, first line of text.
+* @returns the first non-empty candidate, or a numbered placeholder.
+*/
+function pickTitle(candidates, index) {
+	for (const candidate of candidates) {
+		const value = candidate?.replace(/\s+/g, " ").trim();
+		if (value !== void 0 && value !== "") return value.slice(0, 200);
+	}
+	return `Chapter ${index + 1}`;
+}
+/**
+* Text reduced to what two spellings of the same heading still share.
+*
+* A publisher's heading carries a footnote reference (`<sup>[1]</sup>`) and an
+* ideographic space; the TOC label for the same heading usually carries neither.
+* Only a bracket group that is entirely a number is a footnote marker — a title
+* like `[序言]` brackets its own words, and stripping those would erase it.
+*/
+function comparable(value) {
+	return value.replace(/[[(（【]\s*\d+\s*[\])）】]/gu, "").replace(/[\s\u00a0\u3000]+/gu, "").replace(/[[\]()（）【】:：.。,，"'“”]/gu, "");
+}
+/**
+* Drop a chapter's opening block when it only repeats the chapter's own title.
+*
+* Publishers set a chapter heading as a bold paragraph as often as an `<h1>`,
+* and calibre's conversions carry that paragraph into the body. The reading
+* view draws the title itself, so both would appear — the title twice, one of
+* them styled as prose. Removing it here rather than in the view is what keeps
+* `html` and the `text` projection describing the same chapter, which every
+* stored offset depends on.
+*
+* Only a block whose whole text is the title is dropped: a first paragraph that
+* opens with the title and then continues is the chapter's real first sentence.
+*
+* @param html - sanitized chapter markup.
+* @param title - the title chosen for the chapter.
+* @returns the markup, without that block when it was a duplicate.
+*/
+function dropRepeatedTitle(html, title) {
+	const wanted = comparable(title);
+	if (wanted === "") return html;
+	const match = /^\s*<(p|div|h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/iu.exec(html);
+	if (match === null) return html;
+	const inner = match[2] ?? "";
+	if (/<(?:p|div|h[1-6])\b/iu.test(inner)) return html;
+	if (comparable(extractText(inner)) !== wanted) return html;
+	return html.slice(match[0].length);
+}
+// src/host/parsers/text.ts
+/**
+* Decode bytes as text.
+*
+* Order matters: a BOM is authoritative, then strict UTF-8, then GB18030, which
+* is what a Chinese-language text file usually is when it is not UTF-8. A file
+* that fails all three is refused rather than stored as mojibake.
+*/
+function decodeText(bytes) {
+	if (bytes.length >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) return {
+		text: new TextDecoder("utf-8").decode(bytes.subarray(3)),
+		encoding: "utf-8"
+	};
+	if (bytes.length >= 2 && bytes[0] === 255 && bytes[1] === 254) return {
+		text: new TextDecoder("utf-16le").decode(bytes.subarray(2)),
+		encoding: "utf-16le"
+	};
+	if (bytes.length >= 2 && bytes[0] === 254 && bytes[1] === 255) return {
+		text: new TextDecoder("utf-16be").decode(bytes.subarray(2)),
+		encoding: "utf-16be"
+	};
+	try {
+		return {
+			text: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+			encoding: "utf-8"
+		};
+	} catch {
+		try {
+			return {
+				text: new TextDecoder("gb18030").decode(bytes),
+				encoding: "gb18030"
+			};
+		} catch {
+			throw new ImportError("The file is not UTF-8, UTF-16 or GB18030 text.");
+		}
+	}
+}
+/**
+* Patterns that begin a chapter heading on their own line.
+*
+* Each is anchored and deliberately narrow. A line matching one of these still
+* has to be short and preceded by a blank line (see {@link splitChapters}), so a
+* sentence that happens to contain "第一章" mid-paragraph is not a boundary.
+*/
+const CHAPTER_PATTERNS = [
+	/^第\s*[0-9零一二三四五六七八九十百千万两]+\s*[章回节卷部篇]/u,
+	/^(?:序言|序章|序|楔子|引子|前言|后记|尾声|终章|附录|番外)(?:\s|$|[:：])/u,
+	/^(?:chapter|part|book)\s+[0-9ivxlcdm]+/iu,
+	/^[0-9]{1,4}[.、]\s*\S/u
+];
+/** A line that looks like a heading, or null. */
+function headingOf(line) {
+	const value = line.trim();
+	if (value === "" || value.length > 60) return null;
+	for (const pattern of CHAPTER_PATTERNS) if (pattern.test(value)) return value;
+	return null;
+}
+/**
+* Split a text book into chapters.
+*
+* A candidate boundary only counts when the line before it is blank, which is
+* how a heading is set apart in every plain-text book worth reading. A file with
+* no such boundary is one chapter.
+*/
+function splitChapters(text) {
+	const lines = text.replace(/\r\n?/g, "\n").split("\n");
+	const chapters = [];
+	let current = {
+		title: null,
+		body: []
+	};
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index] ?? "";
+		const heading = headingOf(line);
+		const previousBlank = index === 0 || (lines[index - 1] ?? "").trim() === "";
+		if (heading !== null && previousBlank) {
+			if (current.body.some((entry) => entry.trim() !== "")) chapters.push(current);
+			current = {
+				title: heading,
+				body: []
+			};
+			continue;
+		}
+		current.body.push(line);
+	}
+	if (current.body.some((entry) => entry.trim() !== "")) chapters.push(current);
+	if (chapters.length === 0) return [{
+		title: null,
+		body: lines
+	}];
+	return chapters;
+}
+/**
+* Turn one chapter's lines into paragraphs.
+*
+* Two signals: a blank line ends a paragraph, and a line that opens with the
+* two full-width spaces Chinese typography uses for indentation starts a new
+* one. A line that ends mid-sentence is a hard wrap and is joined to the next,
+* which is what makes a wrapped novel read as paragraphs instead of as verse.
+*/
+function toParagraphs(lines) {
+	const paragraphs = [];
+	let current = "";
+	const flush = () => {
+		const value = current.trim();
+		if (value !== "") paragraphs.push(value);
+		current = "";
+	};
+	for (const raw of lines) {
+		const line = raw.replace(/\s+$/u, "");
+		if (line.trim() === "") {
+			flush();
+			continue;
+		}
+		if (/^(?:\u3000\u3000| {2,}|\t)/u.test(line) && current.trim() !== "") flush();
+		const piece = line.replace(/^[\u3000\s]+/u, "");
+		if (current === "") {
+			current = piece;
+			continue;
+		}
+		if (/[。！？…”』」）.!?;；:：]$/u.test(current)) {
+			flush();
+			current = piece;
+		} else current = `${current}${/\b[a-z]$/u.test(current) ? " " : ""}${piece}`;
+	}
+	flush();
+	return paragraphs;
+}
+/** Escape text for inclusion in markup, since a paragraph is written as HTML. */
+function escapeHtml(value) {
+	return value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
+}
+/**
+* Parse a plain-text book.
+*
+* @param bytes - the file's bytes.
+* @param fileName - the source name, used as a title when the text has none.
+*/
+function parseText(bytes, fileName) {
+	const { text } = decodeText(bytes);
+	if (text.trim() === "") throw new ImportError("The file is empty.");
+	const pieces = splitChapters(text);
+	const chapters = [];
+	const outline = [];
+	for (const piece of pieces) {
+		const paragraphs = toParagraphs(piece.body);
+		if (paragraphs.length === 0) continue;
+		const html = sanitizeChapter(paragraphs.map((entry) => `<p>${escapeHtml(entry)}</p>`).join(""));
+		const projected = extractText(html);
+		const index = chapters.length;
+		const title = pickTitle([piece.title ?? void 0, paragraphs[0]?.slice(0, 40)], index);
+		chapters.push({
+			index,
+			title,
+			html,
+			text: projected,
+			chars: projected.length
+		});
+		outline.push({
+			chapterIndex: index,
+			title,
+			depth: 0
+		});
+	}
+	if (chapters.length === 0) throw new ImportError("The file has no readable paragraphs.");
+	return {
+		format: "text",
+		title: titleFromFileName(fileName),
+		author: "",
+		chapters,
+		outline,
+		assets: /* @__PURE__ */ new Map(),
+		cover: null
+	};
+}
+/** The file name without its suffix, as a fallback book title. */
+function titleFromFileName(fileName) {
+	const base = fileName.split(/[\\/]/u).pop() ?? fileName;
+	const withoutSuffix = base.replace(/\.[^.]+$/u, "");
+	return withoutSuffix.trim() === "" ? base : withoutSuffix.trim();
+}
+// src/host/parsers/epub.ts
+/**
+* The EPUB parser.
+*
+* An EPUB is a zip holding a container document, a package document that orders
+* the book, and one XHTML file per section. This reads the spine for reading
+* order, the navigation document for the table of contents, and rewrites every
+* image reference to a stored asset name so a chapter never points outside the
+* book.
+*
+* The table of contents and the spine do not line up. A spine item may contain
+* several TOC entries that differ only by fragment, and a TOC may point at a
+* section that is not in the spine at all. The outline kept here is the spine as
+* the reader perceives it: one entry per chapter, carrying the shallowest TOC
+* label that starts there.
+*
+* Out of scope, and refused with a reason rather than degraded silently: DRM,
+* and fixed-layout books, which are page images rather than reflowable text.
+*/
+/** Parsing options shared by the container, package and navigation documents. */
+const XML = new XMLParser({
+	ignoreAttributes: false,
+	attributeNamePrefix: "@_",
+	trimValues: false,
+	parseTagValue: false,
+	parseAttributeValue: false,
+	isArray: (name) => name === "item" || name === "itemref" || name === "navPoint" || name === "li"
+});
+/** Value that may be one item or an array of them. */
+function asArray(value) {
+	if (value === void 0) return [];
+	return Array.isArray(value) ? value : [value];
+}
+/** Read one attribute, tolerating the parser's prefix. */
+function attribute(node, name) {
+	if (node === null || typeof node !== "object") return "";
+	const value = node[`@_${name}`];
+	return typeof value === "string" ? value : "";
+}
+/** Strip a fragment from an href. */
+function withoutFragment(href) {
+	const index = href.indexOf("#");
+	return index < 0 ? href : href.slice(0, index);
+}
+/** The id an href targets after its `#`, or '' when it names no fragment. */
+function fragmentOf(href) {
+	const index = href.indexOf("#");
+	return index < 0 ? "" : href.slice(index + 1);
+}
+/** Strip a query and fragment, for resolving a zip path. */
+function plainPath(href) {
+	return withoutFragment(href).split("?")[0] ?? "";
+}
+/**
+* Resolve an href against the document that contained it.
+*
+* An `href` may be a fragment-only reference to the same file, a relative path,
+* or an absolute one inside the container. It never escapes the container, so a
+* `..` that climbs past the root is clamped there rather than reaching the disk.
+*/
+function resolveHref(base, href) {
+	const target = plainPath(href);
+	if (target === "") return base;
+	if (target.startsWith("/")) return posix.normalize(target.slice(1));
+	const joined = posix.normalize(posix.join(posix.dirname(base), target));
+	return joined.startsWith("..") ? posix.normalize(target) : joined;
+}
+/** Read `META-INF/container.xml` and return the package document's path. */
+function findPackagePath(files) {
+	const container = files.get("META-INF/container.xml");
+	if (container === void 0) throw new ImportError("This file is not an EPUB: it has no META-INF/container.xml.");
+	const rootfiles = (XML.parse(strFromU8(container))["container"] ?? {})["rootfiles"] ?? {};
+	for (const rootfile of asArray(rootfiles["rootfile"])) {
+		const path = attribute(rootfile, "full-path");
+		if (path !== "") return posix.normalize(path);
+	}
+	throw new ImportError("This EPUB does not name a package document.");
+}
+/** Read the package document. */
+function readPackage(files, packagePath) {
+	const raw = files.get(packagePath);
+	if (raw === void 0) throw new ImportError("This EPUB is missing its package document.");
+	const pkg = XML.parse(strFromU8(raw))["package"] ?? {};
+	const metadata = pkg["metadata"] ?? {};
+	const title = firstText(metadata["dc:title"] ?? metadata["title"]);
+	const author = firstText(metadata["dc:creator"] ?? metadata["creator"]);
+	const manifest = /* @__PURE__ */ new Map();
+	let navPath = null;
+	let coverId = "";
+	const manifestNode = pkg["manifest"] ?? {};
+	for (const item of asArray(manifestNode["item"])) {
+		const href = attribute(item, "href");
+		if (href === "") continue;
+		const resolved = resolveHref(packagePath, href);
+		const properties = attribute(item, "properties");
+		const entry = {
+			id: attribute(item, "id"),
+			href: resolved,
+			mediaType: attribute(item, "media-type"),
+			properties
+		};
+		manifest.set(resolved, entry);
+		if (properties.split(/\s+/u).includes("nav")) navPath = resolved;
+		if (properties.split(/\s+/u).includes("cover-image")) coverId = resolved;
+	}
+	const spineNode = pkg["spine"] ?? {};
+	const spine = [];
+	for (const itemref of asArray(spineNode["itemref"])) {
+		const idref = attribute(itemref, "idref");
+		if (idref === "") continue;
+		for (const [path, item] of manifest) if (item.id === idref) {
+			spine.push(path);
+			break;
+		}
+	}
+	if (spine.length === 0) throw new ImportError("This EPUB has no reading order (empty spine).");
+	const tocId = attribute(spineNode, "toc");
+	let ncxPath = null;
+	if (tocId !== "") {
+		for (const [path, item] of manifest) if (item.id === tocId) {
+			ncxPath = path;
+			break;
+		}
+	}
+	let coverPath = coverId === "" ? null : coverId;
+	if (coverPath === null) {
+		const metas = asArray(metadata["meta"]);
+		for (const meta of metas) {
+			if (attribute(meta, "name") !== "cover") continue;
+			const content = attribute(meta, "content");
+			for (const [path, item] of manifest) if (item.id === content) {
+				coverPath = path;
+				break;
+			}
+		}
+	}
+	if (coverPath === null) {
+		for (const [path, item] of manifest) if (item.id.toLowerCase().includes("cover") && item.mediaType.startsWith("image/")) {
+			coverPath = path;
+			break;
+		}
+	}
+	const rendition = pkg["metadata"] ?? {};
+	const fixedLayout = JSON.stringify(rendition).includes("pre-paginated");
+	return {
+		title,
+		author,
+		spine,
+		manifest,
+		navPath,
+		ncxPath,
+		coverPath,
+		fixedLayout
+	};
+}
+/** First string value of a possibly-repeated, possibly-object node. */
+function firstText(node) {
+	if (typeof node === "string") return node.trim();
+	if (Array.isArray(node)) {
+		for (const entry of node) {
+			const value = firstText(entry);
+			if (value !== "") return value;
+		}
+		return "";
+	}
+	if (node !== null && typeof node === "object") {
+		const text = node["#text"];
+		if (typeof text === "string") return text.trim();
+	}
+	return "";
+}
+/** Read an EPUB 3 navigation document into TOC entries. */
+function readNav(files, navPath) {
+	const raw = files.get(navPath);
+	if (raw === void 0) return [];
+	const navs = asArray(((XML.parse(strFromU8(raw))["html"] ?? {})["body"] ?? {})["nav"]);
+	const toc = navs.find((nav) => {
+		return (attribute(nav, "type") || attribute(nav, "epub:type")).split(/\s+/u).includes("toc");
+	}) ?? navs[0];
+	if (toc === void 0) return [];
+	const entries = [];
+	const walk = (node, depth) => {
+		if (node === null || typeof node !== "object") return;
+		const record = node;
+		for (const list of asArray(record["ol"])) {
+			if (list === null || typeof list !== "object") continue;
+			for (const item of asArray(list["li"])) {
+				if (item === null || typeof item !== "object") continue;
+				const itemRecord = item;
+				const anchor = asArray(itemRecord["a"])[0];
+				const label = firstText(anchor);
+				let href = "";
+				for (const link of asArray(itemRecord["a"])) {
+					href = attribute(link, "href");
+					if (href !== "") break;
+				}
+				if (label !== "" || href !== "") {
+					const resolved = href === "" ? "" : resolveHref(navPath, href);
+					entries.push({
+						label,
+						href: resolved,
+						depth,
+						fragment: fragmentOf(href)
+					});
+				}
+				walk(itemRecord, depth + 1);
+			}
+		}
+	};
+	walk(toc, 0);
+	return entries.filter((entry) => entry.href !== "");
+}
+/** Read an EPUB 2 NCX document into TOC entries. */
+function readNcx(files, ncxPath) {
+	const raw = files.get(ncxPath);
+	if (raw === void 0) return [];
+	const navMap = (XML.parse(strFromU8(raw))["ncx"] ?? {})["navMap"] ?? {};
+	const entries = [];
+	const walk = (node, depth) => {
+		if (node === null || typeof node !== "object") return;
+		for (const point of asArray(node["navPoint"])) {
+			if (point === null || typeof point !== "object") continue;
+			const record = point;
+			const label = firstText(record["navLabel"]?.["text"]);
+			const href = attribute(record["content"], "src");
+			if (href !== "") entries.push({
+				label,
+				href: resolveHref(ncxPath, href),
+				depth,
+				fragment: fragmentOf(href)
+			});
+			walk(record, depth + 1);
+		}
+	};
+	walk(navMap, 0);
+	return entries;
+}
+/**
+* Decide how many chapters each spine document holds.
+*
+* The rule is the book's own top level, not one document's. Only entries at the
+* shallowest depth the TOC has are chapter boundaries: a deeper entry is a
+* section inside a chapter, and cutting there would turn 《程序员的数学》 into 96
+* chapters of one heading each. A document is split only when two or more of
+* those top entries point inside it, which is exactly the shape that was
+* arriving as one page; a document named once keeps the old one-chapter shape.
+*/
+function planSpine(spine, toc) {
+	const topDepth = toc.reduce((shallowest, entry) => Math.min(shallowest, entry.depth), Number.POSITIVE_INFINITY);
+	const byPath = /* @__PURE__ */ new Map();
+	for (const entry of toc) {
+		const path = plainPath(entry.href);
+		const list = byPath.get(path);
+		if (list === void 0) byPath.set(path, [entry]);
+		else list.push(entry);
+	}
+	return spine.map((path) => {
+		const entries = byPath.get(path) ?? [];
+		const cuts = entries.filter((entry) => entry.depth === topDepth && entry.fragment !== "");
+		if (cuts.length < 2) {
+			let primary = null;
+			for (const entry of entries) if (primary === null || entry.depth < primary.depth) primary = entry;
+			return {
+				path,
+				slices: [{
+					entry: primary,
+					anchor: ""
+				}]
+			};
+		}
+		return {
+			path,
+			slices: [{
+				entry: null,
+				anchor: ""
+			}, ...cuts.map((entry) => ({
+				entry,
+				anchor: entry.fragment
+			}))]
+		};
+	});
+}
+/**
+* Divide one document's markup at the ids its plan names.
+*
+* Cutting happens before sanitizing so each slice is repaired on its own: a cut
+* may fall inside a wrapper element, and the slice has to come out as balanced
+* markup rather than as a fragment that lost its parent.
+*
+* @param markup - the document's body markup, images already rewritten.
+* @param slices - the plan for this document.
+* @returns one entry per slice, in document order.
+*/
+function sliceAtAnchors(markup, slices) {
+	const located = [];
+	for (const slice of slices) {
+		if (slice.anchor === "" || slice.entry === null) continue;
+		const at = offsetOfId(markup, slice.anchor);
+		if (at >= 0) located.push({
+			entry: slice.entry,
+			at
+		});
+	}
+	located.sort((left, right) => left.at - right.at);
+	if (located.length < 2) return [{
+		entry: slices[0]?.entry ?? null,
+		html: markup
+	}];
+	const pieces = [];
+	if (located[0] !== void 0 && located[0].at > 0) pieces.push({
+		entry: null,
+		html: markup.slice(0, located[0].at)
+	});
+	for (const [index, cut] of located.entries()) {
+		const end = located[index + 1]?.at ?? markup.length;
+		pieces.push({
+			entry: cut.entry,
+			html: markup.slice(cut.at, end)
+		});
+	}
+	return pieces;
+}
+/**
+* The offset of the tag carrying an id, or -1 when the document has none.
+*
+* The search is a plain substring test rather than a selector: the id comes
+* from a publisher's TOC and may hold quotes, spaces or a percent-escape, none
+* of which a selector would accept unescaped.
+*/
+function offsetOfId(markup, id) {
+	const needle = `id="${id}"`;
+	let from = 0;
+	for (;;) {
+		const at = markup.indexOf(needle, from);
+		if (at < 0) return -1;
+		const start = markup.lastIndexOf("<", at);
+		if (start >= 0 && /^<[a-z]/iu.test(markup.slice(start, start + 2))) return start;
+		from = at + needle.length;
+	}
+}
+/** Turn one XHTML document into body markup, keeping only what the reader wants. */
+function bodyMarkup(xhtml) {
+	return /<body[^>]*>([\s\S]*?)<\/body>/iu.exec(xhtml)?.[1] ?? xhtml;
+}
+/**
+* Mark the links that point at another chapter of this book.
+*
+* A chapter's `href`s were written to be navigation inside the archive, and the
+* reading view draws them in an app that serves none of those addresses: a click
+* would navigate the whole window away and leave a blank page. The spine is the
+* only place that knows which file became which chapter, so the mapping is
+* applied here, while it is still known, and the view is left with an index.
+*
+* @param html - the chapter's sanitized markup.
+* @param base - the chapter's own path in the archive, for resolving `href`s.
+* @param chapterAt - resolves a target path and fragment to a chapter index.
+*/
+function markChapterLinks(html, base, chapterAt) {
+	return html.replace(/(<a\b[^>]*?\bhref\s*=\s*)(["'])([^"']*)\2/giu, (whole, prefix, quote, href) => {
+		if (href.trim() === "" || href.startsWith("#") || /^(?:[a-z][a-z0-9+.-]*:)/iu.test(href)) return whole;
+		const index = chapterAt(resolveHref(base, href), fragmentOf(href));
+		if (index === void 0) return whole;
+		return `${prefix}${quote}${href}${quote} data-dsh-chapter="${index}"`;
+	});
+}
+/**
+* Build the lookup that turns a link's target into a chapter index.
+*
+* A link names a file and, usually, an id inside it. One file may now hold
+* several chapters, so the file alone is not an answer: the chapter a fragment
+* belongs to is the last one that starts at or before that id's offset. Most
+* fragments are not cut points at all — a section link inside a chapter — so the
+* id is located in the file rather than looked up in the chapter list.
+*
+* @param locations - where each chapter starts: its file and the id it was cut
+*   at, or '' for a document that was not divided.
+* @param bodyOf - reads a file's body markup, for locating a fragment.
+*/
+function makeChapterResolver(locations, bodyOf) {
+	/** Offset of an id inside its file, computed once per file. */
+	const offsets = /* @__PURE__ */ new Map();
+	/** Every chapter that starts inside one file, in reading order. */
+	const chaptersOf = /* @__PURE__ */ new Map();
+	for (const [index, location] of locations.entries()) {
+		const list = chaptersOf.get(location.path);
+		if (list === void 0) chaptersOf.set(location.path, [index]);
+		else list.push(index);
+	}
+	const startOf = (path, index) => {
+		const anchor = locations[index]?.anchor ?? "";
+		if (anchor === "") return 0;
+		let table = offsets.get(path);
+		if (table === void 0) {
+			table = /* @__PURE__ */ new Map();
+			offsets.set(path, table);
+		}
+		const known = table.get(anchor);
+		if (known !== void 0) return known;
+		const at = offsetOfId(bodyOf(path), anchor);
+		table.set(anchor, at);
+		return at;
+	};
+	const offsetOf = (path, fragment) => {
+		let table = offsets.get(path);
+		if (table === void 0) {
+			table = /* @__PURE__ */ new Map();
+			offsets.set(path, table);
+		}
+		const known = table.get(fragment);
+		if (known !== void 0) return known;
+		const at = offsetOfId(bodyOf(path), fragment);
+		table.set(fragment, at);
+		return at;
+	};
+	return (path, fragment) => {
+		const indexes = chaptersOf.get(path);
+		if (indexes === void 0) return void 0;
+		const first = indexes[0];
+		if (first === void 0) return void 0;
+		if (indexes.length === 1 || fragment === "") return first;
+		const target = offsetOf(path, fragment);
+		if (target < 0) return first;
+		let chosen = first;
+		for (const index of indexes) if (startOf(path, index) <= target) chosen = index;
+		else break;
+		return chosen;
+	};
+}
+/**
+* Parse an EPUB.
+*
+* @param bytes - the file's bytes.
+* @param fileName - the source name, used as a title when the package has none.
+*/
+function parseEpub(bytes, fileName) {
+	let files;
+	try {
+		files = unzipSync(bytes);
+	} catch {
+		throw new ImportError("This file is not a readable EPUB archive.");
+	}
+	const byPath = new Map(Object.entries(files));
+	const packagePath = findPackagePath(byPath);
+	if (byPath.has("META-INF/encryption.xml")) throw new ImportError("This book is DRM-protected and cannot be imported.");
+	const pkg = readPackage(byPath, packagePath);
+	if (pkg.fixedLayout) throw new ImportError("This book uses a fixed page layout, which this reader does not render yet.");
+	const toc = pkg.navPath !== null ? readNav(byPath, pkg.navPath) : pkg.ncxPath !== null ? readNcx(byPath, pkg.ncxPath) : [];
+	const plan = planSpine(pkg.spine, toc);
+	const assets = /* @__PURE__ */ new Map();
+	/** Source path in the zip → stored asset name. */
+	const stored = /* @__PURE__ */ new Map();
+	/** Store one image and return the name its `src` should use. */
+	const storeAsset = (path) => {
+		const known = stored.get(path);
+		if (known !== void 0) return known;
+		const data = byPath.get(path);
+		if (data === void 0) return null;
+		const extension = sniffImage(data)?.extension ?? guessExtension(path);
+		if (extension === null) return null;
+		const name = `${createHash("sha256").update(data).digest("hex").slice(0, 24)}${extension}`;
+		assets.set(name, data);
+		stored.set(path, name);
+		return name;
+	};
+	const chapters = [];
+	const outline = [];
+	/** Where each chapter came from, for the link pass once every chapter is known. */
+	const locations = [];
+	for (const { path: spinePath, slices } of plan) {
+		const raw = byPath.get(spinePath);
+		if (raw === void 0) continue;
+		const rewritten = bodyMarkup(strFromU8(raw)).replace(/(<img\b[^>]*?\bsrc\s*=\s*)(["'])([^"']*)\2/giu, (whole, prefix, quote, src) => {
+			if (/^(?:https?:|data:)/iu.test(src)) return whole;
+			const name = storeAsset(resolveHref(spinePath, src));
+			if (name === null) return whole;
+			return `${prefix}${quote}${name}${quote}`;
+		});
+		for (const piece of sliceAtAnchors(rewritten, slices)) {
+			const html = sanitizeChapter(piece.html);
+			const projected = extractText(html);
+			if (projected.trim() === "" && !/<img\b/iu.test(html)) continue;
+			const index = chapters.length;
+			const heading = /<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/iu.exec(html)?.[1];
+			const title = pickTitle([
+				piece.entry?.label,
+				heading === void 0 ? void 0 : extractText(heading),
+				projected.split("\n")[0]
+			], index);
+			const body = dropRepeatedTitle(html, title);
+			const text = body === html ? projected : extractText(body);
+			chapters.push({
+				index,
+				title,
+				html: body,
+				text,
+				chars: text.length
+			});
+			outline.push({
+				chapterIndex: index,
+				title,
+				depth: piece.entry?.depth ?? 0
+			});
+			locations.push({
+				path: spinePath,
+				anchor: piece.entry?.fragment ?? ""
+			});
+		}
+	}
+	if (chapters.length === 0) throw new ImportError("This EPUB has no readable chapters.");
+	const chapterAt = makeChapterResolver(locations, (path) => {
+		const raw = byPath.get(path);
+		return raw === void 0 ? "" : bodyMarkup(strFromU8(raw));
+	});
+	for (const chapter of chapters) chapter.html = markChapterLinks(chapter.html, locations[chapter.index]?.path ?? "", chapterAt);
+	let cover = null;
+	if (pkg.coverPath !== null) {
+		const data = byPath.get(pkg.coverPath);
+		const extension = data === void 0 ? null : sniffImage(data)?.extension ?? guessExtension(pkg.coverPath);
+		if (data !== void 0 && extension !== null) cover = {
+			data,
+			extension
+		};
+	}
+	return {
+		format: "epub",
+		title: pkg.title !== "" ? pkg.title : titleFromFileName(fileName),
+		author: pkg.author,
+		chapters,
+		outline,
+		assets,
+		cover
+	};
+}
+/** Guess an image extension from its file name, for formats `sniffImage` skips. */
+function guessExtension(path) {
+	const match = /\.([a-z0-9]+)$/iu.exec(path);
+	if (match === null) return null;
+	const extension = `.${(match[1] ?? "").toLowerCase()}`;
+	return [
+		".png",
+		".jpg",
+		".jpeg",
+		".gif",
+		".webp",
+		".bmp",
+		".svg"
+	].includes(extension) ? extension : null;
+}
+// src/host/parsers/markdown.ts
+/**
+* The Markdown parser.
+*
+* A Markdown book is rendered to HTML by `marked` and then goes through exactly
+* the same sanitizer and the same chapter model as an EPUB, so it behaves like
+* one everywhere downstream. Headings at level one or two are chapter
+* boundaries; a document with no such heading is a single chapter.
+*/
+/**
+* Split a Markdown document at level-1 and level-2 headings.
+*
+* Only the two top levels split a book. A level-3 heading is a sub-section
+* inside a chapter, and splitting on it would turn a normal book into hundreds
+* of one-paragraph chapters.
+*/
+function splitSections(source) {
+	const lines = source.replace(/\r\n?/g, "\n").split("\n");
+	const sections = [];
+	let current = {
+		title: null,
+		body: ""
+	};
+	let fence = null;
+	for (const line of lines) {
+		const fenceMatch = /^\s{0,3}(```+|~~~+)/u.exec(line);
+		if (fenceMatch !== null) {
+			const marker = fenceMatch[1] ?? "```";
+			if (fence === null) fence = marker;
+			else if (marker.startsWith(fence[0] ?? "`")) fence = null;
+			current.body += `${line}\n`;
+			continue;
+		}
+		const heading = fence === null ? /^(#{1,2})\s+(.+?)\s*#*\s*$/u.exec(line) : null;
+		if (heading !== null) {
+			if (current.body.trim() !== "" || current.title !== null) sections.push(current);
+			current = {
+				title: (heading[2] ?? "").trim(),
+				body: ""
+			};
+			continue;
+		}
+		current.body += `${line}\n`;
+	}
+	if (current.body.trim() !== "" || current.title !== null) sections.push(current);
+	return sections;
+}
+/**
+* Parse a Markdown book.
+*
+* @param bytes - the file's bytes.
+* @param fileName - the source name, used as a title when the document has none.
+*/
+function parseMarkdown(bytes, fileName) {
+	const { text } = decodeText(bytes);
+	if (text.trim() === "") throw new ImportError("The file is empty.");
+	const sections = splitSections(text);
+	const chapters = [];
+	const outline = [];
+	const declaredTitle = /^\s*#\s+(.+)$/mu.exec(text)?.[1]?.trim();
+	for (const section of sections) {
+		const rendered = marked.parse(section.body, { async: false });
+		const html = sanitizeChapter(typeof rendered === "string" ? rendered : "");
+		const projected = extractText(html);
+		if (projected.trim() === "" && section.title === null) continue;
+		const index = chapters.length;
+		const title = pickTitle([section.title ?? void 0, projected.slice(0, 40)], index);
+		chapters.push({
+			index,
+			title,
+			html,
+			text: projected,
+			chars: projected.length
+		});
+		outline.push({
+			chapterIndex: index,
+			title,
+			depth: 0
+		});
+	}
+	if (chapters.length === 0) throw new ImportError("The document has no readable content.");
+	return {
+		format: "markdown",
+		title: declaredTitle !== void 0 && declaredTitle !== "" ? declaredTitle : titleFromFileName(fileName),
+		author: "",
+		chapters,
+		outline,
+		assets: /* @__PURE__ */ new Map(),
+		cover: null
+	};
+}
+// src/host/import.ts
+/**
+* Import: one file in, one book out, or one reason why not.
+*
+* The pipeline is the same for every format. Bytes are hashed for identity, the
+* suffix picks a parser, the parser produces a normalized book, and the store
+* writes it. Nothing above this module knows which parser ran, which is what
+* keeps the library and the reading view format-agnostic.
+*
+* A failed file never fails the batch: importing three books where one is broken
+* should add two.
+*/
+/** The parser each format uses. */
+function parse(format, bytes, fileName) {
+	switch (format) {
+		case "epub": return parseEpub(bytes, fileName);
+		case "markdown": return parseMarkdown(bytes, fileName);
+		case "text": return parseText(bytes, fileName);
+	}
+}
+/** The format a file name calls for, or null when this version does not take it. */
+function formatOfFileName(fileName) {
+	const match = /(\.[a-z0-9]+)$/iu.exec(fileName.trim());
+	if (match === null) return null;
+	return FORMAT_OF_SUFFIX[(match[1] ?? "").toLowerCase()] ?? null;
+}
+/**
+* Import one file.
+*
+* @param fileName - the name the file arrived with, used for its suffix and as
+*   a fallback title.
+* @param bytes - the file's complete bytes.
+*/
+async function importBook(fileName, bytes) {
+	const name = fileName.trim() === "" ? "untitled" : fileName;
+	if (bytes.length === 0) return {
+		name,
+		status: "failed",
+		error: "The file is empty."
+	};
+	if (bytes.length > 67108864) return {
+		name,
+		status: "failed",
+		error: `The file is larger than ${Math.round(MAX_SOURCE_BYTES / 1024 / 1024)} MB.`
+	};
+	const format = formatOfFileName(name);
+	if (format === null) return {
+		name,
+		status: "failed",
+		error: "Only .epub, .md and .txt files can be imported."
+	};
+	let parsed;
+	try {
+		parsed = parse(format, bytes, name);
+	} catch (error) {
+		return {
+			name,
+			status: "failed",
+			error: error instanceof ImportError ? error.message : `The file could not be read: ${error instanceof Error ? error.message : String(error)}`
+		};
+	}
+	const contentHash = createHash("sha256").update(bytes).digest("hex");
+	const id = contentHash.slice(0, 32);
+	const existing = await readMeta(id);
+	if (existing !== null) return {
+		name,
+		status: "duplicate",
+		existing: toSummary(existing)
+	};
+	const chapters = parsed.chapters;
+	const totalChars = chapters.reduce((sum, chapter) => sum + chapter.chars, 0);
+	try {
+		return {
+			name,
+			status: "added",
+			book: await saveBook({
+				id,
+				title: parsed.title.trim() === "" ? titleFromFileName(name) : parsed.title.trim(),
+				author: parsed.author.trim(),
+				format: parsed.format,
+				chapterCount: chapters.length,
+				chars: totalChars,
+				contentHash,
+				importedAt: (/* @__PURE__ */ new Date()).toISOString(),
+				openedAt: null,
+				progress: null,
+				coverExtension: null,
+				outline: parsed.outline
+			}, chapters, parsed.assets, parsed.cover)
+		};
+	} catch (error) {
+		return {
+			name,
+			status: "failed",
+			error: error instanceof Error ? error.message : String(error)
+		};
+	}
+}
+// src/host/routes.ts
+/** Longest JSON body any route here accepts; each carries ids and numbers. */
+const MAX_JSON_BODY_BYTES = 16384;
+/** Send one JSON answer. */
+function sendJson(res, status, body) {
+	res.writeHead(status, {
+		"content-type": "application/json; charset=utf-8",
+		"cache-control": "no-store"
+	});
+	res.end(JSON.stringify(body));
+}
+/** Answer 405 unless the request uses one of the allowed methods. */
+function methodAllowed(req, res, allowed) {
+	if (allowed.includes(req.method ?? "")) return true;
+	sendJson(res, 405, {
+		ok: false,
+		error: "method not allowed"
+	});
+	return false;
+}
+/** Read a JSON object body, bounded before it is parsed. */
+async function readJsonBody(req, limit) {
+	const chunks = [];
+	let size = 0;
+	for await (const chunk of req) {
+		const buffer = Buffer.from(chunk);
+		size += buffer.length;
+		if (size > limit) throw new Error("body is too large");
+		chunks.push(buffer);
+	}
+	const text = Buffer.concat(chunks).toString("utf8");
+	if (text === "") return {};
+	const parsed = JSON.parse(text);
+	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("body must be a JSON object");
+	return parsed;
+}
+/** Read a binary body, bounded. */
+async function readBinaryBody(req, limit) {
+	const chunks = [];
+	let size = 0;
+	for await (const chunk of req) {
+		const buffer = Buffer.from(chunk);
+		size += buffer.length;
+		if (size > limit) throw new Error(`The file is larger than ${Math.round(limit / 1024 / 1024)} MB.`);
+		chunks.push(buffer);
+	}
+	return Buffer.concat(chunks);
+}
+/**
+* Reject a cross-site request.
+*
+* These routes read and write this user's own library, so a page on another
+* origin has no business asking. A same-origin `fetch` omits `Origin` on some
+* requests, so an absent header is allowed.
+*/
+function sameOrigin(req) {
+	const origin = req.headers?.origin;
+	if (typeof origin !== "string" || origin === "" || origin === "null") return true;
+	const host = req.headers?.host;
+	if (typeof host !== "string" || host === "") return false;
+	try {
+		return new URL(origin).host === host;
+	} catch {
+		return false;
+	}
+}
+/** Answer the library list. */
+async function handleLibrary(res) {
+	sendJson(res, 200, {
+		ok: true,
+		books: await listBooks()
+	});
+}
+/**
+* Import one uploaded file.
+*
+* The file name arrives in the query rather than in a multipart part, because a
+* single-body upload needs no boundary parsing and the name is only ever used
+* for its suffix and as a fallback title.
+*/
+async function handleImport(req, res) {
+	const name = new URL(typeof req.url === "string" ? req.url : "/", "http://localhost").searchParams.get("name") ?? "";
+	if (name.trim() === "") {
+		sendJson(res, 400, {
+			ok: false,
+			error: "a file name is required"
+		});
+		return;
+	}
+	let bytes;
+	try {
+		bytes = await readBinaryBody(req, 67109888);
+	} catch (error) {
+		sendJson(res, 413, {
+			ok: false,
+			error: error instanceof Error ? error.message : "the file is too large"
+		});
+		return;
+	}
+	sendJson(res, 200, {
+		ok: true,
+		results: [await importBook(name, bytes)]
+	});
+}
+/** Open one book: its summary and outline, recording that it was opened. */
+async function handleOpen(body, res) {
+	const id = body.bookId;
+	if (!isBookId(id)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown book"
+		});
+		return;
+	}
+	await flushProgressFor(id);
+	const meta = await readMeta(id);
+	if (meta === null) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this book is no longer in the library"
+		});
+		return;
+	}
+	sendJson(res, 200, {
+		ok: true,
+		book: await markOpened(id) ?? toSummary(meta),
+		outline: await readOutline(id)
+	});
+}
+/** Read one chapter. */
+async function handleChapter(body, res) {
+	const id = body.bookId;
+	const index = body.chapterIndex;
+	if (!isBookId(id) || typeof index !== "number" || !Number.isInteger(index)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown chapter"
+		});
+		return;
+	}
+	const chapter = await readChapter(id, index);
+	if (chapter === null) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this chapter is no longer available"
+		});
+		return;
+	}
+	const meta = await readMeta(id);
+	const count = meta?.chapterCount ?? index + 1;
+	sendJson(res, 200, {
+		ok: true,
+		chapter,
+		chapterCount: count,
+		previous: index > 0 ? meta?.outline[index - 1]?.title ?? null : null,
+		next: index + 1 < count ? meta?.outline[index + 1]?.title ?? null : null
+	});
+}
+/** Record a reading position. */
+async function handleProgress(body, res) {
+	const id = body.bookId;
+	const chapterIndex = body.chapterIndex;
+	const offset = body.offset;
+	if (!isBookId(id) || typeof chapterIndex !== "number" || typeof offset !== "number") {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown position"
+		});
+		return;
+	}
+	if (!Number.isInteger(chapterIndex) || !Number.isFinite(offset)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown position"
+		});
+		return;
+	}
+	scheduleProgress(id, {
+		chapterIndex,
+		offset
+	});
+	const meta = await readMeta(id);
+	if (meta === null) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this book is no longer in the library"
+		});
+		return;
+	}
+	sendJson(res, 200, {
+		ok: true,
+		book: {
+			...toSummary(meta),
+			progress: {
+				chapterIndex,
+				offset: Math.max(0, Math.trunc(offset))
+			}
+		}
+	});
+}
+/** Remove one book. */
+async function handleDelete(body, res) {
+	const id = body.bookId;
+	if (!isBookId(id)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown book"
+		});
+		return;
+	}
+	if (!await bookExists(id)) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this book is no longer in the library"
+		});
+		return;
+	}
+	await removeBook(id);
+	sendJson(res, 200, { ok: true });
+}
+/**
+* Answer one image request with the stored bytes.
+*
+* The caller is an `<img>` element, which cannot read a JSON answer and cannot
+* send a body, so this takes its ids from the query and answers bytes.
+*/
+async function handleAsset(req, res, body) {
+	const query = new URL(typeof req.url === "string" ? req.url : "/", "http://localhost").searchParams;
+	const bookId = query.get("bookId") ?? "";
+	const name = query.get("name") ?? "";
+	let data;
+	let extension;
+	if (body) {
+		const cover = await readCover(bookId);
+		data = cover?.data ?? null;
+		extension = cover?.extension ?? "";
+	} else {
+		data = await readAsset(bookId, name);
+		extension = name.slice(name.lastIndexOf("."));
+	}
+	if (data === null) {
+		res.writeHead(404, {
+			"content-type": "text/plain; charset=utf-8",
+			"cache-control": "no-store"
+		});
+		res.end("not found");
+		return;
+	}
+	res.writeHead(200, {
+		"content-type": mediaTypeOf(extension),
+		"content-length": String(data.length),
+		"cache-control": "private, max-age=31536000, immutable",
+		"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+		"x-content-type-options": "nosniff"
+	});
+	res.end(req.method === "HEAD" ? void 0 : Buffer.from(data));
+}
+/**
+* Register every route on the browser HTTP carrier.
+*
+* @param ctx - the Host plugin context.
+* @returns the disposer that removes the routes with the plugin.
+*/
+function registerRoutes(ctx) {
+	const server = ctx.get("webServer");
+	if (server === void 0) return () => {};
+	const guard = (handler) => (req, res) => {
+		if (!sameOrigin(req)) {
+			sendJson(res, 403, {
+				ok: false,
+				error: "cross-origin request refused"
+			});
+			return;
+		}
+		return handler(req, res);
+	};
+	const route = (path, handler) => server.register({
+		kind: "exact",
+		path,
+		handler: guard(handler)
+	});
+	/** Run one JSON answer and send it, or report why the answer could not run. */
+	const handle = async (req, res, run) => {
+		if (!methodAllowed(req, res, ["POST"])) return;
+		let body;
+		try {
+			body = await readJsonBody(req, MAX_JSON_BODY_BYTES);
+		} catch (error) {
+			sendJson(res, 400, {
+				ok: false,
+				error: error instanceof Error ? error.message : "bad request"
+			});
+			return;
+		}
+		try {
+			await run(body);
+		} catch (error) {
+			sendJson(res, 500, {
+				ok: false,
+				error: error instanceof Error ? error.message : "internal error"
+			});
+		}
+	};
+	const disposers = [
+		route(API_PATHS.library, (req, res) => {
+			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+			return handleLibrary(res);
+		}),
+		route(API_PATHS.import, (req, res) => {
+			if (!methodAllowed(req, res, ["POST"])) return;
+			return handleImport(req, res);
+		}),
+		route(API_PATHS.open, (req, res) => handle(req, res, (body) => handleOpen(body, res))),
+		route(API_PATHS.chapter, (req, res) => handle(req, res, (body) => handleChapter(body, res))),
+		route(API_PATHS.progress, (req, res) => handle(req, res, (body) => handleProgress(body, res))),
+		route(API_PATHS.remove, (req, res) => handle(req, res, (body) => handleDelete(body, res))),
+		route(API_PATHS.cover, (req, res) => {
+			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+			return handleAsset(req, res, true);
+		}),
+		route(API_PATHS.asset, (req, res) => {
+			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+			return handleAsset(req, res, false);
+		})
+	];
+	return () => {
+		for (const dispose of disposers) dispose();
+	};
+}
+// src/host/index.ts
+/**
+* Host entry for dsh-cool-reader.
+*
+* The browser half owns the reading view; this half owns the bytes. A book is
+* parsed, normalized and stored here, and the page only ever receives chapters
+* this plugin already sanitized — which is why the reading view can render a
+* chapter's HTML directly instead of defending itself against it.
+*
+* Every read crosses a same-origin HTTP route served by the `webServer` carrier,
+* for the same reason the other cool plugins do: an out-of-tree bundle cannot
+* generate a `ctx.remote` namespace, and its Client half never sees the Host
+* Cordis context.
+*
+* The parser dependencies (`fflate`, `fast-xml-parser`, `marked`,
+* `sanitize-html`) live on this half only. The browser bundle carries none of
+* them.
+*/
+const name = "dsh-cool-reader";
+/** The web carrier is a hard dependency: without it there is no route to serve. */
+const inject = ["webServer"];
+function apply(ctx) {
+	ctx.effect(() => registerRoutes(ctx), "dsh-cool-reader: routes");
+	ctx.effect(() => () => void flushProgress(), "dsh-cool-reader: progress flush");
+}
+export { API_PATHS, apply, inject, name };
