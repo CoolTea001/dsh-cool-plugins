@@ -556,6 +556,15 @@ function queueInput(runtime: Runtime, payload: string): void {
 export interface TerminalViewHandle {
   /** The Conversation View component to register into `conversation.view`. */
   readonly View: React.ComponentType<any>
+  /**
+   * The global panel component, registered as its own `main` entry.
+   *
+   * It is the same page over the same console runtimes — a shell is not owned
+   * by a session, so a console opened from either surface is the one the other
+   * one shows. Only one main panel is mounted at a time, so the runtimes are
+   * never drawn in two places at once.
+   */
+  readonly Panel: React.ComponentType<any>
   /** Close every PTY and dispose every xterm instance. */
   dispose(): void
 }
@@ -898,11 +907,32 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     }
   }
 
-  function TerminalView(props: any): React.ReactElement {
-    const sessionId = typeof props?.sessionId === 'string' ? props.sessionId : undefined
+  /**
+   * The terminal page, in either of its two seats.
+   *
+   * `conversation.view` renders it inside a Session — its consoles are grouped
+   * under that Session's Workspaces, and the Session supplies the fallback
+   * directory for the group that has no Workspace. The `main` panel renders the
+   * same page for the whole window, outside any Session: `standalone` asks for
+   * that form, which drops the "current session" group because this surface
+   * belongs to no Session, so a group named after one would offer a directory
+   * nothing here came from.
+   *
+   * Both seats are named "Terminal" and show one shared selection, so they read
+   * as one feature with two doors rather than two features. A shell is not
+   * Session state, so a console opened in one seat is the console the other
+   * seat shows.
+   */
+  function TerminalPage(props: any): React.ReactElement {
+    const standalone = props?.standalone === true
+    const sessionId = standalone || typeof props?.sessionId !== 'string' ? undefined : props.sessionId
     const snapshot = React.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot)
     const [account, setAccount] = React.useState<TerminalAccount>(() => loadAccount())
     const [sessionCwd, setSessionCwd] = React.useState('')
+    // Both seats remember one console, because both are "Terminal": a reader who
+    // moves between them expects the same shell, not two independent ones. The
+    // tab's session group is the one asymmetry, and a selection naming it is
+    // simply not drawable in the panel — the repair effect below replaces it.
     const [selection, setSelection] = React.useState<TerminalSelection | null>(() => loadSelection())
     const [renamingId, setRenamingId] = React.useState<string | null>(null)
     const [renameDraft, setRenameDraft] = React.useState('')
@@ -944,6 +974,18 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
      * mid-gesture attribute the shared stylesheet reads.
      */
     const pageRef = React.useRef<HTMLDivElement | null>(null)
+    /**
+     * Whether the reader has picked a console in this seat.
+     *
+     * The tab may claim the keyboard on mount: selecting a terminal tab is a
+     * request to use it. The sidebar row is not — it is one click in a
+     * navigation list, and handing xterm the keyboard there would send the very
+     * next keystroke (a `↓` meant for the list) into a shell. So the panel only
+     * takes focus once its own reader has chosen a console or typed into one.
+     *
+     * A ref, not state: it gates a side effect and never needs a repaint.
+     */
+    const focusEarned = React.useRef(!standalone)
     /** The common-commands dialog, and the commands it manages (persisted in
      *  `commands.ts`; the dialog only renders and reports changes upward). */
     const [commandsOpen, setCommandsOpen] = React.useState(false)
@@ -989,8 +1031,11 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     }, [publish, bump])
 
     // The sidebar's workspaces are live; the session's own directory is only
-    // needed to decide whether it deserves a fallback group.
+    // needed to decide whether it deserves a fallback group, so the standalone
+    // panel asks for none: it has no Session whose directory that group could
+    // stand for.
     React.useEffect(() => {
+      if (standalone) return
       let cancelled = false
       void fetchContext(sessionId).then((result) => {
         if (cancelled) return
@@ -999,7 +1044,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       return () => {
         cancelled = true
       }
-    }, [sessionId])
+    }, [sessionId, standalone])
 
     const rows = React.useMemo<GroupRow[]>(() => {
       const list: GroupRow[] = snapshot.items.map((workspace) => ({
@@ -1008,12 +1053,16 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         path: workspace.path,
         kind: 'workspace' as const,
       }))
+      // The standalone panel belongs to no Session, so `sessionCwd` stays empty
+      // there and this branch never runs; the guard states that rather than
+      // relying on the fetch's result.
+      if (standalone) return list
       const cwd = normalizePath(sessionCwd)
       if (cwd !== '' && !list.some((row) => normalizePath(row.path) === cwd)) {
         list.unshift({ key: SESSION_KEY, title: t('sidebar.session'), path: cwd, kind: 'session' })
       }
       return list
-    }, [snapshot, sessionCwd, t])
+    }, [snapshot, sessionCwd, standalone, t])
 
     const rowSignature = rows.map((row) => row.key).join('|')
 
@@ -1060,6 +1109,13 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         && rows.some((row) => row.key === selection.key)
         && terminalsFor(account, selection.key).some((terminal) => terminal.id === selection.terminalId)
       if (stillValid) return
+      // The two seats share one selection, and only the tab has the session
+      // group. A console selected there is one this panel cannot draw, so
+      // repairing it here would rewrite the selection under the tab and move the
+      // tab's console too. The panel shows its hint instead and leaves the
+      // record alone; choosing a console in the panel then moves both seats,
+      // which is what one shared selection means.
+      if (standalone && selection?.key === SESSION_KEY) return
       // An empty `rows` means the Workspace list has not attached yet, not that
       // every group disappeared: clearing here would drop the restored
       // selection before there is anything to fall back to.
@@ -1072,7 +1128,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       const cwd = normalizePath(sessionCwd)
       const target = populated.find((row) => row.kind === 'workspace' && normalizePath(row.path) === cwd) ?? populated[0]
       setSelection({ key: target.key, terminalId: terminalsFor(account, target.key)[0].id })
-    }, [rowSignature, account, selection, sessionCwd, rows])
+    }, [rowSignature, account, selection, sessionCwd, standalone, rows])
 
     const activeGroup = selection === null ? undefined : rows.find((row) => row.key === selection.key)
     const activeList = activeGroup === undefined ? [] : terminalsFor(account, activeGroup.key)
@@ -1147,8 +1203,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // An open rename field owns the keyboard: a stream reconnect or a late
       // `ensureStarted` that bumps `version` must not steal focus from it.
       // The commands dialog, the delete confirmation, and the autostart
-      // dialog are the same story while they are up.
-      if (renamingRef.current === null && !commandsOpenRef.current && !startupOpenRef.current && !removeOpen) {
+      // dialog are the same story while they are up. The standalone panel also
+      // waits for its reader to choose a console first (see `focusEarned`).
+      if (focusEarned.current
+        && renamingRef.current === null && !commandsOpenRef.current && !startupOpenRef.current && !removeOpen) {
         runtime.term.focus()
       }
       const group = rows.find((row) => row.key === activeGroupKey)
@@ -1179,7 +1237,12 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     // something the eye caught. The list now simply clips at its box, the way
     // the console beside it does.
 
-    const select = (key: string, terminalId: string): void => setSelection({ key, terminalId })
+    const select = (key: string, terminalId: string): void => {
+      // Choosing a console is what earns this seat the keyboard (see
+      // `focusEarned`); the panel's first paint only picked one for it.
+      focusEarned.current = true
+      setSelection({ key, terminalId })
+    }
 
     /**
      * Insert one common command into the active console's input: the body
@@ -1689,11 +1752,23 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     // directory) and Ctrl+C interrupts the foreground command, exactly as in a
     // system terminal. A console that fails to start reports it in its own
     // scrollback, so there is no chrome to keep the error visible.
+    //
+    // The hint asks whether a console is *active*, not whether any was ever
+    // opened: opened consoles stay mounted after the user switches away, and the
+    // two seats share that set, so the panel can hold screens for consoles its
+    // own column does not list. Under the old test that state drew a blank pane
+    // with nothing to say.
+    //
+    // Its copy names the control that exists: `main.hint` points at a
+    // workspace's ＋, which is missing when no workspace is listed at all — the
+    // column's own empty note has nothing to add either — so that case points at
+    // DSH's own sidebar instead.
     const main = h('section', { key: 'main', className: 'dsh-ct-main' },
       h('div', { key: 'out', className: 'dsh-ct-out' },
         screenNodes,
-        openIds.length === 0
-          ? h('div', { key: 'hint', className: 'dsh-ct-hint' }, t('main.hint'))
+        active === undefined
+          ? h('div', { key: 'hint', className: 'dsh-ct-hint' },
+            t(rows.length === 0 ? 'main.hintNoWorkspace' : 'main.hint'))
           : null),
     )
 
@@ -1761,13 +1836,38 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // selection lock follow the gesture without this View re-rendering.
       // The shell's full-bleed opt-in, the same hook ui-trajectory renders:
       // it drops the transcript width handles and hands this View the whole
-      // area instead of the transcript's content column.
-      'data-conversation-composer-overlay': '',
+      // area instead of the transcript's content column. Only the tab form
+      // declares it: the standalone panel has no transcript around it, and the
+      // attribute's own rule would then be answering a question nothing asked.
+      'data-conversation-composer-overlay': standalone ? undefined : '',
+      // Selects the standalone form of the page. Among other things the
+      // stylesheet keys the sidebar column's window-strip inset on it (see the
+      // top-clearance rules in `styles.ts`); the tab sits below the
+      // Conversation's own header and must not take that padding too.
+      'data-standalone': standalone ? '' : undefined,
     }, sidebar, main, commandsDialog, removeDialog, startupDialog)
+  }
+
+  /** The `conversation.view` occupant: the page bound to its Session. */
+  function TerminalView(props: any): React.ReactElement {
+    return h(TerminalPage, props)
+  }
+
+  /**
+   * The `main` panel occupant: the same page outside any Session.
+   *
+   * `standalone` is passed as a plain prop rather than derived from a missing
+   * `sessionId`: the framework hands a non-conversation panel no Session
+   * binding at all, and a page that read absence as "standalone" would silently
+   * change shape if the Conversation ever stopped binding one.
+   */
+  function TerminalPanel(props: any): React.ReactElement {
+    return h(TerminalPage, { ...props, standalone: true })
   }
 
   return {
     View: TerminalView,
+    Panel: TerminalPanel,
     dispose(): void {
       themeObserver?.disconnect()
       themeObserver = undefined

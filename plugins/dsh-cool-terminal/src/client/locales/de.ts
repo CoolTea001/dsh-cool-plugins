@@ -4,6 +4,7 @@ import type { TerminalKey } from '../locales.js'
 
 export const de = {
   'view.tab': 'Terminal',
+  'shortcut.toggle': 'Terminal-Panel umschalten',
   'sidebar.header': 'Arbeitsbereiche',
   'sidebar.session': 'Aktuelle Sitzung',
   'sidebar.empty': 'Keine Arbeitsbereiche',
@@ -12,6 +13,7 @@ export const de = {
   'sidebar.menu.new': 'Terminal hinzufügen',
   'sidebar.filter.all': 'Alle Arbeitsbereiche anzeigen',
   'main.hint': 'Klicke links in einem Arbeitsbereich auf ＋, um ein Terminal zu öffnen',
+  'main.hintNoWorkspace': 'Lege zuerst einen Arbeitsbereich in der DSH-Seitenleiste an und klicke dann hier auf ＋, um ein Terminal zu öffnen',
   'terminal.rename': 'Umbenennen',
   'terminal.remove': 'Löschen',
   'terminal.removeTitle': '{title} löschen?',

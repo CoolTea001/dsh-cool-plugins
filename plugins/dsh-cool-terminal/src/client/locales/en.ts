@@ -4,6 +4,7 @@ import type { TerminalKey } from '../locales.js'
 
 export const en = {
   'view.tab': 'Terminal',
+  'shortcut.toggle': 'Toggle terminal panel',
   'sidebar.header': 'Workspaces',
   'sidebar.session': 'Current session',
   'sidebar.empty': 'No workspaces',
@@ -12,6 +13,7 @@ export const en = {
   'sidebar.menu.new': 'New terminal',
   'sidebar.filter.all': 'Show all workspaces',
   'main.hint': 'Click ＋ on a workspace on the left to open a terminal',
+  'main.hintNoWorkspace': 'Create a workspace in the DSH sidebar first, then come back and click ＋ to open a terminal',
   'terminal.rename': 'Rename',
   'terminal.remove': 'Delete',
   'terminal.removeTitle': 'Delete {title}?',

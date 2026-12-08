@@ -1,6 +1,7 @@
 /** English dictionary, checked complete against the zh key set. */
 export declare const en: {
     'view.tab': string;
+    'shortcut.toggle': string;
     'sidebar.header': string;
     'sidebar.session': string;
     'sidebar.empty': string;
@@ -9,6 +10,7 @@ export declare const en: {
     'sidebar.menu.new': string;
     'sidebar.filter.all': string;
     'main.hint': string;
+    'main.hintNoWorkspace': string;
     'terminal.rename': string;
     'terminal.remove': string;
     'terminal.removeTitle': string;

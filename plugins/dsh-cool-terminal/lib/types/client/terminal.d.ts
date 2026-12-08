@@ -24,6 +24,15 @@ import type { Translate } from './locales.js';
 export interface TerminalViewHandle {
     /** The Conversation View component to register into `conversation.view`. */
     readonly View: React.ComponentType<any>;
+    /**
+     * The global panel component, registered as its own `main` entry.
+     *
+     * It is the same page over the same console runtimes — a shell is not owned
+     * by a session, so a console opened from either surface is the one the other
+     * one shows. Only one main panel is mounted at a time, so the runtimes are
+     * never drawn in two places at once.
+     */
+    readonly Panel: React.ComponentType<any>;
     /** Close every PTY and dispose every xterm instance. */
     dispose(): void;
 }

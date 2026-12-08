@@ -47,7 +47,7 @@ const STORAGE_KEY = 'dsh-cool-terminal.terminals.v3'
 /** Expanded group keys, in the sidebar's order of expansion. */
 const EXPANDED_KEY = 'dsh-cool-terminal.expanded.v1'
 
-/** The console the tab last showed. */
+/** The console the page last showed; both seats share it, being the same page. */
 const SELECTION_KEY = 'dsh-cool-terminal.selection.v1'
 
 /** The active console: its group key plus the console id inside it. */
@@ -335,7 +335,8 @@ export function saveExpanded(keys: readonly string[]): void {
  * Read the persisted active console.
  *
  * This is what makes a reload reopen the console the user was last using
- * instead of the first console of the first group.
+ * instead of the first console of the first group. One record serves both seats:
+ * they are one page, shown in two places.
  * @returns the validated selection, or null when absent or malformed.
  */
 export function loadSelection(): TerminalSelection | null {
@@ -354,7 +355,7 @@ export function loadSelection(): TerminalSelection | null {
 }
 
 /**
- * Persist the active console; an empty selection drops the entry, so a tab
+ * Persist the active console; an empty selection drops the entry, so a page
  * with nothing selected does not resurrect a stale console.
  * @param selection - active console, or null.
  */

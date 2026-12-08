@@ -14375,6 +14375,27 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/terminal-regular.tsx
+		function IconTerminalRegular(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "1.5",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
+						width: "18.5",
+						height: "16.5",
+						x: "2.75",
+						y: "3.75",
+						rx: "2.5"
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m7.25 9.25l3 2.75l-3 2.75m5.5.25h4" })]
+				})
+			});
+		}
 		// ../../packages/icons/src/trash.tsx
 		function IconTrash$1(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -15729,7 +15750,7 @@ window.__ModuleLoader__.load({
 		const STORAGE_KEY = "dsh-cool-terminal.terminals.v3";
 		/** Expanded group keys, in the sidebar's order of expansion. */
 		const EXPANDED_KEY = "dsh-cool-terminal.expanded.v1";
-		/** The console the tab last showed. */
+		/** The console the page last showed; both seats share it, being the same page. */
 		const SELECTION_KEY = "dsh-cool-terminal.selection.v1";
 		/** Monotone counter; combined with the clock so ids stay unique across resets. */
 		let sequence = 0;
@@ -15983,7 +16004,8 @@ window.__ModuleLoader__.load({
 		* Read the persisted active console.
 		*
 		* This is what makes a reload reopen the console the user was last using
-		* instead of the first console of the first group.
+		* instead of the first console of the first group. One record serves both seats:
+		* they are one page, shown in two places.
 		* @returns the validated selection, or null when absent or malformed.
 		*/
 		function loadSelection() {
@@ -16004,7 +16026,7 @@ window.__ModuleLoader__.load({
 			}
 		}
 		/**
-		* Persist the active console; an empty selection drops the entry, so a tab
+		* Persist the active console; an empty selection drops the entry, so a page
 		* with nothing selected does not resurrect a stale console.
 		* @param selection - active console, or null.
 		*/
@@ -16643,8 +16665,25 @@ window.__ModuleLoader__.load({
 					runtime.opening = false;
 				}
 			}
-			function TerminalView(props) {
-				const sessionId = typeof props?.sessionId === "string" ? props.sessionId : void 0;
+			/**
+			* The terminal page, in either of its two seats.
+			*
+			* `conversation.view` renders it inside a Session — its consoles are grouped
+			* under that Session's Workspaces, and the Session supplies the fallback
+			* directory for the group that has no Workspace. The `main` panel renders the
+			* same page for the whole window, outside any Session: `standalone` asks for
+			* that form, which drops the "current session" group because this surface
+			* belongs to no Session, so a group named after one would offer a directory
+			* nothing here came from.
+			*
+			* Both seats are named "Terminal" and show one shared selection, so they read
+			* as one feature with two doors rather than two features. A shell is not
+			* Session state, so a console opened in one seat is the console the other
+			* seat shows.
+			*/
+			function TerminalPage(props) {
+				const standalone = props?.standalone === true;
+				const sessionId = standalone || typeof props?.sessionId !== "string" ? void 0 : props.sessionId;
 				const snapshot = react.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
 				const [account, setAccount] = react.useState(() => loadAccount());
 				const [sessionCwd, setSessionCwd] = react.useState("");
@@ -16689,6 +16728,18 @@ window.__ModuleLoader__.load({
 				* mid-gesture attribute the shared stylesheet reads.
 				*/
 				const pageRef = react.useRef(null);
+				/**
+				* Whether the reader has picked a console in this seat.
+				*
+				* The tab may claim the keyboard on mount: selecting a terminal tab is a
+				* request to use it. The sidebar row is not — it is one click in a
+				* navigation list, and handing xterm the keyboard there would send the very
+				* next keystroke (a `↓` meant for the list) into a shell. So the panel only
+				* takes focus once its own reader has chosen a console or typed into one.
+				*
+				* A ref, not state: it gates a side effect and never needs a repaint.
+				*/
+				const focusEarned = react.useRef(!standalone);
 				/** The common-commands dialog, and the commands it manages (persisted in
 				*  `commands.ts`; the dialog only renders and reports changes upward). */
 				const [commandsOpen, setCommandsOpen] = react.useState(false);
@@ -16730,6 +16781,7 @@ window.__ModuleLoader__.load({
 					};
 				}, [publish, bump]);
 				react.useEffect(() => {
+					if (standalone) return;
 					let cancelled = false;
 					fetchContext(sessionId).then((result) => {
 						if (cancelled) return;
@@ -16738,7 +16790,7 @@ window.__ModuleLoader__.load({
 					return () => {
 						cancelled = true;
 					};
-				}, [sessionId]);
+				}, [sessionId, standalone]);
 				const rows = react.useMemo(() => {
 					const list = snapshot.items.map((workspace) => ({
 						key: workspace.workspaceId,
@@ -16746,6 +16798,7 @@ window.__ModuleLoader__.load({
 						path: workspace.path,
 						kind: "workspace"
 					}));
+					if (standalone) return list;
 					const cwd = normalizePath(sessionCwd);
 					if (cwd !== "" && !list.some((row) => normalizePath(row.path) === cwd)) list.unshift({
 						key: SESSION_KEY,
@@ -16757,6 +16810,7 @@ window.__ModuleLoader__.load({
 				}, [
 					snapshot,
 					sessionCwd,
+					standalone,
 					t
 				]);
 				const rowSignature = rows.map((row) => row.key).join("|");
@@ -16791,6 +16845,7 @@ window.__ModuleLoader__.load({
 				}, [commands]);
 				react.useEffect(() => {
 					if (selection !== null && rows.some((row) => row.key === selection.key) && terminalsFor(account, selection.key).some((terminal) => terminal.id === selection.terminalId)) return;
+					if (standalone && selection?.key === "__session__") return;
 					if (rows.length === 0) return;
 					const populated = rows.filter((row) => terminalsFor(account, row.key).length > 0);
 					if (populated.length === 0) {
@@ -16808,6 +16863,7 @@ window.__ModuleLoader__.load({
 					account,
 					selection,
 					sessionCwd,
+					standalone,
 					rows
 				]);
 				const activeGroup = selection === null ? void 0 : rows.find((row) => row.key === selection.key);
@@ -16851,7 +16907,7 @@ window.__ModuleLoader__.load({
 					const runtime = runtimes.get(activeId);
 					if (runtime === void 0 || runtime.element === void 0) return;
 					runtime.term.options.theme = readTheme();
-					if (renamingRef.current === null && !commandsOpenRef.current && !startupOpenRef.current && !removeOpen) runtime.term.focus();
+					if (focusEarned.current && renamingRef.current === null && !commandsOpenRef.current && !startupOpenRef.current && !removeOpen) runtime.term.focus();
 					const group = rows.find((row) => row.key === activeGroupKey);
 					const startup = active === void 0 ? void 0 : startupCommand(active);
 					if (group !== void 0) ensureStarted(runtime, group, sessionId, startup);
@@ -16876,10 +16932,13 @@ window.__ModuleLoader__.load({
 					startupOpen,
 					publish
 				]);
-				const select = (key, terminalId) => setSelection({
-					key,
-					terminalId
-				});
+				const select = (key, terminalId) => {
+					focusEarned.current = true;
+					setSelection({
+						key,
+						terminalId
+					});
+				};
 				/**
 				* Insert one common command into the active console's input: the body
 				* only, no newline, so it lands at the prompt for the user to review
@@ -17326,10 +17385,10 @@ window.__ModuleLoader__.load({
 				}, h("div", {
 					key: "out",
 					className: "dsh-ct-out"
-				}, screenNodes, openIds.length === 0 ? h("div", {
+				}, screenNodes, active === void 0 ? h("div", {
 					key: "hint",
 					className: "dsh-ct-hint"
-				}, t("main.hint")) : null));
+				}, t(rows.length === 0 ? "main.hintNoWorkspace" : "main.hint")) : null));
 				const commandsDialog = h(CommandsDialog, {
 					key: "commands-dialog",
 					open: commandsOpen,
@@ -17373,11 +17432,31 @@ window.__ModuleLoader__.load({
 				return h("div", {
 					ref: pageRef,
 					className: "dsh-ct-root",
-					"data-conversation-composer-overlay": ""
+					"data-conversation-composer-overlay": standalone ? void 0 : "",
+					"data-standalone": standalone ? "" : void 0
 				}, sidebar, main, commandsDialog, removeDialog, startupDialog);
+			}
+			/** The `conversation.view` occupant: the page bound to its Session. */
+			function TerminalView(props) {
+				return h(TerminalPage, props);
+			}
+			/**
+			* The `main` panel occupant: the same page outside any Session.
+			*
+			* `standalone` is passed as a plain prop rather than derived from a missing
+			* `sessionId`: the framework hands a non-conversation panel no Session
+			* binding at all, and a page that read absence as "standalone" would silently
+			* change shape if the Conversation ever stopped binding one.
+			*/
+			function TerminalPanel(props) {
+				return h(TerminalPage, {
+					...props,
+					standalone: true
+				});
 			}
 			return {
 				View: TerminalView,
+				Panel: TerminalPanel,
 				dispose() {
 					themeObserver?.disconnect();
 					themeObserver = void 0;
@@ -17451,6 +17530,7 @@ window.__ModuleLoader__.load({
 		const XTERM_CSS = "/**\n * Copyright (c) 2014 The xterm.js authors. All rights reserved.\n * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)\n * https://github.com/chjj/term.js\n * @license MIT\n *\n * Permission is hereby granted, free of charge, to any person obtaining a copy\n * of this software and associated documentation files (the \"Software\"), to deal\n * in the Software without restriction, including without limitation the rights\n * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n * copies of the Software, and to permit persons to whom the Software is\n * furnished to do so, subject to the following conditions:\n *\n * The above copyright notice and this permission notice shall be included in\n * all copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n * THE SOFTWARE.\n *\n * Originally forked from (with the author's permission):\n *   Fabrice Bellard's javascript vt100 for jslinux:\n *   http://bellard.org/jslinux/\n *   Copyright (c) 2011 Fabrice Bellard\n *   The original design remains. The terminal itself\n *   has been extended to include xterm CSI codes, among\n *   other features.\n */\n\n/**\n *  Default styles for xterm.js\n */\n\n.xterm {\n    cursor: text;\n    position: relative;\n    user-select: none;\n    -ms-user-select: none;\n    -webkit-user-select: none;\n}\n\n.xterm.focus,\n.xterm:focus {\n    outline: none;\n}\n\n.xterm .xterm-helpers {\n    position: absolute;\n    top: 0;\n    /**\n     * The z-index of the helpers must be higher than the canvases in order for\n     * IMEs to appear on top.\n     */\n    z-index: 5;\n}\n\n.xterm .xterm-helper-textarea {\n    padding: 0;\n    border: 0;\n    margin: 0;\n    /* Move textarea out of the screen to the far left, so that the cursor is not visible */\n    position: absolute;\n    opacity: 0;\n    left: -9999em;\n    top: 0;\n    width: 0;\n    height: 0;\n    z-index: -5;\n    /** Prevent wrapping so the IME appears against the textarea at the correct position */\n    white-space: nowrap;\n    overflow: hidden;\n    resize: none;\n}\n\n.xterm .composition-view {\n    /* TODO: Composition position got messed up somewhere */\n    background: #000;\n    color: #FFF;\n    display: none;\n    position: absolute;\n    white-space: nowrap;\n    z-index: 1;\n}\n\n.xterm .composition-view.active {\n    display: block;\n}\n\n.xterm .xterm-viewport {\n    /* On OS X this is required in order for the scroll bar to appear fully opaque */\n    background-color: #000;\n    overflow-y: scroll;\n    cursor: default;\n    position: absolute;\n    right: 0;\n    left: 0;\n    top: 0;\n    bottom: 0;\n}\n\n.xterm .xterm-screen {\n    position: relative;\n}\n\n.xterm .xterm-screen canvas {\n    position: absolute;\n    left: 0;\n    top: 0;\n}\n\n.xterm-char-measure-element {\n    display: inline-block;\n    visibility: hidden;\n    position: absolute;\n    top: 0;\n    left: -9999em;\n    line-height: normal;\n}\n\n.xterm.enable-mouse-events {\n    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */\n    cursor: default;\n}\n\n.xterm.xterm-cursor-pointer,\n.xterm .xterm-cursor-pointer {\n    cursor: pointer;\n}\n\n.xterm.column-select.focus {\n    /* Column selection mode */\n    cursor: crosshair;\n}\n\n.xterm .xterm-accessibility:not(.debug),\n.xterm .xterm-message {\n    position: absolute;\n    left: 0;\n    top: 0;\n    bottom: 0;\n    right: 0;\n    z-index: 10;\n    color: transparent;\n    pointer-events: none;\n}\n\n.xterm .xterm-accessibility-tree:not(.debug) *::selection {\n  color: transparent;\n}\n\n.xterm .xterm-accessibility-tree {\n  font-family: monospace;\n  user-select: text;\n  white-space: pre;\n}\n\n.xterm .xterm-accessibility-tree > div {\n  transform-origin: left;\n  width: fit-content;\n}\n\n.xterm .live-region {\n    position: absolute;\n    left: -9999px;\n    width: 1px;\n    height: 1px;\n    overflow: hidden;\n}\n\n.xterm-dim {\n    /* Dim should not apply to background, so the opacity of the foreground color is applied\n     * explicitly in the generated class and reset to 1 here */\n    opacity: 1 !important;\n}\n\n.xterm-underline-1 { text-decoration: underline; }\n.xterm-underline-2 { text-decoration: double underline; }\n.xterm-underline-3 { text-decoration: wavy underline; }\n.xterm-underline-4 { text-decoration: dotted underline; }\n.xterm-underline-5 { text-decoration: dashed underline; }\n\n.xterm-overline {\n    text-decoration: overline;\n}\n\n.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }\n.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }\n.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }\n.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }\n.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }\n\n.xterm-strikethrough {\n    text-decoration: line-through;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration {\n	z-index: 6;\n	position: absolute;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {\n	z-index: 7;\n}\n\n.xterm-decoration-overview-ruler {\n    z-index: 8;\n    position: absolute;\n    top: 0;\n    right: 0;\n    pointer-events: none;\n}\n\n.xterm-decoration-top {\n    z-index: 2;\n    position: relative;\n}\n\n\n\n/* Derived from vs/base/browser/ui/scrollbar/media/scrollbar.css */\n\n/* xterm.js customization: Override xterm's cursor style */\n.xterm .xterm-scrollable-element > .scrollbar {\n    cursor: default;\n}\n\n/* Arrows */\n.xterm .xterm-scrollable-element > .scrollbar > .scra {\n	cursor: pointer;\n	font-size: 11px !important;\n}\n\n.xterm .xterm-scrollable-element > .visible {\n	opacity: 1;\n\n	/* Background rule added for IE9 - to allow clicks on dom node */\n	background:rgba(0,0,0,0);\n\n	transition: opacity 100ms linear;\n	/* In front of peek view */\n	z-index: 11;\n}\n.xterm .xterm-scrollable-element > .invisible {\n	opacity: 0;\n	pointer-events: none;\n}\n.xterm .xterm-scrollable-element > .invisible.fade {\n	transition: opacity 800ms linear;\n}\n\n/* Scrollable Content Inset Shadow */\n.xterm .xterm-scrollable-element > .shadow {\n	position: absolute;\n	display: none;\n}\n.xterm .xterm-scrollable-element > .shadow.top {\n	display: block;\n	top: 0;\n	left: 3px;\n	height: 3px;\n	width: 100%;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.left {\n	display: block;\n	top: 3px;\n	left: 0;\n	height: 100%;\n	width: 3px;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.top-left-corner {\n	display: block;\n	top: 0;\n	left: 0;\n	height: 3px;\n	width: 3px;\n}\n.xterm .xterm-scrollable-element > .shadow.top.left {\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n";
 		const TERMINAL_CSS = [
 			".dsh-ct-root{display:flex;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}",
+			".dsh-ct-root[data-standalone] .dsh-ct-side,.dsh-ct-root[data-standalone] .dsh-ct-main{padding-top:max(28px,var(--dsh-frame-top-clearance,0px))}",
 			resizablePanelCss(".dsh-ct-side", {
 				property: "--dsh-ct-side-width",
 				bounds: SIDE_BOUNDS,
@@ -17513,7 +17593,7 @@ window.__ModuleLoader__.load({
 			".dsh-ct-startup-input{display:flex;box-sizing:border-box;width:100%;height:36px}",
 			".dsh-ct-startup-auto{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px}",
 			".dsh-ct-danger-outline.dsh-ct-danger-outline{color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:var(--dsw-alias-state-error-primary)}",
-			".dsh-ct-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;background:transparent}",
+			".dsh-ct-main{flex:1;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;min-height:0;background:transparent}",
 			".dsh-ct-out{position:relative;flex:1;min-height:0;overflow:hidden;padding:6px 8px 8px}",
 			".dsh-ct-screen{position:absolute;top:6px;left:8px;right:8px;bottom:8px;display:none}",
 			".dsh-ct-screen-active{display:block}",
@@ -17547,6 +17627,112 @@ window.__ModuleLoader__.load({
 		function insertTerminalStyles() {
 			return insertPluginStyles(PACKAGE_ID, `${XTERM_CSS}\n${TERMINAL_CSS}`);
 		}
+		// src/client/panel-icon.tsx
+		/**
+		* The sidebar row's glyph for the terminal panel.
+		*
+		* The shell owns the row — the button, the label, the tooltip, and the hover and
+		* selected fills — and hands this slot a `size` and the active flag inside a
+		* fixed 16px glyph box. This component draws only the glyph.
+		*
+		* It imports the shared icon directly rather than going through `icons.tsx`'s
+		* `seat`: that wrapper's default class pins every glyph to 16px, which would
+		* override the 18 the sidebar asks for in the collapsed rail. Passing no class
+		* lets `IconBase` write the requested `width`/`height`, the same way the Reader
+		* and Daily panel icons do it.
+		*/
+		/**
+		* Render the entry's terminal glyph.
+		*
+		* @param props - the glyph size the shell asks for.
+		* @returns the glyph in the shell's own box.
+		*/
+		function TerminalPanelIcon({ size }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconTerminalRegular, { size });
+		}
+		// src/client/shortcut.ts
+		/**
+		* The command's identity in the shortcut registry.
+		*
+		* It is the plugin's own id with the action after it, so the row is recognisable
+		* in the settings list beside the shipped commands without colliding with any of
+		* them.
+		*/
+		const SHORTCUT_ID = "cool-terminal.toggle";
+		/**
+		* The physical combinations the command is bound to by default.
+		*
+		* macOS and Windows Desktop only, and that is a deliberate limit rather than a
+		* gap. Those two platforms deliver keys through the native bridge, which calls
+		* `preventDefault` in the main process for a matched binding, so the key never
+		* reaches the page at all.
+		*
+		* Linux Desktop takes the other path — the DOM keyboard adapter — and there a
+		* `Ctrl+J` pressed inside a shell is consumed by xterm before the adapter's
+		* window listener sees it: xterm's key table turns Ctrl+letter into a control
+		* byte (`KeyJ` becomes `\n`) and then calls a cancel that is
+		* `preventDefault` + `stopPropagation` (see `_keyDown` and
+		* `evaluateKeyboardEvent` in xterm's `lib/xterm.js`). Declaring the binding
+		* would therefore both fail to toggle and send a linefeed to the shell, where
+		* readline reads it as `accept-line` — the current command line would run.
+		*
+		* Linux keeps the command unbound, and its settings row can assign something
+		* xterm does not claim.
+		*/
+		const DEFAULTS = {
+			"desktop:macos": {
+				code: "KeyJ",
+				modifiers: ["primary"]
+			},
+			"desktop:windows": {
+				code: "KeyJ",
+				modifiers: ["primary"]
+			}
+		};
+		/**
+		* Register the toggle command.
+		*
+		* @param ctx - the client plugin context, read for the two optional services.
+		* @param options - the panel identity, copy, and the registration probe.
+		* @returns disposer removing the command; call it from `ctx.effect`.
+		*/
+		function installTerminalShortcut(ctx, options) {
+			const { panelId, t, isPanelAvailable } = options;
+			const shortcuts = ctx.get("shortcuts");
+			if (shortcuts === void 0) return () => {};
+			return shortcuts.register({
+				id: SHORTCUT_ID,
+				label: () => t("shortcut.toggle"),
+				aliases: [
+					"terminal",
+					"toggle terminal",
+					"terminal panel",
+					"shell"
+				],
+				defaults: DEFAULTS,
+				regions: [
+					"page",
+					"editable",
+					"terminal"
+				],
+				modals: [],
+				resolve: (context) => {
+					const layout = ctx.get("layout");
+					if (layout === void 0) return { status: "pass" };
+					if (context.modal !== null) return { status: "pass" };
+					if (!isPanelAvailable()) return { status: "pass" };
+					const active = layout.panelInfo.getSnapshot().activePanelId;
+					return {
+						status: "handled",
+						run: () => {
+							try {
+								layout.selectPanel(active === panelId ? null : panelId);
+							} catch {}
+						}
+					};
+				}
+			});
+		}
 		// src/client/locales/zh.ts
 		/**
 		* Simplified Chinese dictionary — the key-set source of truth.
@@ -17558,6 +17744,7 @@ window.__ModuleLoader__.load({
 		*/
 		const zh = {
 			"view.tab": "终端",
+			"shortcut.toggle": "打开／收起终端面板",
 			"sidebar.header": "工作区",
 			"sidebar.session": "当前会话",
 			"sidebar.empty": "暂无工作区",
@@ -17566,6 +17753,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "新增终端",
 			"sidebar.filter.all": "显示所有工作区",
 			"main.hint": "请在左侧工作区点击 ＋ 新建一个终端",
+			"main.hintNoWorkspace": "先在 DSH 侧栏新建一个工作区，再回到这里点击 ＋ 打开终端",
 			"terminal.rename": "重命名",
 			"terminal.remove": "删除",
 			"terminal.removeTitle": "删除 {title}？",
@@ -17611,6 +17799,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/en.ts
 		const en = {
 			"view.tab": "Terminal",
+			"shortcut.toggle": "Toggle terminal panel",
 			"sidebar.header": "Workspaces",
 			"sidebar.session": "Current session",
 			"sidebar.empty": "No workspaces",
@@ -17619,6 +17808,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "New terminal",
 			"sidebar.filter.all": "Show all workspaces",
 			"main.hint": "Click ＋ on a workspace on the left to open a terminal",
+			"main.hintNoWorkspace": "Create a workspace in the DSH sidebar first, then come back and click ＋ to open a terminal",
 			"terminal.rename": "Rename",
 			"terminal.remove": "Delete",
 			"terminal.removeTitle": "Delete {title}?",
@@ -17664,6 +17854,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/ja.ts
 		const ja = {
 			"view.tab": "ターミナル",
+			"shortcut.toggle": "ターミナルパネルを切り替え",
 			"sidebar.header": "ワークスペース",
 			"sidebar.session": "現在のセッション",
 			"sidebar.empty": "ワークスペースがありません",
@@ -17672,6 +17863,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "ターミナルを追加",
 			"sidebar.filter.all": "すべてのワークスペースを表示",
 			"main.hint": "左のワークスペースの ＋ をクリックしてターミナルを開きます",
+			"main.hintNoWorkspace": "先に DSH のサイドバーでワークスペースを作成し、戻って ＋ をクリックするとターミナルを開けます",
 			"terminal.rename": "名前を変更",
 			"terminal.remove": "削除",
 			"terminal.removeTitle": "{title} を削除しますか？",
@@ -17717,6 +17909,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/es.ts
 		const es = {
 			"view.tab": "Terminal",
+			"shortcut.toggle": "Alternar el panel de terminal",
 			"sidebar.header": "Espacios de trabajo",
 			"sidebar.session": "Sesión actual",
 			"sidebar.empty": "Sin espacios de trabajo",
@@ -17725,6 +17918,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "Añadir terminal",
 			"sidebar.filter.all": "Mostrar todos los espacios de trabajo",
 			"main.hint": "Haz clic en ＋ de un espacio de trabajo a la izquierda para abrir una terminal",
+			"main.hintNoWorkspace": "Crea primero un espacio de trabajo en la barra lateral de DSH; luego vuelve y haz clic en ＋ para abrir una terminal",
 			"terminal.rename": "Renombrar",
 			"terminal.remove": "Eliminar",
 			"terminal.removeTitle": "¿Eliminar {title}?",
@@ -17770,6 +17964,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/fr.ts
 		const fr = {
 			"view.tab": "Terminal",
+			"shortcut.toggle": "Basculer le panneau du terminal",
 			"sidebar.header": "Espaces de travail",
 			"sidebar.session": "Session actuelle",
 			"sidebar.empty": "Aucun espace de travail",
@@ -17778,6 +17973,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "Ajouter un terminal",
 			"sidebar.filter.all": "Afficher tous les espaces de travail",
 			"main.hint": "Cliquez sur ＋ sur un espace de travail à gauche pour ouvrir un terminal",
+			"main.hintNoWorkspace": "Créez d'abord un espace de travail dans la barre latérale de DSH, puis revenez et cliquez sur ＋ pour ouvrir un terminal",
 			"terminal.rename": "Renommer",
 			"terminal.remove": "Supprimer",
 			"terminal.removeTitle": "Supprimer {title} ?",
@@ -17823,6 +18019,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/de.ts
 		const de = {
 			"view.tab": "Terminal",
+			"shortcut.toggle": "Terminal-Panel umschalten",
 			"sidebar.header": "Arbeitsbereiche",
 			"sidebar.session": "Aktuelle Sitzung",
 			"sidebar.empty": "Keine Arbeitsbereiche",
@@ -17831,6 +18028,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "Terminal hinzufügen",
 			"sidebar.filter.all": "Alle Arbeitsbereiche anzeigen",
 			"main.hint": "Klicke links in einem Arbeitsbereich auf ＋, um ein Terminal zu öffnen",
+			"main.hintNoWorkspace": "Lege zuerst einen Arbeitsbereich in der DSH-Seitenleiste an und klicke dann hier auf ＋, um ein Terminal zu öffnen",
 			"terminal.rename": "Umbenennen",
 			"terminal.remove": "Löschen",
 			"terminal.removeTitle": "{title} löschen?",
@@ -17876,6 +18074,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/ru.ts
 		const ru = {
 			"view.tab": "Терминал",
+			"shortcut.toggle": "Переключить панель терминала",
 			"sidebar.header": "Рабочие пространства",
 			"sidebar.session": "Текущий сеанс",
 			"sidebar.empty": "Нет рабочих пространств",
@@ -17884,6 +18083,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "Добавить терминал",
 			"sidebar.filter.all": "Показать все рабочие пространства",
 			"main.hint": "Нажмите ＋ в рабочем пространстве слева, чтобы открыть терминал",
+			"main.hintNoWorkspace": "Сначала создайте рабочее пространство в боковой панели DSH, затем вернитесь и нажмите ＋, чтобы открыть терминал",
 			"terminal.rename": "Переименовать",
 			"terminal.remove": "Удалить",
 			"terminal.removeTitle": "Удалить {title}?",
@@ -17929,6 +18129,7 @@ window.__ModuleLoader__.load({
 		// src/client/locales/pt.ts
 		const pt = {
 			"view.tab": "Terminal",
+			"shortcut.toggle": "Alternar o painel do terminal",
 			"sidebar.header": "Espaços de trabalho",
 			"sidebar.session": "Sessão atual",
 			"sidebar.empty": "Nenhum espaço de trabalho",
@@ -17937,6 +18138,7 @@ window.__ModuleLoader__.load({
 			"sidebar.menu.new": "Adicionar terminal",
 			"sidebar.filter.all": "Mostrar todos os espaços de trabalho",
 			"main.hint": "Clique em ＋ em um espaço de trabalho à esquerda para abrir um terminal",
+			"main.hintNoWorkspace": "Crie primeiro um espaço de trabalho na barra lateral do DSH; depois volte e clique em ＋ para abrir um terminal",
 			"terminal.rename": "Renomear",
 			"terminal.remove": "Excluir",
 			"terminal.removeTitle": "Excluir {title}?",
@@ -18061,6 +18263,13 @@ window.__ModuleLoader__.load({
 		*/
 		const name = "dsh-cool-terminal/client";
 		const inject = ["slots"];
+		/**
+		* The id shared by the sidebar row and the main panel it opens.
+		*
+		* It is fresh rather than the id of a shipped panel, so the row is added beside
+		* Plugins and Automated Tasks instead of replacing either of them.
+		*/
+		const PANEL_ID = "cool-terminal";
 		function apply(ctx) {
 			const slots = ctx.get("slots");
 			if (slots === void 0) return;
@@ -18083,7 +18292,7 @@ window.__ModuleLoader__.load({
 				if (workspaces === void 0 || workspaces.list === void 0) return;
 				workspaceCtx.effect(() => bridge.attach(workspaces.list), "dsh-cool-terminal: workspace subscription");
 			});
-			const { View, dispose } = createTerminalView(bridge, t);
+			const { View, Panel, dispose } = createTerminalView(bridge, t);
 			ctx.effect(() => () => dispose(), "dsh-cool-terminal: terminal teardown");
 			startAutostartConsoles();
 			const entry = {
@@ -18094,6 +18303,34 @@ window.__ModuleLoader__.load({
 			};
 			if (locale !== void 0) entry.locale = NS;
 			slots.inject("conversation.view", () => slots.register(entry, View));
+			const panelEntry = {
+				name: "main",
+				key: PANEL_ID
+			};
+			if (locale !== void 0) panelEntry.locale = NS;
+			slots.inject("main", () => slots.register(panelEntry, Panel));
+			const rowEntry = {
+				name: "sidebar.panellist",
+				id: PANEL_ID,
+				order: 40,
+				label: () => t("view.tab")
+			};
+			if (locale !== void 0) rowEntry.locale = NS;
+			slots.inject("sidebar.panellist", () => slots.register(rowEntry, TerminalPanelIcon));
+			const probeMain = () => {
+				try {
+					return slots.entries("main").some((candidate) => candidate.options.key === PANEL_ID);
+				} catch {
+					return false;
+				}
+			};
+			if (typeof ctx.inject === "function") ctx.inject(["shortcuts"], (shortcutCtx) => {
+				shortcutCtx.effect(() => installTerminalShortcut(shortcutCtx, {
+					panelId: PANEL_ID,
+					t,
+					isPanelAvailable: probeMain
+				}), "dsh-cool-terminal: toggle shortcut");
+			});
 		}
 		exports.apply = apply;
 		exports.inject = inject;

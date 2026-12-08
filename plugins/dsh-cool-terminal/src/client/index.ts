@@ -11,6 +11,8 @@ import { createTerminalView } from './terminal.js'
 import { startAutostartConsoles } from './autostart.js'
 import { createWorkspaceBridge } from './terminals.js'
 import { insertTerminalStyles } from './styles.js'
+import { TerminalPanelIcon } from './panel-icon.js'
+import { installTerminalShortcut } from './shortcut.js'
 import {
   DICTIONARIES,
   NS,
@@ -23,6 +25,14 @@ import {
 export const name = 'dsh-cool-terminal/client'
 
 export const inject = ['slots']
+
+/**
+ * The id shared by the sidebar row and the main panel it opens.
+ *
+ * It is fresh rather than the id of a shipped panel, so the row is added beside
+ * Plugins and Automated Tasks instead of replacing either of them.
+ */
+const PANEL_ID = 'cool-terminal'
 
 export function apply(ctx: any) {
   const slots = ctx.get('slots')
@@ -97,7 +107,7 @@ export function apply(ctx: any) {
   // The view owns real PTYs and xterm instances held outside React's tree, so
   // unloading this plugin (reload or HMR) closes every shell instead of
   // orphaning it.
-  const { View, dispose } = createTerminalView(bridge, t)
+  const { View, Panel, dispose } = createTerminalView(bridge, t)
   ctx.effect(() => () => dispose(), 'dsh-cool-terminal: terminal teardown')
 
   // Command autostart: `apply` runs when the page boots, while the Terminal
@@ -119,4 +129,64 @@ export function apply(ctx: any) {
   if (locale !== undefined) entry.locale = NS
 
   slots.inject('conversation.view', () => slots.register(entry, View))
+
+  // The panel form of the same page: the sidebar row and the main panel it
+  // opens. Both carry one id, because the row addresses the panel by it, and a
+  // selection with no matching `main` entry throws without changing the view.
+  //
+  // These are two registrations rather than one because they live in different
+  // slots: `sidebar.panellist` is a list the shell draws rows from, and `main`
+  // is keyed by the id the layout selects.
+  //
+  // `order: 40` puts the row after the shipped Plugins (0) and Automated
+  // Tasks (10) entries and after Daily Post (20) and Reader (30), at the end of
+  // the panel list. The id is fresh rather than a shipped panel's, so the row
+  // is added beside them instead of claiming one of them.
+  const panelEntry: Record<string, unknown> = {
+    name: 'main',
+    key: PANEL_ID,
+  }
+  // The shell refuses a `main` entry that names a locale namespace no face is
+  // installed for, so the same probe that guards the tab guards this panel.
+  if (locale !== undefined) panelEntry.locale = NS
+  slots.inject('main', () => slots.register(panelEntry, Panel))
+
+  const rowEntry: Record<string, unknown> = {
+    name: 'sidebar.panellist',
+    id: PANEL_ID,
+    order: 40,
+    // The tab's own word: both seats are "Terminal", so naming this row
+    // anything else would invent a distinction the product does not make.
+    label: () => t('view.tab'),
+  }
+  if (locale !== undefined) rowEntry.locale = NS
+  slots.inject('sidebar.panellist', () => slots.register(rowEntry, TerminalPanelIcon))
+
+  // The keyboard route to the same panel: `⌘J` / `Ctrl+J` opens it, and closes
+  // it again on a second press. See `shortcut.ts` for why no Web defaults are
+  // declared.
+  //
+  // The availability probe reads the live registry rather than a flag this
+  // plugin keeps: the `main` entry is registered on the layout's declaration and
+  // disappears with it, and the probe is what keeps a keypress from selecting a
+  // panel that is not there.
+  const probeMain = (): boolean => {
+    try {
+      return slots.entries('main').some((candidate: any) => candidate.options.key === PANEL_ID)
+    } catch {
+      return false
+    }
+  }
+  // The `shortcuts` service is an OPTIONAL collaborator, and it may be seated
+  // after this plugin: reading it through a child fiber is what lets the command
+  // register whenever the registry appears, instead of being dropped because
+  // `apply` ran first.
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['shortcuts'], (shortcutCtx: any) => {
+      shortcutCtx.effect(
+        () => installTerminalShortcut(shortcutCtx, { panelId: PANEL_ID, t, isPanelAvailable: probeMain }),
+        'dsh-cool-terminal: toggle shortcut',
+      )
+    })
+  }
 }

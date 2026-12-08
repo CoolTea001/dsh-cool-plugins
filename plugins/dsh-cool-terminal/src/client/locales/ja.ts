@@ -4,6 +4,7 @@ import type { TerminalKey } from '../locales.js'
 
 export const ja = {
   'view.tab': 'ターミナル',
+  'shortcut.toggle': 'ターミナルパネルを切り替え',
   'sidebar.header': 'ワークスペース',
   'sidebar.session': '現在のセッション',
   'sidebar.empty': 'ワークスペースがありません',
@@ -12,6 +13,7 @@ export const ja = {
   'sidebar.menu.new': 'ターミナルを追加',
   'sidebar.filter.all': 'すべてのワークスペースを表示',
   'main.hint': '左のワークスペースの ＋ をクリックしてターミナルを開きます',
+  'main.hintNoWorkspace': '先に DSH のサイドバーでワークスペースを作成し、戻って ＋ をクリックするとターミナルを開けます',
   'terminal.rename': '名前を変更',
   'terminal.remove': '削除',
   'terminal.removeTitle': '{title} を削除しますか？',

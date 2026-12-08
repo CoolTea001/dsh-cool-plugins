@@ -4,6 +4,7 @@ import type { TerminalKey } from '../locales.js'
 
 export const ru = {
   'view.tab': 'Терминал',
+  'shortcut.toggle': 'Переключить панель терминала',
   'sidebar.header': 'Рабочие пространства',
   'sidebar.session': 'Текущий сеанс',
   'sidebar.empty': 'Нет рабочих пространств',
@@ -12,6 +13,7 @@ export const ru = {
   'sidebar.menu.new': 'Добавить терминал',
   'sidebar.filter.all': 'Показать все рабочие пространства',
   'main.hint': 'Нажмите ＋ в рабочем пространстве слева, чтобы открыть терминал',
+  'main.hintNoWorkspace': 'Сначала создайте рабочее пространство в боковой панели DSH, затем вернитесь и нажмите ＋, чтобы открыть терминал',
   'terminal.rename': 'Переименовать',
   'terminal.remove': 'Удалить',
   'terminal.removeTitle': 'Удалить {title}?',

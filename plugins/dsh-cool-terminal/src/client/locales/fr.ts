@@ -4,6 +4,7 @@ import type { TerminalKey } from '../locales.js'
 
 export const fr = {
   'view.tab': 'Terminal',
+  'shortcut.toggle': 'Basculer le panneau du terminal',
   'sidebar.header': 'Espaces de travail',
   'sidebar.session': 'Session actuelle',
   'sidebar.empty': 'Aucun espace de travail',
@@ -12,6 +13,7 @@ export const fr = {
   'sidebar.menu.new': 'Ajouter un terminal',
   'sidebar.filter.all': 'Afficher tous les espaces de travail',
   'main.hint': 'Cliquez sur ＋ sur un espace de travail à gauche pour ouvrir un terminal',
+  'main.hintNoWorkspace': 'Créez d\'abord un espace de travail dans la barre latérale de DSH, puis revenez et cliquez sur ＋ pour ouvrir un terminal',
   'terminal.rename': 'Renommer',
   'terminal.remove': 'Supprimer',
   'terminal.removeTitle': 'Supprimer {title} ?',

@@ -1,6 +1,7 @@
 /** Russian dictionary. */
 export declare const ru: {
     'view.tab': string;
+    'shortcut.toggle': string;
     'sidebar.header': string;
     'sidebar.session': string;
     'sidebar.empty': string;
@@ -9,6 +10,7 @@ export declare const ru: {
     'sidebar.menu.new': string;
     'sidebar.filter.all': string;
     'main.hint': string;
+    'main.hintNoWorkspace': string;
     'terminal.rename': string;
     'terminal.remove': string;
     'terminal.removeTitle': string;

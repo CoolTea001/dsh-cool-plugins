@@ -9,6 +9,7 @@
 
 export const zh = {
   'view.tab': '终端',
+  'shortcut.toggle': '打开／收起终端面板',
   'sidebar.header': '工作区',
   'sidebar.session': '当前会话',
   'sidebar.empty': '暂无工作区',
@@ -17,6 +18,7 @@ export const zh = {
   'sidebar.menu.new': '新增终端',
   'sidebar.filter.all': '显示所有工作区',
   'main.hint': '请在左侧工作区点击 ＋ 新建一个终端',
+  'main.hintNoWorkspace': '先在 DSH 侧栏新建一个工作区，再回到这里点击 ＋ 打开终端',
   'terminal.rename': '重命名',
   'terminal.remove': '删除',
   'terminal.removeTitle': '删除 {title}？',

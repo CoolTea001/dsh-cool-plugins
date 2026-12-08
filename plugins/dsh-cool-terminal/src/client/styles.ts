@@ -42,6 +42,29 @@ export const TERMINAL_CSS = [
   // (see terminal.tsx `readCodeFont`), not from CSS, so it stays monospaced.
   '.dsh-ct-root{display:flex;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}',
 
+  // Standalone panel only: as a global `main` entry the page fills the whole
+  // centre column and reaches the window's top edge. The tab form skips all of
+  // this — the Conversation's header already separates it from that edge.
+  //
+  // The inset is the larger of the two steps the frame offers, never their sum.
+  // The shipped entry pages add their own 28px rhythm *on top of* the window
+  // clearance (76px on macOS), which suits a display heading; here the first row
+  // is the list's own 36px title bar, so the sum left a blank band above the
+  // column that read as a mistake rather than as leading.
+  //
+  // Neither step can simply be dropped. The clearance is what keeps the column
+  // out from under the traffic lights and the shell.leading controls (the seat
+  // occupies y 11–39) when the shipped sidebar is collapsed and this page reaches
+  // the window's left edge; the 28px is the entry-page step on Windows and in a
+  // browser, where a document publishes no clearance at all. Taking the larger
+  // covers both without a platform selector, and both columns take it so the
+  // header and the console's first row stay aligned — and stay put across a
+  // sidebar toggle, the clearance being constant in both states.
+  //
+  // The columns take the inset rather than the root: the sidebar's hairline seam
+  // is its own border, and padding on the root would start that border below the
+  // strip and leave the seam cut short.
+  '.dsh-ct-root[data-standalone] .dsh-ct-side,.dsh-ct-root[data-standalone] .dsh-ct-main{padding-top:max(28px,var(--dsh-frame-top-clearance,0px))}',
   // Sidebar. A window too, not a surface: the column paints no background of
   // its own, so it rests on whatever is behind the View — the canvas colour,
   // or a theme's wallpaper layer — exactly like the console beside it. In the
@@ -277,7 +300,11 @@ export const TERMINAL_CSS = [
   // either: xterm draws the terminal and is configured to paint transparently
   // (terminal.tsx `readTheme`), so a wallpaper runs behind the text exactly as
   // it does behind the trajectory view and behind the sidebar beside it.
-  '.dsh-ct-main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;background:transparent}',
+  //
+  // `border-box` matters because the standalone panel pads this column's top
+  // (see above): the flex line sizes the outer box, so a content-box column
+  // would grow by the inset and push the console past the frame.
+  '.dsh-ct-main{flex:1;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;min-height:0;background:transparent}',
   // Every opened console keeps its element mounted and its xterm instance
   // alive; only the active one is visible, so switching Views keeps scrollback
   // and the shell's own state exactly where they were.
