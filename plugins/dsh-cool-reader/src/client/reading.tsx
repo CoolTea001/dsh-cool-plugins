@@ -543,6 +543,7 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
           </div>
         ) : chapter === null ? null : (
           <div className={PAGE_CLASS} style={style}>
+            <BookHead t={t} book={book} />
             {chapter.title === '' ? null : <h1 className="dsh-cr-chapter-title">{chapter.title}</h1>}
             <div
               ref={pageRef}
@@ -627,6 +628,30 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Which book is open, set as the first line of the page.
+ *
+ * The panel remembers the open book across page switches (see `resume.ts`), so a
+ * visit can land in the middle of the library's books rather than on the shelf,
+ * and a chapter title alone does not say which one this is.
+ *
+ * It is a line of the page rather than a bar, so it scrolls away with the prose
+ * and adds no chrome above the measure — and it is a paragraph rather than a
+ * heading, so it adds no level to the outline a screen reader walks.
+ */
+function BookHead(props: { t: Translate; book: BookSummary }): JSX.Element {
+  const { t, book } = props
+  const author = book.author.trim() === ''
+    ? t('reader.unknownAuthor')
+    : t('reader.by').replace('{author}', book.author)
+  return (
+    <p className="dsh-cr-book-head">
+      <span className="dsh-cr-book-head-title">{book.title}</span>
+      <span className="dsh-cr-book-head-author">{author}</span>
+    </p>
   )
 }
 

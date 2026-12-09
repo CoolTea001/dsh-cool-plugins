@@ -56,7 +56,9 @@ const READER_CSS = [
   // first-level pages use (Plugins, Automated Tasks, Daily Post).
   // One value for the cover's corners, so the box that draws them and anything
   // later anchored to the edge cannot disagree about the arc.
-  `.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+  // The fallback cover's book face is declared here with the rest of the tokens:
+  // it is a stack of system serifs, so a shelf of covers costs no font request.
+  `.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
 
   // 2. Library.
 
@@ -91,7 +93,11 @@ const READER_CSS = [
   // `label-primary` and writes in `bg-layer-3`, so it is its own backdrop and
   // reads the same on a white cover and a black one. A tinted tone needed a
   // plate here and still measured 2:1 on light artwork.
-  `.${READER_ROOT_CLASS} .dsh-cr-cover-tag{position:absolute;right:6px;bottom:6px;display:inline-flex;pointer-events:none}`,
+  //
+  // `z-index` is what keeps the capsule above the fallback cover's block, which
+  // is a stacking context of its own: left at `auto` the badge was painted under
+  // the byline and a long author scrolled over it.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover-tag{position:absolute;right:6px;bottom:6px;z-index:4;display:inline-flex;pointer-events:none}`,
   // At 132px wide the cover has room for a 10px label, not for the default
   // capsule's full padding. "Finished" is a word rather than a number, so it is
   // held to the same 15px line box and never wraps: a two-line badge would grow
@@ -108,7 +114,14 @@ const READER_CSS = [
   // cover's top-right corner without taking a row of its own: the reference
   // layout is cover, title, byline, and nothing else.
   `.${READER_ROOT_CLASS} .dsh-cr-cover-wrap{position:relative}`,
-  `.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
+  // `z-index` is what lets the control be clicked at all on a book with no
+  // artwork. The fallback cover positions its frame and body at z-index 2 and 3,
+  // which paint over a sibling left at `auto`, and the body takes pointer events
+  // (only the frame is `pointer-events:none`) — so the click landed on the cover
+  // and bubbled to the card, opening the book instead of removing it. A book with
+  // real artwork draws an unpositioned `<img>` and never showed the fault.
+  // 5 clears the body and the progress capsule at 4; the two never overlap.
+  `.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
   // Revealed on hover or keyboard focus, and always for a coarse pointer, which
   // has no hover to reveal it with.
   `.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-remove,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-remove{opacity:1}`,
@@ -116,16 +129,64 @@ const READER_CSS = [
   '@media (hover:none){',
   `.${READER_ROOT_CLASS} .dsh-cr-remove{opacity:1}`,
   '}',
-  // A book with no cover is a typographic cover rather than an empty box: the
-  // title set on the card is easier to scan than a placeholder glyph.
-  // The fill is the platform-gray module surface, not `bg-layer-1`/`-2`: those
-  // are both pure white in the light appearance, so the cover was a white box
-  // on a white page and read as empty — the one thing a cover must not do.
+  // A book with no artwork is drawn as a bound cloth board rather than an empty
+  // box: a spine, a blind-stamped frame and the title set as type. Those three
+  // shapes are what make a 132px rectangle read as a book beside real jackets —
+  // a centred title on a grey rectangle reads as a placeholder.
+  //
+  // The board's fill is the cloth colour mixed into the platform module surface
+  // rather than a colour of its own, so it follows the active appearance without
+  // a second rule. The share was measured against both module surfaces, not
+  // picked: a *lower* share was tried first and produced a board that sampled
+  // exactly the dark page behind it (both (21,21,23)), so the whole shelf
+  // vanished in the dark appearance. At 26–34% the board samples (189,199,208)
+  // on the light surface and (50,59,69) on the dark one, and the ink keeps at
+  // least 9:1 against it either way because it is still `label-primary`, which
+  // flips with the theme.
+  //
   // The title carries its own class rather than being matched as a bare `span`:
   // the badge is a `span` too, and a bare selector handed it the title's size
   // and colour, so a finished book's green capsule came out grey at 11.5px.
-  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]{display:flex;align-items:center;justify-content:center;padding:12px;background:var(--dsw-alias-bg-module-platform)}`,
-  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-title{font-size:11.5px;line-height:1.4;font-weight:500;color:var(--dsw-alias-label-secondary);text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
+  //
+  // The cloth itself arrives from the card as `--dsh-cr-cloth`: the eight tones
+  // are per-book data (a binding does not change with the appearance), so they
+  // live in the card's module rather than here. The fallback is a theme token,
+  // so a card that somehow arrives without one still draws a themed board
+  // instead of an unpainted box.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]{--dsh-cr-cloth:var(--dsw-alias-label-tertiary);--dsh-cr-board:var(--dsw-alias-bg-module-platform);background:linear-gradient(157deg,color-mix(in srgb,var(--dsh-cr-cloth) 26%,var(--dsh-cr-board)),color-mix(in srgb,var(--dsh-cr-cloth) 34%,var(--dsh-cr-board)))}`,
+  // The spine: a darker band on the bound edge, with a hairline on each side of
+  // it. The band is the one shape that survives a 132px card at a glance, which
+  // is why the board leans on it rather than on a border all the way round.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]::before{content:"";position:absolute;inset:0 auto 0 0;width:10px;z-index:1;background:color-mix(in srgb,var(--dsh-cr-cloth) 58%,var(--dsh-cr-board));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent),inset 1px 0 0 color-mix(in srgb,#fff 16%,transparent)}`,
+  // The frame is pressed into the board, so it is a line drawn *in* the cloth
+  // colour rather than a lighter panel: a filled inset left the board with two
+  // visible rectangles and no depth.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]::after{content:"";position:absolute;inset:7px 7px 7px 17px;z-index:2;border-radius:2px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 11%,transparent);pointer-events:none}`,
+  // The block inside the frame. It is positioned rather than padded, so the
+  // spine and the frame keep their own insets at any cover size and the badge
+  // can still sit under the text.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-body{position:absolute;inset:7px 7px 7px 17px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:11px 9px 15px;text-align:center}`,
+  // Serif here and nowhere else in the page: a jacket is set in a book face and
+  // the shelf is the one place that distinction earns its keep. The stack is
+  // system faces only — a web font would be a request per cold shelf, and the
+  // cover must draw before the library does.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-title{font-family:var(--dsh-cr-cover-serif);font-size:11.5px;line-height:1.55;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
+  // The rule under the title, and the byline under that. Both are skipped
+  // together when the book names no author — a divider with nothing under it
+  // reads as a missing line rather than as a design.
+  //
+  // The byline wraps to two lines rather than eliding on one. A one-line clamp
+  // cut "(美)Jesse James Garrett" to "(美)Jesse James Gar…" and a clipped
+  // surname is the half that identifies the author. There is room for it: the
+  // board's content box is 158px at a 132px card, and four title lines plus a
+  // two-line byline measures 108px.
+  //
+  // 66% of `label-primary` rather than a label token: the tokens are named
+  // against the page, and the byline is drawn on cloth. Measured against the
+  // lightest board, 66% keeps 4.8:1 (and 5.8:1 in dark); a token such as
+  // `label-tertiary` came out at 3.3:1 on the same board.
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-rule{width:13px;height:1px;flex:none;background:color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-author{max-width:100%;font-size:9px;line-height:1.25;letter-spacing:.03em;color:color-mix(in srgb,var(--dsw-alias-label-primary) 66%,transparent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
 
   // Two lines, always two lines: a fixed block height keeps every row's titles
   // on the same baseline whether a book is called 《活着》 or carries a
@@ -238,6 +299,32 @@ const READER_CSS = [
   // chapter's own heading rules below match it too, and at one class they won on
   // specificity — the title came out at the body's `h1` size and weight.
   `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-chapter-title{margin:0 0 .9em;font-size:1.62em;line-height:1.35;font-weight:650;letter-spacing:-.01em;text-align:start;text-indent:0;color:var(--dsw-alias-label-primary)}`,
+
+  // The book's identity, as the page's first line: the title, then the author
+  // held off it by the flex gap. It scrolls away with the prose and takes no
+  // surface, so it names the book without becoming the header this view
+  // deliberately has none of. Two classes deep because the page's own `p` rule
+  // would otherwise outrank a single class and the line would arrive indented at
+  // body size.
+  //
+  // The size follows the body's rather than being fixed, because a reader who
+  // stepped the text up did so to read it and a 12px label would be the one line
+  // they still could not. The bounds keep that from turning into a second title:
+  // it never drops below the legible floor, and 14px is where it stops growing
+  // toward the chapter title below it.
+  //
+  // Both spans stay unclamped. A title elided here is elided for good — the
+  // shelf is no longer on screen to state it — so a long one wraps instead.
+  //
+  // The gap below is measured in the body's size rather than in pixels, because
+  // the chapter title under it grows with that size too: a fixed 10px left the
+  // two touching at 25px, where the title is 40px tall. At 1.5 of the body size
+  // the air between them stays the same share of the heading it precedes, and
+  // that share is about the heading's own height — the book line reads as the
+  // label of the block below rather than as another line of the same block.
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .9em;margin:0 0 calc(var(--dsh-cr-font-size,17px) * 1.5);font-size:clamp(11px,.72em,14px);line-height:1.5;letter-spacing:.02em;text-indent:0;text-align:start;color:var(--dsw-alias-label-tertiary)}`,
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head-title{font-weight:500;overflow-wrap:anywhere}`,
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head-author{overflow-wrap:anywhere}`,
 
   `.${READER_ROOT_CLASS} .${PAGE_CLASS} p{margin:0 0 calc(var(--dsh-cr-font-size,17px) * .9);text-indent:2em}`,
   // A paragraph that follows a heading or a break is not indented, which is what

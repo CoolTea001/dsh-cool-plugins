@@ -521,14 +521,91 @@ function BookCard(props: {
             {progressBadge}
           </div>
         ) : (
-          <div className="dsh-cr-cover" data-fallback="">
-            <span className="dsh-cr-cover-title">{book.title}</span>
-            {progressBadge}
-          </div>
+          <FallbackCover book={book} badge={progressBadge} />
         )}
         {removeButton}
       </div>
       <div className="dsh-cr-card-title" title={book.title}>{book.title}</div>
+    </div>
+  )
+}
+
+/**
+ * The colours a book with no artwork can be bound in.
+ *
+ * These are hexes rather than `--dsw-*` tokens, and the difference is the
+ * category: a binding is per-book data — it belongs to this book the way its
+ * title does — while a token is a decision the appearance makes. Mixing each
+ * one into `--dsw-alias-bg-module-platform` in the stylesheet is what makes the
+ * board follow a light/dark switch; the hue itself must not, or the same book
+ * would be rebound every time the theme changed.
+ *
+ * A curated set rather than a hue wheel: at the low saturation a cover needs,
+ * generated hues walk through muddy olive and grey-red pairs that look like
+ * mistakes. The six hues the shell's static palette offers are all vivid, and
+ * at a cover's mix they washed out to near-white — measured on a shelf, they
+ * were indistinguishable from the empty state. Eight muted tones read as cloth,
+ * and every one was picked to sit under a theme-token mix.
+ *
+ * The order is the shelf's, not a rainbow's: adjacent entries are separated in
+ * both hue and lightness, so two books that hash to neighbouring entries still
+ * tell apart.
+ */
+const COVER_CLOTHS = [
+  '#3f5b76', // slate blue
+  '#47695c', // bottle green
+  '#8a5348', // brick
+  '#96703f', // ochre
+  '#6f6478', // plum
+  '#4d6a70', // teal grey
+  '#7d8163', // moss
+  '#545a66', // graphite
+] as const
+
+/**
+ * Pick a book's cloth from its id.
+ *
+ * A hash rather than a position: the shelf re-sorts as books are imported and
+ * removed, and a colour keyed to the index would change on an unrelated import.
+ * The id is the content hash, so one book keeps its binding for life.
+ *
+ * @param id - the book's stable id.
+ * @returns one entry of {@link COVER_CLOTHS}.
+ */
+function clothOf(id: string): string {
+  let hash = 0
+  for (const char of id) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  return COVER_CLOTHS[hash % COVER_CLOTHS.length]
+}
+
+/**
+ * The cover drawn for a book with no artwork: a bound cloth board.
+ *
+ * Everything inside is decorative — the card's own title below already names
+ * the book — so the block is hidden from assistive technology and the byline is
+ * dropped rather than announced twice.
+ */
+function FallbackCover(props: { book: BookSummary; badge: JSX.Element | null }): JSX.Element {
+  const { book, badge } = props
+  // Markdown and text books carry no author at all, so the divider goes with
+  // the byline: a rule above an empty line reads as a rendering fault.
+  const author = book.author.trim()
+  return (
+    <div
+      className="dsh-cr-cover"
+      data-fallback=""
+      style={{ '--dsh-cr-cloth': clothOf(book.id) } as React.CSSProperties}
+    >
+      <div className="dsh-cr-cover-body" aria-hidden="true">
+        <span className="dsh-cr-cover-title">{book.title}</span>
+        {author === '' ? null : (
+          <>
+            <span className="dsh-cr-cover-rule" />
+            <span className="dsh-cr-cover-author" title={author}>{author}</span>
+          </>
+        )}
+      </div>
+      {badge}
     </div>
   )
 }

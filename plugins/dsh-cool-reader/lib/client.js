@@ -56,7 +56,7 @@ window.__ModuleLoader__.load({
 			"library.continue": "Continue reading",
 			"library.open": "Open",
 			"library.remove": "Remove from shelf",
-			"library.remove.confirm": "Remove “{title}” from the shelf? The file on disk is not touched, but its reading position and later its notes are lost.",
+			"library.remove.confirm": "Remove “{title}” from the shelf (the source file on disk is not deleted)?",
 			"library.remove.action": "Remove",
 			"library.cancel": "Cancel",
 			"library.unread": "Not started",
@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
 			"library.continue": "继续阅读",
 			"library.open": "打开",
 			"library.remove": "从书架移除",
-			"library.remove.confirm": "把《{title}》从书架移除？磁盘上的原文件不会被删除，但阅读进度以及将来的批注会丢失。",
+			"library.remove.confirm": "将《{title}》从书架移除（磁盘上源文件不会被删除）？",
 			"library.remove.action": "移除",
 			"library.cancel": "取消",
 			"library.unread": "未开始",
@@ -1205,24 +1205,29 @@ window.__ModuleLoader__.load({
 		* so a shell restyle cannot silently change this page.
 		*/
 		const READER_CSS = [
-			`.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+			`.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-column{box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:0 clamp(20px,5vw,48px)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:26px 18px;padding:4px 0 56px;align-content:start}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card{display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:6px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover{position:relative;box-sizing:border-box;aspect-ratio:2/3;border-radius:var(--dsh-cr-cover-radius);overflow:hidden;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-shadow-lv1)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover img{width:100%;height:100%;object-fit:cover;display:block}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-cover-tag{position:absolute;right:6px;bottom:6px;display:inline-flex;pointer-events:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover-tag{position:absolute;right:6px;bottom:6px;z-index:4;display:inline-flex;pointer-events:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover-tag > *{padding:0 5px;font-size:10px;line-height:15px;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 0 0 .5px var(--dsw-alias-bg-layer-3)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover-wrap{position:relative}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-remove,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-remove{opacity:1}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-remove:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}`,
 			"@media (hover:none){",
 			`.${READER_ROOT_CLASS} .dsh-cr-remove{opacity:1}`,
 			"}",
-			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]{display:flex;align-items:center;justify-content:center;padding:12px;background:var(--dsw-alias-bg-module-platform)}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-title{font-size:11.5px;line-height:1.4;font-weight:500;color:var(--dsw-alias-label-secondary);text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]{--dsh-cr-cloth:var(--dsw-alias-label-tertiary);--dsh-cr-board:var(--dsw-alias-bg-module-platform);background:linear-gradient(157deg,color-mix(in srgb,var(--dsh-cr-cloth) 26%,var(--dsh-cr-board)),color-mix(in srgb,var(--dsh-cr-cloth) 34%,var(--dsh-cr-board)))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]::before{content:"";position:absolute;inset:0 auto 0 0;width:10px;z-index:1;background:color-mix(in srgb,var(--dsh-cr-cloth) 58%,var(--dsh-cr-board));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent),inset 1px 0 0 color-mix(in srgb,#fff 16%,transparent)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]::after{content:"";position:absolute;inset:7px 7px 7px 17px;z-index:2;border-radius:2px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 11%,transparent);pointer-events:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-body{position:absolute;inset:7px 7px 7px 17px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:11px 9px 15px;text-align:center}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-title{font-family:var(--dsh-cr-cover-serif);font-size:11.5px;line-height:1.55;font-weight:600;letter-spacing:.02em;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-rule{width:13px;height:1px;flex:none;background:color-mix(in srgb,var(--dsw-alias-label-primary) 24%,transparent)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback] .dsh-cr-cover-author{max-width:100%;font-size:9px;line-height:1.25;letter-spacing:.03em;color:color-mix(in srgb,var(--dsw-alias-label-primary) 66%,transparent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card-title{margin-top:8px;font-size:12.5px;line-height:1.45;font-weight:500;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;word-break:break-word;min-height:calc(1.45em * 2)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-header{box-sizing:border-box;padding:34px 0 18px;flex:0 0 auto}`,
 			`[data-platform='darwin'] .${READER_ROOT_CLASS} .dsh-cr-header{padding-top:calc(34px + var(--dsh-frame-top-clearance,0px))}`,
@@ -1245,6 +1250,9 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS}{box-sizing:border-box;max-width:var(--dsh-cr-measure);margin:0 auto;padding:calc(max(40px,clamp(40px,7vh,88px)) + var(--dsh-frame-top-clearance,0px)) 24px calc(132px + clamp(24px,5vh,56px));font-size:var(--dsh-cr-font-size,17px);line-height:var(--dsh-cr-line-height,1.85);color:var(--dsw-alias-label-primary);background:transparent;text-align:justify;word-break:break-word}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS} a{color:var(--dsw-alias-brand-primary)}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-chapter-title{margin:0 0 .9em;font-size:1.62em;line-height:1.35;font-weight:650;letter-spacing:-.01em;text-align:start;text-indent:0;color:var(--dsw-alias-label-primary)}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .9em;margin:0 0 calc(var(--dsh-cr-font-size,17px) * 1.5);font-size:clamp(11px,.72em,14px);line-height:1.5;letter-spacing:.02em;text-indent:0;text-align:start;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head-title{font-weight:500;overflow-wrap:anywhere}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-book-head-author{overflow-wrap:anywhere}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS} p{margin:0 0 calc(var(--dsh-cr-font-size,17px) * .9);text-indent:2em}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS} h1+p,.${READER_ROOT_CLASS} .${PAGE_CLASS} h2+p,.${READER_ROOT_CLASS} .${PAGE_CLASS} h3+p,.${READER_ROOT_CLASS} .${PAGE_CLASS} blockquote+p,.${READER_ROOT_CLASS} .${PAGE_CLASS} hr+p,.${READER_ROOT_CLASS} .${PAGE_CLASS} figure+p{text-indent:0}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-chapter-title+* > p:first-child{text-indent:0}`,
@@ -1753,15 +1761,22 @@ window.__ModuleLoader__.load({
 					}) : chapter === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: PAGE_CLASS,
 						style,
-						children: [chapter.title === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
-							className: "dsh-cr-chapter-title",
-							children: chapter.title
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-							ref: pageRef,
-							onClick: (event) => followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink),
-							onAuxClick: (event) => blockBookAuxClick(event, pageRef.current),
-							dangerouslySetInnerHTML: { __html: html }
-						})]
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookHead, {
+								t,
+								book
+							}),
+							chapter.title === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
+								className: "dsh-cr-chapter-title",
+								children: chapter.title
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								ref: pageRef,
+								onClick: (event) => followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink),
+								onAuxClick: (event) => blockBookAuxClick(event, pageRef.current),
+								dangerouslySetInnerHTML: { __html: html }
+							})
+						]
 					})
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: "dsh-cr-dock",
@@ -1834,6 +1849,31 @@ window.__ModuleLoader__.load({
 							})
 						]
 					})]
+				})]
+			});
+		}
+		/**
+		* Which book is open, set as the first line of the page.
+		*
+		* The panel remembers the open book across page switches (see `resume.ts`), so a
+		* visit can land in the middle of the library's books rather than on the shelf,
+		* and a chapter title alone does not say which one this is.
+		*
+		* It is a line of the page rather than a bar, so it scrolls away with the prose
+		* and adds no chrome above the measure — and it is a paragraph rather than a
+		* heading, so it adds no level to the outline a screen reader walks.
+		*/
+		function BookHead(props) {
+			const { t, book } = props;
+			const author = book.author.trim() === "" ? t("reader.unknownAuthor") : t("reader.by").replace("{author}", book.author);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("p", {
+				className: "dsh-cr-book-head",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: "dsh-cr-book-head-title",
+					children: book.title
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: "dsh-cr-book-head-author",
+					children: author
 				})]
 			});
 		}
@@ -2522,19 +2562,89 @@ window.__ModuleLoader__.load({
 							alt: "",
 							loading: "lazy"
 						}), progressBadge]
-					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cr-cover",
-						"data-fallback": "",
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: "dsh-cr-cover-title",
-							children: book.title
-						}), progressBadge]
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FallbackCover, {
+						book,
+						badge: progressBadge
 					}), removeButton]
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cr-card-title",
 					title: book.title,
 					children: book.title
 				})]
+			});
+		}
+		/**
+		* The colours a book with no artwork can be bound in.
+		*
+		* These are hexes rather than `--dsw-*` tokens, and the difference is the
+		* category: a binding is per-book data — it belongs to this book the way its
+		* title does — while a token is a decision the appearance makes. Mixing each
+		* one into `--dsw-alias-bg-module-platform` in the stylesheet is what makes the
+		* board follow a light/dark switch; the hue itself must not, or the same book
+		* would be rebound every time the theme changed.
+		*
+		* A curated set rather than a hue wheel: at the low saturation a cover needs,
+		* generated hues walk through muddy olive and grey-red pairs that look like
+		* mistakes. The six hues the shell's static palette offers are all vivid, and
+		* at a cover's mix they washed out to near-white — measured on a shelf, they
+		* were indistinguishable from the empty state. Eight muted tones read as cloth,
+		* and every one was picked to sit under a theme-token mix.
+		*
+		* The order is the shelf's, not a rainbow's: adjacent entries are separated in
+		* both hue and lightness, so two books that hash to neighbouring entries still
+		* tell apart.
+		*/
+		const COVER_CLOTHS = [
+			"#3f5b76",
+			"#47695c",
+			"#8a5348",
+			"#96703f",
+			"#6f6478",
+			"#4d6a70",
+			"#7d8163",
+			"#545a66"
+		];
+		/**
+		* Pick a book's cloth from its id.
+		*
+		* A hash rather than a position: the shelf re-sorts as books are imported and
+		* removed, and a colour keyed to the index would change on an unrelated import.
+		* The id is the content hash, so one book keeps its binding for life.
+		*
+		* @param id - the book's stable id.
+		* @returns one entry of {@link COVER_CLOTHS}.
+		*/
+		function clothOf(id) {
+			let hash = 0;
+			for (const char of id) hash = hash * 31 + char.codePointAt(0) >>> 0;
+			return COVER_CLOTHS[hash % COVER_CLOTHS.length];
+		}
+		/**
+		* The cover drawn for a book with no artwork: a bound cloth board.
+		*
+		* Everything inside is decorative — the card's own title below already names
+		* the book — so the block is hidden from assistive technology and the byline is
+		* dropped rather than announced twice.
+		*/
+		function FallbackCover(props) {
+			const { book, badge } = props;
+			const author = book.author.trim();
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-cover",
+				"data-fallback": "",
+				style: { "--dsh-cr-cloth": clothOf(book.id) },
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-cover-body",
+					"aria-hidden": "true",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-cover-title",
+						children: book.title
+					}), author === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-cr-cover-rule" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-cover-author",
+						title: author,
+						children: author
+					})] })]
+				}), badge]
 			});
 		}
 		/**
