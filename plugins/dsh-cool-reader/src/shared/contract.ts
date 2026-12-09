@@ -30,8 +30,32 @@ export interface BookSummary {
   chapterCount: number
   /** Total characters of normalized text across every chapter. */
   chars: number
-  /** Whether a cover image was found and stored. */
-  hasCover: boolean
+  /**
+   * Which cover the card draws.
+   *
+   * A book has up to three faces, in this order: the one the reader uploaded,
+   * the one its own metadata carried, and the cloth board drawn for a book with
+   * neither. The order lives in the Host — the page only asks what won — so the
+   * shelf and the reading view cannot disagree about which image is showing.
+   */
+  coverKind: CoverKind
+  /**
+   * ISO instant the cover in effect was written, or null with no stored cover.
+   *
+   * It is a version rather than a flag because a cover can be replaced: the
+   * bytes behind one URL change, and a browser told to cache them for a year
+   * would keep showing the old artwork. The cover's address carries this value,
+   * so a new cover is a new URL and the immutable cache stays correct.
+   */
+  coverUpdatedAt: string | null
+  /**
+   * ISO instant the book's *own* cover was written, or null when it has none.
+   *
+   * The editor needs it while a reader is deciding: removing their upload falls
+   * back to this image, and the preview has to show the artwork that will appear
+   * rather than the board that would appear if the book had no cover at all.
+   */
+  sourceCoverUpdatedAt: string | null
   /** ISO instant the book was imported. */
   importedAt: string
   /** ISO instant the book was last opened, or null when never opened. */
@@ -43,6 +67,31 @@ export interface BookSummary {
    * duplicate, and a changed hash is a different book rather than an update.
    */
   contentHash: string
+  /**
+   * Which fields the reader has written, as ISO instants.
+   *
+   * Editing changes what the shelf shows, never the book's identity: the id, the
+   * content hash and the reading position all stay. These marks are what let the
+   * library say a title was corrected by hand, and what would let a re-import
+   * decide whether to keep the reader's wording over the file's.
+   */
+  editedAt: EditedFields
+}
+
+/** Which of a book's three faces the shelf draws. */
+export type CoverKind =
+  /** An image the reader uploaded, which wins over everything the book carried. */
+  | 'uploaded'
+  /** The cover the source file declared, kept even after an upload replaces it. */
+  | 'source'
+  /** Nothing to draw: the card falls back to the cloth board. */
+  | 'none'
+
+/** Which of a book's display fields the reader has overridden, and when. */
+export interface EditedFields {
+  title?: string
+  author?: string
+  cover?: string
 }
 
 /** A position in a book, independent of font size, window width and mode. */
@@ -144,6 +193,29 @@ export interface ProgressPayload {
   book: BookSummary
 }
 
+/** The answer to an edit: the book as it now reads on the shelf. */
+export interface EditPayload {
+  ok: true
+  book: BookSummary
+}
+
+/** The answer to a cover change. */
+export interface CoverPayload {
+  ok: true
+  book: BookSummary
+}
+
+/** What one edit request may change. An absent field is left as it is. */
+export interface EditRequest {
+  bookId: string
+  /** The new title, already normalized by {@link normalizeTitle}. */
+  title?: string
+  /** The new author, already normalized by {@link normalizeAuthor}. */
+  author?: string
+  /** Remove the stored cover. Mutually exclusive with an uploaded one. */
+  removeCover?: boolean
+}
+
 /** The delete answer. */
 export interface DeletePayload {
   ok: true
@@ -159,6 +231,7 @@ export const API_PATHS = {
   open: `${API_PREFIX}/open`,
   chapter: `${API_PREFIX}/chapter`,
   progress: `${API_PREFIX}/progress`,
+  edit: `${API_PREFIX}/edit`,
   remove: `${API_PREFIX}/delete`,
   cover: `${API_PREFIX}/cover`,
   asset: `${API_PREFIX}/asset`,
@@ -179,3 +252,77 @@ export const FORMAT_OF_SUFFIX: Readonly<Record<string, BookFormat>> = {
  * refused with its own message rather than filling the disk.
  */
 export const MAX_SOURCE_BYTES = 64 * 1024 * 1024
+
+/**
+ * Longest title an edit may store, in characters.
+ *
+ * A shelf card clamps to two lines and the cover to four, so this is not a
+ * layout limit — it is a limit on what a title can be. 200 covers a long
+ * subtitle with its edition note; past it the field was almost certainly
+ * pasted a paragraph.
+ */
+export const MAX_TITLE_CHARS = 200
+
+/**
+ * Longest author an edit may store, in characters.
+ *
+ * Shorter than the title because a byline is a name, at most with a
+ * nationality prefix and a list of co-authors. A book without an author is
+ * allowed: Markdown and plain text carry no metadata, and forcing one in would
+ * be inventing a fact.
+ */
+export const MAX_AUTHOR_CHARS = 120
+
+/**
+ * Largest cover image an edit may upload, in bytes.
+ *
+ * A jacket at print resolution is a few megabytes; 8 MB is a generous 1600px
+ * JPEG and still small enough that a mistaken pick is refused before it is
+ * buffered in full rather than after.
+ */
+export const MAX_COVER_BYTES = 8 * 1024 * 1024
+
+/**
+ * The image suffixes a cover may be stored under.
+ *
+ * SVG is deliberately absent. A cover is served from this origin, and an SVG is
+ * a document that can carry script; the asset route already sends a
+ * script-blocking `content-security-policy`, but a format the Host never has to
+ * defend against is better than one it does.
+ */
+export const COVER_EXTENSIONS: readonly string[] = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']
+
+/**
+ * Fold a title into the one line a shelf card draws.
+ *
+ * Shared rather than written twice so the dialog's instant feedback and the
+ * Host's own check cannot disagree about what was saved: a line break pasted
+ * from a shop page, a run of spaces, and a title that is only whitespace are
+ * the same question on both sides.
+ *
+ * @param raw - what the field held.
+ * @returns the title to store, which may be empty when nothing usable remains.
+ */
+export function normalizeTitle(raw: string): string {
+  return collapse(raw)
+}
+
+/**
+ * Fold an author into the one line a byline draws.
+ *
+ * @param raw - what the field held.
+ * @returns the byline to store; empty is a book whose author is unknown.
+ */
+export function normalizeAuthor(raw: string): string {
+  return collapse(raw)
+}
+
+/** Strip control characters and fold every run of whitespace into one space. */
+function collapse(raw: string): string {
+  return raw
+    // Control characters arrive from pasted metadata, not from a keyboard, and
+    // would render as a box rather than as text.
+    .replace(/[\u0000-\u001f\u007f]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}

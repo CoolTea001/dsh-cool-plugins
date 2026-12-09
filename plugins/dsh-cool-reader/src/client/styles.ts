@@ -110,24 +110,33 @@ const READER_CSS = [
   // the fill it outlines and needs no second colour to stay correct in either
   // appearance.
   `.${READER_ROOT_CLASS} .dsh-cr-cover-tag > *{padding:0 5px;font-size:10px;line-height:15px;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 0 0 .5px var(--dsw-alias-bg-layer-3)}`,
-  // The card is its own positioning context so the remove control can ride the
+  // The card is its own positioning context so the actions trigger can ride the
   // cover's top-right corner without taking a row of its own: the reference
   // layout is cover, title, byline, and nothing else.
   `.${READER_ROOT_CLASS} .dsh-cr-cover-wrap{position:relative}`,
-  // `z-index` is what lets the control be clicked at all on a book with no
+  // `z-index` is what lets the trigger be clicked at all on a book with no
   // artwork. The fallback cover positions its frame and body at z-index 2 and 3,
   // which paint over a sibling left at `auto`, and the body takes pointer events
   // (only the frame is `pointer-events:none`) — so the click landed on the cover
-  // and bubbled to the card, opening the book instead of removing it. A book with
-  // real artwork draws an unpositioned `<img>` and never showed the fault.
-  // 5 clears the body and the progress capsule at 4; the two never overlap.
-  `.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
+  // and bubbled to the card, opening the book instead of opening the menu. A
+  // book with real artwork draws an unpositioned `<img>` and never showed the
+  // fault. 5 clears the body and the progress capsule at 4; the two never
+  // overlap.
+  //
+  // The wrapper is positioned so the trigger's own absolute placement is
+  // measured against the cover rather than against `.dsh-cr-cover-wrap`'s
+  // nearest positioned ancestor — and `display:inline-flex` gives the wrapper
+  // no size of its own, so it cannot stretch the card.
+  `.${READER_ROOT_CLASS} .dsh-cr-menu{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-more{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
   // Revealed on hover or keyboard focus, and always for a coarse pointer, which
-  // has no hover to reveal it with.
-  `.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-remove,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-remove{opacity:1}`,
-  `.${READER_ROOT_CLASS} .dsh-cr-remove:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}`,
+  // has no hover to reveal it with. An open menu keeps it visible: the trigger
+  // is the only thing that says what the list belongs to once the pointer moves
+  // into the list, which is a portaled card outside the card's own hover.
+  `.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-more,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-more,.${READER_ROOT_CLASS} .dsh-cr-more[aria-expanded='true']{opacity:1}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-more:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}`,
   '@media (hover:none){',
-  `.${READER_ROOT_CLASS} .dsh-cr-remove{opacity:1}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-more{opacity:1}`,
   '}',
   // A book with no artwork is drawn as a bound cloth board rather than an empty
   // box: a spine, a blind-stamped frame and the title set as type. Those three
@@ -248,6 +257,61 @@ const READER_CSS = [
   // over the conversation beside it.
   `.${READER_ROOT_CLASS} .dsh-cr-drop{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;border:2px dashed var(--dsw-alias-brand-primary);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);pointer-events:none}`,
   `.${READER_ROOT_CLASS} .dsh-cr-result[data-status=failed]{color:var(--dsw-alias-state-error-primary)}`,
+
+  // 4b. The edit dialog.
+  //
+  // The card is one column: the cover at the top, the fields under it, and one
+  // action row at the bottom. A cover beside two fields was tried first and is
+  // worse here — the dialog is narrow, so the artwork and the field column each
+  // got half its width and both looked cramped, and the byline on the jacket was
+  // set at a size the fields next to it made look accidental.
+  //
+  // The cover sits in a dashed frame because it is a target as much as a
+  // preview: without an edge, a book with no artwork drew a cloth board floating
+  // in the card with nothing to say it could be replaced, and a book with one
+  // drew a picture that looked decorative rather than clickable. The dashed line
+  // is DSH's own "something may be put here" face — the model-settings add
+  // affordance uses the same 1px dashed border.
+  //
+  // Everything here is placement. The card, its mask, its header, the close
+  // glyph, the field faces and the two buttons are all the shell's; this sheet
+  // only decides how they sit next to each other.
+  '.dsh-cr-edit-dialog{width:min(520px,100%)}',
+  // The shell's `Modal` portals its card to `document.body`, which is outside
+  // the reader's own root — and every rule that draws a cloth board is scoped to
+  // that root. Without a scope of its own the dialog's cover collapsed to two
+  // lines of bare text, which is what it looked like in the shipped build.
+  //
+  // So the dialog body carries the root class too, and this rule undoes the only
+  // parts of it that describe a full-page pane rather than a box: the cover's
+  // own styling, its radius and its serif stack then apply unchanged.
+  '.dsh-cr-root.dsh-cr-edit-scope{display:block;width:auto;height:auto;min-height:0;overflow:visible;font-size:inherit;line-height:inherit}',
+  '.dsh-cr-edit{display:flex;flex-direction:column;gap:18px}',
+  // The frame is the drop target's own box, not the artwork's: padding inside it
+  // gives the cover air, and the row of actions sits under the dashed edge so
+  // the buttons are clearly outside the area that accepts a drop.
+  '.dsh-cr-edit-cover{display:flex;flex-direction:column;align-items:center;gap:10px}',
+  // 148px is a 132px cover plus the 8px of air on each side: the artwork keeps
+  // the exact size the shelf draws it at, so the preview is the card the reader
+  // will get rather than a smaller rendition of it.
+  '.dsh-cr-edit-art{display:block;box-sizing:border-box;width:148px;padding:8px;border:1px dashed var(--dsw-alias-border-l3);border-radius:calc(var(--dsh-cr-cover-radius) + 4px);background:transparent;color:inherit;font:inherit;cursor:pointer;transition:border-color .12s ease-out,background-color .12s ease-out}',
+  // The dashed edge brightens rather than being replaced by a solid one: the
+  // shape of the affordance stays the same, so hovering does not redraw the
+  // control the reader just aimed at.
+  '.dsh-cr-edit-art:hover,.dsh-cr-edit-art:focus-visible,.dsh-cr-edit-art[data-drop]{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,transparent)}',
+  '.dsh-cr-edit-art:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+  // The cover inside keeps its own shadow on hover, which is what moves: the
+  // frame is the area, the artwork is the thing being changed.
+  '.dsh-cr-edit-art:hover .dsh-cr-cover,.dsh-cr-edit-art:focus-visible .dsh-cr-cover{box-shadow:var(--dsw-shadow-lv2)}',
+  '.dsh-cr-edit-cover-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}',
+  '.dsh-cr-edit-fields{display:flex;flex-direction:column;min-width:0}',
+  '.dsh-cr-edit-label{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+  '.dsh-cr-edit-input{margin-bottom:14px}',
+  // The hint and the problem share one face and two colours: a hint is the
+  // reader's own typing being measured, a problem is the Host refusing. Both
+  // sit where the next field would start, so neither shifts the fields below it.
+  '.dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}',
 
   // 5. The reading view.
   //

@@ -19,8 +19,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   API_PATHS,
+  MAX_AUTHOR_CHARS,
+  MAX_COVER_BYTES,
   MAX_SOURCE_BYTES,
+  MAX_TITLE_CHARS,
+  type BookSummary,
+  type CoverPayload,
   type DeletePayload,
+  type EditPayload,
   type ImportPayload,
   type ImportResult,
   type LibraryPayload,
@@ -30,6 +36,7 @@ import {
 } from '../shared/contract.js'
 import {
   bookExists,
+  editMeta,
   isBookId,
   listBooks,
   markOpened,
@@ -38,13 +45,15 @@ import {
   readMeta,
   readOutline,
   removeBook,
+  removeCover,
+  replaceCover,
   scheduleProgress,
   flushProgressFor,
   toSummary,
   writeProgress,
 } from './library.js'
 import { importBook } from './import.js'
-import { mediaTypeOf } from './parsers/types.js'
+import { mediaTypeOf, sniffImage } from './parsers/types.js'
 import { readAsset } from './library.js'
 
 /** Longest JSON body any route here accepts; each carries ids and numbers. */
@@ -241,6 +250,126 @@ async function handleDelete(body: Record<string, unknown>, res: ServerResponse):
 }
 
 /**
+ * Change what one book is called, who it is by, or whether it has a cover.
+ *
+ * The title may not be blanked: a card with no name is not a book, and the
+ * shelf would draw an empty slot its own search could not find. The author may
+ * be, because a Markdown or text book never had one. Both limits are the
+ * contract's, so the dialog's live check and this refusal are the same rule.
+ *
+ * Removing the cover is a flag rather than a third route: it is one of the
+ * three fields the dialog edits, and it belongs in the same write that changes
+ * the other two, so a save cannot half-apply.
+ */
+async function handleEdit(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const id = body.bookId
+  if (!isBookId(id)) {
+    sendJson(res, 400, { ok: false, error: 'unknown book' })
+    return
+  }
+
+  const change: { title?: string; author?: string } = {}
+  const refused = fieldOf(body.title, MAX_TITLE_CHARS, true)
+    ?? fieldOf(body.author, MAX_AUTHOR_CHARS, false)
+  if (refused !== null) {
+    sendJson(res, 400, { ok: false, error: refused })
+    return
+  }
+  if (body.title !== undefined) change.title = body.title as string
+  if (body.author !== undefined) change.author = body.author as string
+  const removed = body.removeCover === true
+
+  const touchesFields = change.title !== undefined || change.author !== undefined
+  if (!touchesFields && !removed) {
+    sendJson(res, 400, { ok: false, error: 'nothing to change' })
+    return
+  }
+
+  let book: BookSummary | null = touchesFields ? await editMeta(id, change) : null
+  if (touchesFields && book === null) {
+    sendJson(res, 404, { ok: false, error: 'this book is no longer in the library' })
+    return
+  }
+  if (removed) {
+    book = await removeCover(id)
+  } else if (book === null) {
+    // Only the cover was asked about, so the summary of the fields is read here.
+    const meta = await readMeta(id)
+    book = meta === null ? null : toSummary(meta)
+  }
+  if (book === null) {
+    sendJson(res, 404, { ok: false, error: 'this book is no longer in the library' })
+    return
+  }
+  const payload: EditPayload = { ok: true, book }
+  sendJson(res, 200, payload)
+}
+
+/**
+ * Read one text field, or report why it cannot be stored.
+ *
+ * A field that is absent means "leave it alone"; a field that is present but
+ * is not a string is a caller that meant to change it and got the shape wrong,
+ * which is a refusal rather than a silent no-op.
+ *
+ * @param value - what the body carried.
+ * @param limit - the most characters the field may hold.
+ * @param required - whether the field must keep something after folding.
+ * @returns the refusal, or null when the value is acceptable.
+ */
+function fieldOf(value: unknown, limit: number, required: boolean): string | null {
+  if (value === undefined) return null
+  if (typeof value !== 'string') return 'the field must be text'
+  if ([...value.trim()].length > limit) return `the field is longer than ${limit} characters`
+  if (required && value.trim() === '') return 'the title cannot be empty'
+  return null
+}
+
+/**
+ * Store a new cover for one book.
+ *
+ * The bytes arrive as the body with the book id in the query, the same shape
+ * the import uses and for the same reason: an image is not JSON, and base64 in
+ * a JSON body would inflate it by a third and encode it on the page thread
+ * first. The extension is decided here by sniffing the bytes rather than taken
+ * from the caller or from a file name, so a name cannot choose where on disk
+ * the bytes land.
+ */
+async function handleCoverUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const query = new URL(typeof req.url === 'string' ? req.url : '/', 'http://localhost').searchParams
+  const id = query.get('bookId') ?? ''
+  if (!isBookId(id)) {
+    sendJson(res, 400, { ok: false, error: 'unknown book' })
+    return
+  }
+
+  let bytes: Buffer
+  try {
+    bytes = await readBinaryBody(req, MAX_COVER_BYTES)
+  } catch (error) {
+    sendJson(res, 413, { ok: false, error: error instanceof Error ? error.message : 'the image is too large' })
+    return
+  }
+  if (bytes.length === 0) {
+    sendJson(res, 400, { ok: false, error: 'the image is empty' })
+    return
+  }
+  const sniffed = sniffImage(bytes)
+  if (sniffed === null) {
+    sendJson(res, 415, { ok: false, error: 'the cover must be a PNG, JPEG, GIF, WebP or BMP image' })
+    return
+  }
+
+  const book = await replaceCover(id, { data: bytes, extension: sniffed.extension })
+  if (book === null) {
+    sendJson(res, 404, { ok: false, error: 'this book is no longer in the library' })
+    return
+  }
+  const payload: CoverPayload = { ok: true, book }
+  sendJson(res, 200, payload)
+}
+
+/**
  * Answer one image request with the stored bytes.
  *
  * The caller is an `<img>` element, which cannot read a JSON answer and cannot
@@ -254,7 +383,10 @@ async function handleAsset(req: IncomingMessage, res: ServerResponse, body: bool
   let data: Uint8Array | null
   let extension: string
   if (body) {
-    const cover = await readCover(bookId)
+    // `slot=source` asks for the jacket the book came with even while an upload
+    // is in effect, which is what the editor previews before removing one.
+    const slot = query.get('slot') === 'source' ? 'source' : undefined
+    const cover = await readCover(bookId, slot)
     data = cover?.data ?? null
     extension = cover?.extension ?? ''
   } else {
@@ -270,8 +402,10 @@ async function handleAsset(req: IncomingMessage, res: ServerResponse, body: bool
   res.writeHead(200, {
     'content-type': mediaTypeOf(extension),
     'content-length': String(data.length),
-    // The bytes never change once stored — an asset name is its content hash and
-    // a cover is written with its book — so the browser may keep it.
+    // An asset name is its content hash, so its bytes can never change. A cover
+    // can — a reader may replace it — which is why the page addresses one by
+    // `coverUpdatedAt` as well as by id; a new cover is a new URL, and this
+    // answer stays cacheable without ever going stale under the reader's feet.
     'cache-control': 'private, max-age=31536000, immutable',
     // An SVG served from this origin could otherwise carry script into the page;
     // this makes the browser treat the answer as a passive image.
@@ -335,10 +469,13 @@ export function registerRoutes(ctx: any): () => void {
     route(API_PATHS.open, (req: any, res: any) => handle(req, res, (body) => handleOpen(body, res))),
     route(API_PATHS.chapter, (req: any, res: any) => handle(req, res, (body) => handleChapter(body, res))),
     route(API_PATHS.progress, (req: any, res: any) => handle(req, res, (body) => handleProgress(body, res))),
+    route(API_PATHS.edit, (req: any, res: any) => handle(req, res, (body) => handleEdit(body, res))),
     route(API_PATHS.remove, (req: any, res: any) => handle(req, res, (body) => handleDelete(body, res))),
+    // The cover answers the two shapes the page sends it: a GET from an `<img>`,
+    // which cannot carry a body, and a POST when the reader replaces it.
     route(API_PATHS.cover, (req: any, res: any) => {
-      if (!methodAllowed(req, res, ['GET', 'HEAD'])) return
-      return handleAsset(req, res, true)
+      if (!methodAllowed(req, res, ['GET', 'HEAD', 'POST'])) return
+      return req.method === 'POST' ? handleCoverUpload(req, res) : handleAsset(req, res, true)
     }),
     route(API_PATHS.asset, (req: any, res: any) => {
       if (!methodAllowed(req, res, ['GET', 'HEAD'])) return

@@ -9,7 +9,7 @@
  * Run with: node scripts/probe.mjs
  */
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -323,7 +323,7 @@ check('library lists 3 books', library.json?.books?.length === 3, `got ${library
 const epubBook = library.json?.books?.find((book) => book.format === 'epub')
 check('epub title from metadata', epubBook?.title === '测试电子书', epubBook?.title)
 check('epub author from metadata', epubBook?.author === '某作者', epubBook?.author)
-check('epub has cover', epubBook?.hasCover === false, `hasCover=${epubBook?.hasCover}`)
+check('epub has no cover', epubBook?.coverKind === 'none' && epubBook?.coverUpdatedAt === null, `coverKind=${epubBook?.coverKind}`)
 check('epub chapter count = 2', epubBook?.chapterCount === 2, String(epubBook?.chapterCount))
 
 // 3. Open it: the outline comes from the nav document, not from the spine's order.
@@ -412,7 +412,11 @@ const covered = await call(plugin.API_PATHS.import, {
 })
 const coveredBook = covered.json?.results?.[0]?.book
 check('covered epub imported', covered.json?.results?.[0]?.status === 'added', JSON.stringify(covered.json).slice(0, 160))
-check('covered epub reports a cover', coveredBook?.hasCover === true, `hasCover=${coveredBook?.hasCover}`)
+check(
+  'a declard cover is a source cover',
+  coveredBook?.coverKind === 'source' && typeof coveredBook?.coverUpdatedAt === 'string',
+  `coverKind=${coveredBook?.coverKind}`,
+)
 const cover = await call(plugin.API_PATHS.cover, {
   method: 'GET',
   url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
@@ -572,6 +576,188 @@ check(
   'a link to a sub-section names the chapter that contains it',
   markerOf(wholeChapters[1]?.html, '去看山脚') === '1',
   markerOf(wholeChapters[1]?.html, '去看山脚'),
+)
+
+// 15. Editing changes what the shelf shows, never what the book is.
+//
+//     A renamed book keeps its id, its content hash and its reading position, so
+//     the shelf keeps the same copy a re-import finds and the reader keeps the
+//     page they were on. This is the invariant the whole feature rests on.
+const beforeEdit = (await call(plugin.API_PATHS.library, { method: 'GET' }))
+  .json?.books?.find((book) => book.id === shiftedBook?.id)
+const edited = await call(plugin.API_PATHS.edit, {
+  body: JSON.stringify({ bookId: shiftedBook?.id ?? '', title: '  改过的书名  ', author: '某作者 · 修订' }),
+})
+check('edit answers with the new summary', edited.json?.ok === true, JSON.stringify(edited.json).slice(0, 200))
+check(
+  'a title is folded to one line',
+  edited.json?.book?.title === '改过的书名',
+  JSON.stringify(edited.json?.book?.title),
+)
+check(
+  'editing keeps the id and the content hash',
+  edited.json?.book?.id === beforeEdit?.id && edited.json?.book?.contentHash === beforeEdit?.contentHash,
+  `${edited.json?.book?.id} / ${edited.json?.book?.contentHash}`,
+)
+check(
+  'editing keeps the reading position',
+  JSON.stringify(edited.json?.book?.progress) === JSON.stringify(beforeEdit?.progress),
+  `${JSON.stringify(edited.json?.book?.progress)} vs ${JSON.stringify(beforeEdit?.progress)}`,
+)
+check(
+  'editing marks the fields the reader wrote',
+  typeof edited.json?.book?.editedAt?.title === 'string' && typeof edited.json?.book?.editedAt?.author === 'string',
+  JSON.stringify(edited.json?.book?.editedAt),
+)
+check(
+  'an empty title is refused',
+  (await call(plugin.API_PATHS.edit, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', title: '   ' }) })).status === 400,
+  'title accepted',
+)
+check(
+  'an overlong title is refused',
+  (await call(plugin.API_PATHS.edit, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', title: 'x'.repeat(201) }) })).status === 400,
+  'title accepted',
+)
+check(
+  'an empty author is allowed',
+  (await call(plugin.API_PATHS.edit, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', author: '' }) })).json?.book?.author === '',
+  'author refused',
+)
+
+// 16. Replacing the cover versions its address, so a cached copy cannot outlive
+//     the artwork it was, and the old file is gone.
+const jpeg = Uint8Array.from(Buffer.from(
+  'ffd8ffe000104a46494600010100000100010000ffdb004300'
+  + 'ffc00011080001000103012200021101031101ffc40014100100000000000000000000000000000000'
+  + 'ffda0008010100013f00bf00ffd9', 'hex'))
+const coverBefore = await call(plugin.API_PATHS.cover, {
+  method: 'GET',
+  url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+})
+const replaced = await call(plugin.API_PATHS.cover, {
+  url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+  body: jpeg,
+  headers: { 'content-type': 'application/octet-stream' },
+})
+check('cover upload accepted', replaced.json?.ok === true, JSON.stringify(replaced.json).slice(0, 200))
+check(
+  'an uploaded cover wins over the source one',
+  replaced.json?.book?.coverKind === 'uploaded',
+  `coverKind=${replaced.json?.book?.coverKind}`,
+)
+check(
+  'the source cover is still recorded under the upload',
+  replaced.json?.book?.sourceCoverUpdatedAt === coveredBook?.coverUpdatedAt,
+  `${replaced.json?.book?.sourceCoverUpdatedAt} vs ${coveredBook?.coverUpdatedAt}`,
+)
+check(
+  'a replaced cover gets a new version',
+  typeof replaced.json?.book?.coverUpdatedAt === 'string' && replaced.json.book.coverUpdatedAt !== coveredBook?.coverUpdatedAt,
+  `${replaced.json?.book?.coverUpdatedAt} vs ${coveredBook?.coverUpdatedAt}`,
+)
+const coverAfter = await call(plugin.API_PATHS.cover, {
+  method: 'GET',
+  url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+})
+check('the stored cover is now the uploaded one', coverAfter.raw.headers['content-type'] === 'image/jpeg', coverAfter.raw.headers['content-type'])
+check(
+  'the replaced cover changed the bytes served',
+  coverAfter.raw.body.length !== coverBefore.raw.body.length,
+  `${coverBefore.raw.body.length} vs ${coverAfter.raw.body.length}`,
+)
+check(
+  'a cover that is not an image is refused',
+  (await call(plugin.API_PATHS.cover, {
+    url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+    body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  })).status === 415,
+  'svg accepted',
+)
+const removedCover = await call(plugin.API_PATHS.edit, {
+  body: JSON.stringify({ bookId: coveredBook?.id ?? '', removeCover: true }),
+})
+check(
+  'removing an upload falls back to the source cover',
+  removedCover.json?.book?.coverKind === 'source',
+  `coverKind=${removedCover.json?.book?.coverKind}`,
+)
+check(
+  'the fallback is the source cover, byte for byte',
+  (await call(plugin.API_PATHS.cover, {
+    method: 'GET',
+    url: `${plugin.API_PATHS.cover}?bookId=${coveredBook?.id ?? ''}`,
+  })).raw.body.length === coverBefore.raw.body.length,
+  'bytes differ',
+)
+// A second removal has nothing left to drop: the source cover is the book's own
+// metadata, not an override, so it stays.
+const secondRemoval = await call(plugin.API_PATHS.edit, {
+  body: JSON.stringify({ bookId: coveredBook?.id ?? '', removeCover: true }),
+})
+check(
+  'the source cover survives a second removal',
+  secondRemoval.json?.book?.coverKind === 'source',
+  `coverKind=${secondRemoval.json?.book?.coverKind}`,
+)
+// A book that never had a jacket and never got an upload has nothing to drop,
+// and the answer says so rather than pretending it removed one.
+const nothingToRemove = await call(plugin.API_PATHS.edit, {
+  body: JSON.stringify({ bookId: wholeBook?.id ?? '', removeCover: true }),
+})
+check(
+  'a book with no cover at all still answers',
+  nothingToRemove.json?.ok === true && nothingToRemove.json?.book?.coverKind === 'none',
+  JSON.stringify(nothingToRemove.json?.book?.coverKind),
+)
+
+// 17. A progress write and an edit on one book do not undo each other. The two
+//     are read-modify-write on the same file, which is exactly the interleaving
+//     that silently loses one of them when nothing serializes them.
+await call(plugin.API_PATHS.progress, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', chapterIndex: 0, offset: 5 }) })
+const raced = await Promise.all([
+  call(plugin.API_PATHS.edit, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', title: '并发改名' }) }),
+  call(plugin.API_PATHS.progress, { body: JSON.stringify({ bookId: shiftedBook?.id ?? '', chapterIndex: 1, offset: 9 }) }),
+])
+await new Promise((resolve) => setTimeout(resolve, 1800))
+const settled = (await call(plugin.API_PATHS.library, { method: 'GET' }))
+  .json?.books?.find((book) => book.id === shiftedBook?.id)
+check('both writes answered', raced.every((answer) => answer.json?.ok === true), JSON.stringify(raced.map((answer) => answer.json?.error)))
+check('the rename survives the progress write', settled?.title === '并发改名', JSON.stringify(settled?.title))
+check('the position survives the rename', settled?.progress?.offset === 9, JSON.stringify(settled?.progress))
+
+// 18. A record written before editing existed still opens, and gains the new
+//     fields on its first write rather than vanishing from the shelf.
+const legacyId = 'ffffffffffffffffffffffffffffffff'
+const legacyDir = join(home, 'cool-reader', 'books', legacyId)
+mkdirSync(legacyDir, { recursive: true })
+writeFileSync(join(legacyDir, 'meta.json'), JSON.stringify({
+  id: legacyId,
+  title: '旧版本的书',
+  author: '旧作者',
+  format: 'text',
+  chapterCount: 1,
+  chars: 3,
+  contentHash: legacyId,
+  importedAt: '2026-01-01T00:00:00.000Z',
+  openedAt: null,
+  progress: null,
+  coverExtension: null,
+  outline: [{ chapterIndex: 0, title: '一', depth: 0 }],
+}))
+writeFileSync(join(legacyDir, 'chapter-0000.json'), JSON.stringify({ index: 0, title: '一', html: '<p>旧</p>', text: '旧', chars: 1 }))
+const legacyListed = (await call(plugin.API_PATHS.library, { method: 'GET' }))
+  .json?.books?.find((book) => book.id === legacyId)
+check('an older record is still listed', legacyListed?.title === '旧版本的书', JSON.stringify(legacyListed?.title))
+check('an older record reports no cover version', legacyListed?.coverKind === 'none', String(legacyListed?.coverKind))
+const upgraded = await call(plugin.API_PATHS.edit, { body: JSON.stringify({ bookId: legacyId, author: '新作者' }) })
+check('an older record can be edited', upgraded.json?.book?.author === '新作者', JSON.stringify(upgraded.json?.book?.author))
+const persisted = JSON.parse(readFileSync(join(legacyDir, 'meta.json'), 'utf8'))
+check(
+  'the first write upgrades the record',
+  'sourceCoverExtension' in persisted && 'uploadedCoverExtension' in persisted
+    && typeof persisted.editedAt === 'object',
+  JSON.stringify(Object.keys(persisted)),
 )
 
 // Report.

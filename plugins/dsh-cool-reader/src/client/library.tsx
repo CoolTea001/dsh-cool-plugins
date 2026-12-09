@@ -40,14 +40,16 @@ import {
 // The suffixes the empty state advertises are the ones the importer accepts,
 // read from the contract rather than typed out a second time beside them.
 import { FORMAT_OF_SUFFIX } from '../shared/contract.js'
-import { IconDownload, IconSearch, IconTrash } from '@dsh-cool/icons'
+import { IconDownload, IconEdit, IconMoreHorizontal, IconSearch, IconTrash } from '@dsh-cool/icons'
 
-import { Button, Input, Tag, Toast } from '@dsh-cool/ui'
+import { Button, Input, Menu, Tag, Toast } from '@dsh-cool/ui'
 
 import type { Translate } from './locales.js'
 import { readPreferences, writePreferences, type Preferences } from './preferences.js'
 import { readOpenBookId, writeOpenBookId } from './resume.js'
 import { ReadingView } from './reading.js'
+import { BookCover } from './cover.js'
+import { BookEditor } from './editor.js'
 import { READER_ROOT_CLASS } from './styles.js'
 
 /** What the grid is showing when it is not a book. */
@@ -88,6 +90,10 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
   const [dropping, setDropping] = useState(false)
   const [preferences, setPreferences] = useState<Preferences>(() => readPreferences())
   const [confirming, setConfirming] = useState<BookSummary | null>(null)
+  // The book whose dialog is open, or null. Held as the summary rather than as
+  // an id so the dialog opens on the values the card is already drawing, with no
+  // second read between the click and the fields.
+  const [editing, setEditing] = useState<BookSummary | null>(null)
   // The search is a view filter, not a Host question: the library is small enough
   // to filter here, and keeping it in the page means typing never waits on a
   // round trip.
@@ -287,6 +293,7 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           onQuery={setQuery}
           onImport={() => inputRef.current?.click()}
           onOpen={openBookById}
+          onEdit={(book) => setEditing(book)}
           onRemove={(book) => setConfirming(book)}
         />
       )}
@@ -320,6 +327,21 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
 
       {dropping ? <div className="dsh-cr-drop">{t('library.drop')}</div> : null}
 
+      {editing === null ? null : (
+        <BookEditor
+          t={t}
+          book={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(book) => {
+            // Replace the one card rather than refreshing the shelf: the grid
+            // re-sorts on title, and a book that jumped rows under the reader's
+            // pointer would be the page moving instead of the book changing.
+            setBooks((current) => current.map((entry) => (entry.id === book.id ? book : entry)))
+            setEditing(null)
+          }}
+        />
+      )}
+
       {confirming !== null ? (
         <ConfirmRemove
           t={t}
@@ -343,9 +365,10 @@ function LibraryView(props: {
   onQuery: (next: string) => void
   onImport: () => void
   onOpen: (book: BookSummary) => void
+  onEdit: (book: BookSummary) => void
   onRemove: (book: BookSummary) => void
 }): JSX.Element {
-  const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onRemove } = props
+  const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onEdit, onRemove } = props
 
   // Title and author both count as a match: a reader looking for a book may
   // remember either, and matching both costs nothing on a library this size.
@@ -424,6 +447,7 @@ function LibraryView(props: {
                 t={t}
                 book={book}
                 onOpen={() => onOpen(book)}
+                onEdit={() => onEdit(book)}
                 onRemove={() => onRemove(book)}
               />
             ))}
@@ -440,9 +464,11 @@ function BookCard(props: {
   t: Translate
   book: BookSummary
   onOpen: () => void
+  onEdit: () => void
   onRemove: () => void
 }): JSX.Element {
-  const { t, book, onOpen, onRemove } = props
+  const { t, book, onOpen, onEdit, onRemove } = props
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // The position is a chapter and a character offset, so the fraction shown has
   // to be estimated from the chapters before it. It is an indicator, not a
@@ -473,7 +499,7 @@ function BookCard(props: {
 
   // The badge rides the cover's bottom-right corner, inside it, so the cover's
   // own `overflow:hidden` clips it to the artwork and the two controls on a card
-  // (remove, progress) sit on the same inset from opposite corners.
+  // (menu, progress) sit on the same inset from opposite corners.
   //
   // Both states are the same `solid` tone, which is an opaque inverted fill: it
   // carries its own backdrop, so it reads on a white cover and a black one alike.
@@ -491,20 +517,45 @@ function BookCard(props: {
     </span>
   )
 
-  const removeButton = (
-    <button
-      type="button"
-      className="dsh-cr-remove"
-      aria-label={t('library.remove')}
-      title={t('library.remove')}
-      onClick={(event) => {
-        // The card itself opens the book, so removing one must not also open it.
-        event.stopPropagation()
-        onRemove()
-      }}
-    >
-      <IconTrash size={13} />
-    </button>
+  // The card's actions live behind one trigger rather than under two buttons on
+  // the artwork. The card opens the book, so every control on it has to stop its
+  // click from reaching the card; one trigger with a menu means one such stop,
+  // and it is the same affordance a reader knows from the rest of the shell.
+  //
+  // The menu is the shell's `Menu`, anchored to this button: the shell owns the
+  // card, the keyboard walk, Escape, and returning focus here when it closes.
+  const menu = (
+    <span className="dsh-cr-menu" onClick={(event) => event.stopPropagation()}>
+      <Menu
+        open={menuOpen}
+        anchor={(
+          <button
+            type="button"
+            className="dsh-cr-more"
+            aria-label={t('library.more')}
+            title={t('library.more')}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <IconMoreHorizontal size={14} />
+          </button>
+        )}
+        items={[
+          { id: 'edit', label: t('library.edit'), icon: <IconEdit size={14} /> },
+          { type: 'separator', id: 'remove-separator' },
+          { id: 'remove', label: t('library.remove'), icon: <IconTrash size={14} />, danger: true },
+        ]}
+        onSelect={(id) => {
+          setMenuOpen(false)
+          if (id === 'edit') onEdit()
+          else if (id === 'remove') onRemove()
+        }}
+        onClose={() => setMenuOpen(false)}
+        align="end"
+        side="bottom"
+      />
+    </span>
   )
 
   return (
@@ -515,97 +566,10 @@ function BookCard(props: {
       }
     }}>
       <div className="dsh-cr-cover-wrap">
-        {book.hasCover ? (
-          <div className="dsh-cr-cover">
-            <img src={`/dsh-cool-reader/api/cover?bookId=${encodeURIComponent(book.id)}`} alt="" loading="lazy" />
-            {progressBadge}
-          </div>
-        ) : (
-          <FallbackCover book={book} badge={progressBadge} />
-        )}
-        {removeButton}
+        <BookCover book={book} badge={progressBadge} />
+        {menu}
       </div>
       <div className="dsh-cr-card-title" title={book.title}>{book.title}</div>
-    </div>
-  )
-}
-
-/**
- * The colours a book with no artwork can be bound in.
- *
- * These are hexes rather than `--dsw-*` tokens, and the difference is the
- * category: a binding is per-book data — it belongs to this book the way its
- * title does — while a token is a decision the appearance makes. Mixing each
- * one into `--dsw-alias-bg-module-platform` in the stylesheet is what makes the
- * board follow a light/dark switch; the hue itself must not, or the same book
- * would be rebound every time the theme changed.
- *
- * A curated set rather than a hue wheel: at the low saturation a cover needs,
- * generated hues walk through muddy olive and grey-red pairs that look like
- * mistakes. The six hues the shell's static palette offers are all vivid, and
- * at a cover's mix they washed out to near-white — measured on a shelf, they
- * were indistinguishable from the empty state. Eight muted tones read as cloth,
- * and every one was picked to sit under a theme-token mix.
- *
- * The order is the shelf's, not a rainbow's: adjacent entries are separated in
- * both hue and lightness, so two books that hash to neighbouring entries still
- * tell apart.
- */
-const COVER_CLOTHS = [
-  '#3f5b76', // slate blue
-  '#47695c', // bottle green
-  '#8a5348', // brick
-  '#96703f', // ochre
-  '#6f6478', // plum
-  '#4d6a70', // teal grey
-  '#7d8163', // moss
-  '#545a66', // graphite
-] as const
-
-/**
- * Pick a book's cloth from its id.
- *
- * A hash rather than a position: the shelf re-sorts as books are imported and
- * removed, and a colour keyed to the index would change on an unrelated import.
- * The id is the content hash, so one book keeps its binding for life.
- *
- * @param id - the book's stable id.
- * @returns one entry of {@link COVER_CLOTHS}.
- */
-function clothOf(id: string): string {
-  let hash = 0
-  for (const char of id) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
-  return COVER_CLOTHS[hash % COVER_CLOTHS.length]
-}
-
-/**
- * The cover drawn for a book with no artwork: a bound cloth board.
- *
- * Everything inside is decorative — the card's own title below already names
- * the book — so the block is hidden from assistive technology and the byline is
- * dropped rather than announced twice.
- */
-function FallbackCover(props: { book: BookSummary; badge: JSX.Element | null }): JSX.Element {
-  const { book, badge } = props
-  // Markdown and text books carry no author at all, so the divider goes with
-  // the byline: a rule above an empty line reads as a rendering fault.
-  const author = book.author.trim()
-  return (
-    <div
-      className="dsh-cr-cover"
-      data-fallback=""
-      style={{ '--dsh-cr-cloth': clothOf(book.id) } as React.CSSProperties}
-    >
-      <div className="dsh-cr-cover-body" aria-hidden="true">
-        <span className="dsh-cr-cover-title">{book.title}</span>
-        {author === '' ? null : (
-          <>
-            <span className="dsh-cr-cover-rule" />
-            <span className="dsh-cr-cover-author" title={author}>{author}</span>
-          </>
-        )}
-      </div>
-      {badge}
     </div>
   )
 }

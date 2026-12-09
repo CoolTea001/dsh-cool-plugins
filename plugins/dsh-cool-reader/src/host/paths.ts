@@ -46,7 +46,30 @@ export function assetsDir(id: string): string {
   return join(bookDir(id), 'assets')
 }
 
-/** The cover image's path, when the book has one. */
-export function coverPath(id: string, extension: string): string {
+/**
+ * The cover the source file declared.
+ *
+ * It is kept under its own name even after the reader uploads one, because the
+ * reader's own image is an override rather than a replacement: removing the
+ * upload must give the book its jacket back, and a book that lost its jacket to
+ * a discarded experiment would have no way to recover it (re-importing the file
+ * is refused as a duplicate).
+ */
+export function sourceCoverPath(id: string, extension: string): string {
+  return join(assetsDir(id), `cover-source${extension}`)
+}
+
+/** The cover the reader uploaded, which wins over the source's while it exists. */
+export function uploadedCoverPath(id: string, extension: string): string {
+  return join(assetsDir(id), `cover-uploaded${extension}`)
+}
+
+/**
+ * The single-cover name written before covers had two slots.
+ *
+ * Read only by the migration in `library.ts`, which moves such a file to the
+ * slot its record implies; nothing writes it any more.
+ */
+export function legacyCoverPath(id: string, extension: string): string {
   return join(assetsDir(id), `cover${extension}`)
 }

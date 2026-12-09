@@ -59,6 +59,25 @@ window.__ModuleLoader__.load({
 			"library.remove.confirm": "Remove “{title}” from the shelf (the source file on disk is not deleted)?",
 			"library.remove.action": "Remove",
 			"library.cancel": "Cancel",
+			"library.more": "More actions",
+			"library.edit": "Edit",
+			"edit.title": "Edit book",
+			"edit.description": "Change the cover, title or author. The book itself is not touched.",
+			"edit.close": "Close",
+			"edit.cancel": "Cancel",
+			"edit.save": "Save",
+			"edit.saving": "Saving…",
+			"edit.field.title": "Title",
+			"edit.field.author": "Author",
+			"edit.cover.choose": "Choose a cover image",
+			"edit.cover.upload": "Upload",
+			"edit.cover.replace": "Replace",
+			"edit.cover.remove": "Remove",
+			"edit.cover.failed": "The text was saved, but the cover was not: {error}",
+			"edit.error.title": "A book needs a title.",
+			"edit.error.titleLong": "A title can be at most {max} characters.",
+			"edit.error.authorLong": "An author can be at most {max} characters.",
+			"edit.error.coverLarge": "A cover image can be at most {max} MB.",
 			"library.unread": "Not started",
 			"library.finished": "Finished",
 			"library.drop": "Drop to import",
@@ -110,6 +129,25 @@ window.__ModuleLoader__.load({
 			"library.remove.confirm": "将《{title}》从书架移除（磁盘上源文件不会被删除）？",
 			"library.remove.action": "移除",
 			"library.cancel": "取消",
+			"library.more": "更多操作",
+			"library.edit": "编辑",
+			"edit.title": "编辑书籍",
+			"edit.description": "给书籍设置封面、书名、作者，不改动文件本身。",
+			"edit.close": "关闭",
+			"edit.cancel": "取消",
+			"edit.save": "保存",
+			"edit.saving": "保存中…",
+			"edit.field.title": "书名",
+			"edit.field.author": "作者",
+			"edit.cover.choose": "选择封面图片",
+			"edit.cover.upload": "上传",
+			"edit.cover.replace": "更换",
+			"edit.cover.remove": "移除",
+			"edit.cover.failed": "文字已保存，但封面没有更新：{error}",
+			"edit.error.title": "书名不能为空。",
+			"edit.error.titleLong": "书名最多 {max} 个字符。",
+			"edit.error.authorLong": "作者最多 {max} 个字符。",
+			"edit.error.coverLarge": "封面图片不能超过 {max} MB。",
 			"library.unread": "未开始",
 			"library.finished": "已读完",
 			"library.drop": "松开以导入",
@@ -223,6 +261,44 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/edit.tsx
+		function IconEdit(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/image-up.tsx
+		function IconImageUp(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21" }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m14 19.5l3-3l3 3M17 22v-5.5" }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "9",
+							cy: "9",
+							r: "2"
+						})
+					]
+				})
+			});
+		}
 		// ../../packages/icons/src/list.tsx
 		function IconList(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -235,6 +311,37 @@ window.__ModuleLoader__.load({
 					strokeLinejoin: "round",
 					strokeWidth: "2",
 					d: "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"
+				})
+			});
+		}
+		// ../../packages/icons/src/more-horizontal.tsx
+		function IconMoreHorizontal(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "12",
+							cy: "12",
+							r: "1"
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "19",
+							cy: "12",
+							r: "1"
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "5",
+							cy: "12",
+							r: "1"
+						})
+					]
 				})
 			});
 		}
@@ -317,6 +424,7 @@ window.__ModuleLoader__.load({
 			open: `${API_PREFIX}/open`,
 			chapter: `${API_PREFIX}/chapter`,
 			progress: `${API_PREFIX}/progress`,
+			edit: `${API_PREFIX}/edit`,
 			remove: `${API_PREFIX}/delete`,
 			cover: `${API_PREFIX}/cover`,
 			asset: `${API_PREFIX}/asset`
@@ -328,6 +436,41 @@ window.__ModuleLoader__.load({
 			".markdown": "markdown",
 			".txt": "text"
 		};
+		/**
+		* Largest cover image an edit may upload, in bytes.
+		*
+		* A jacket at print resolution is a few megabytes; 8 MB is a generous 1600px
+		* JPEG and still small enough that a mistaken pick is refused before it is
+		* buffered in full rather than after.
+		*/
+		const MAX_COVER_BYTES = 8388608;
+		/**
+		* Fold a title into the one line a shelf card draws.
+		*
+		* Shared rather than written twice so the dialog's instant feedback and the
+		* Host's own check cannot disagree about what was saved: a line break pasted
+		* from a shop page, a run of spaces, and a title that is only whitespace are
+		* the same question on both sides.
+		*
+		* @param raw - what the field held.
+		* @returns the title to store, which may be empty when nothing usable remains.
+		*/
+		function normalizeTitle(raw) {
+			return collapse(raw);
+		}
+		/**
+		* Fold an author into the one line a byline draws.
+		*
+		* @param raw - what the field held.
+		* @returns the byline to store; empty is a book whose author is unknown.
+		*/
+		function normalizeAuthor(raw) {
+			return collapse(raw);
+		}
+		/** Strip control characters and fold every run of whitespace into one space. */
+		function collapse(raw) {
+			return raw.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").trim();
+		}
 		// src/client/api.ts
 		/**
 		* Client half of the package-private bridge to the Host routes.
@@ -443,9 +586,100 @@ window.__ModuleLoader__.load({
 				offset
 			});
 		}
+		/**
+		* Change a book's title, author, or both.
+		*
+		* @param bookId - the book to edit.
+		* @param change - the fields to write; an absent one is left as it is.
+		*/
+		function editBook(bookId, change) {
+			return postJson(API_PATHS.edit, {
+				bookId,
+				...change
+			});
+		}
+		/** Remove a book's cover image. */
+		function removeBookCover(bookId) {
+			return postJson(API_PATHS.edit, {
+				bookId,
+				removeCover: true
+			});
+		}
+		/**
+		* Replace a book's cover.
+		*
+		* The image is sent as the body rather than base64 inside JSON, the same way an
+		* import is: the bytes are already in the page, and encoding them would grow
+		* the request by a third and block the page while it did.
+		*
+		* An oversized pick is refused here rather than sent and refused by the Host:
+		* a request whose body can only be rejected wastes the upload it took.
+		*
+		* @param bookId - the book whose cover is being replaced.
+		* @param file - the image the reader picked.
+		*/
+		async function uploadCover(bookId, file) {
+			if (file.size > 8388608) return {
+				ok: false,
+				error: `The image is larger than ${Math.round(MAX_COVER_BYTES / 1024 / 1024)} MB.`
+			};
+			const url = `${API_PATHS.cover}?bookId=${encodeURIComponent(bookId)}`;
+			try {
+				const response = await fetch(url, {
+					method: "POST",
+					headers: { "content-type": "application/octet-stream" },
+					body: file,
+					credentials: "same-origin"
+				});
+				const payload = await response.json().catch(() => null);
+				if (payload === null || typeof payload !== "object") return {
+					ok: false,
+					error: `HTTP ${response.status}`
+				};
+				return payload;
+			} catch (error) {
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error)
+				};
+			}
+		}
 		/** Remove one book from the library. */
 		function deleteBook(bookId) {
 			return postJson(API_PATHS.remove, { bookId });
+		}
+		/**
+		* The address of a book's cover image.
+		*
+		* Both the slot and its version are required, not defaulted: a summary from a
+		* Host that predates this shape carries neither, and an `undefined` version
+		* would otherwise render as `v=undefined` — an address that answers nothing and
+		* draws as a broken image rather than as the book's cloth board.
+		*
+		* A summary with no `coverKind` at all comes from such a Host, and is answered
+		* the old way instead of being treated as "no cover": the bytes are still there
+		* under the old name, and the address without a version is the one that Host
+		* serves. It renders unversioned, which is the cache behaviour that Host had
+		* anyway. Once it is restarted the modern path takes over.
+		*
+		* @param book - the book, whose `coverKind` says whether there is one and whose
+		*   `coverUpdatedAt` versions the address.
+		* @param prefer - the slot to address. The default is the one in effect; the
+		*   editor asks for the source jacket while previewing a removal.
+		* @returns the URL, or null when that slot holds no image.
+		*/
+		function coverUrl(book, prefer) {
+			const kind = prefer === "source" ? "source" : book.coverKind;
+			const id = `bookId=${encodeURIComponent(book.id)}`;
+			if (kind === "uploaded" || kind === "source") {
+				const version = kind === "source" ? book.sourceCoverUpdatedAt : book.coverUpdatedAt;
+				if (typeof version !== "string" || version === "") return null;
+				const slot = kind === "source" ? "&slot=source" : "";
+				return `${API_PATHS.cover}?${id}${slot}&v=${encodeURIComponent(version)}`;
+			}
+			const legacy = book.hasCover;
+			if (kind === void 0 && legacy === true && prefer !== "source") return `${API_PATHS.cover}?${id}`;
+			return null;
 		}
 		// ../../packages/ui/src/styles/inject.ts
 		/**
@@ -1215,11 +1449,12 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-cover-tag{position:absolute;right:6px;bottom:6px;z-index:4;display:inline-flex;pointer-events:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover-tag > *{padding:0 5px;font-size:10px;line-height:15px;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 0 0 .5px var(--dsw-alias-bg-layer-3)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover-wrap{position:relative}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-remove{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-remove,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-remove{opacity:1}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-remove:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-menu{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-more{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,#000 52%,transparent);color:color-mix(in srgb,#fff 100%,transparent);cursor:pointer;opacity:0;transition:opacity .12s ease-out}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-card:hover .dsh-cr-more,.${READER_ROOT_CLASS} .dsh-cr-card:focus-within .dsh-cr-more,.${READER_ROOT_CLASS} .dsh-cr-more[aria-expanded='true']{opacity:1}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-more:focus-visible{opacity:1;outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}`,
 			"@media (hover:none){",
-			`.${READER_ROOT_CLASS} .dsh-cr-remove{opacity:1}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-more{opacity:1}`,
 			"}",
 			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]{--dsh-cr-cloth:var(--dsw-alias-label-tertiary);--dsh-cr-board:var(--dsw-alias-bg-module-platform);background:linear-gradient(157deg,color-mix(in srgb,var(--dsh-cr-cloth) 26%,var(--dsh-cr-board)),color-mix(in srgb,var(--dsh-cr-cloth) 34%,var(--dsh-cr-board)))}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-cover[data-fallback]::before{content:"";position:absolute;inset:0 auto 0 0;width:10px;z-index:1;background:color-mix(in srgb,var(--dsh-cr-cloth) 58%,var(--dsh-cr-board));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--dsw-alias-label-primary) 16%,transparent),inset 1px 0 0 color-mix(in srgb,#fff 16%,transparent)}`,
@@ -1245,6 +1480,20 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-formats-label{font-size:11.5px;letter-spacing:.02em;color:var(--dsw-alias-label-caption)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-drop{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;border:2px dashed var(--dsw-alias-brand-primary);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);pointer-events:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-result[data-status=failed]{color:var(--dsw-alias-state-error-primary)}`,
+			".dsh-cr-edit-dialog{width:min(520px,100%)}",
+			".dsh-cr-root.dsh-cr-edit-scope{display:block;width:auto;height:auto;min-height:0;overflow:visible;font-size:inherit;line-height:inherit}",
+			".dsh-cr-edit{display:flex;flex-direction:column;gap:18px}",
+			".dsh-cr-edit-cover{display:flex;flex-direction:column;align-items:center;gap:10px}",
+			".dsh-cr-edit-art{display:block;box-sizing:border-box;width:148px;padding:8px;border:1px dashed var(--dsw-alias-border-l3);border-radius:calc(var(--dsh-cr-cover-radius) + 4px);background:transparent;color:inherit;font:inherit;cursor:pointer;transition:border-color .12s ease-out,background-color .12s ease-out}",
+			".dsh-cr-edit-art:hover,.dsh-cr-edit-art:focus-visible,.dsh-cr-edit-art[data-drop]{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,transparent)}",
+			".dsh-cr-edit-art:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
+			".dsh-cr-edit-art:hover .dsh-cr-cover,.dsh-cr-edit-art:focus-visible .dsh-cr-cover{box-shadow:var(--dsw-shadow-lv2)}",
+			".dsh-cr-edit-cover-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}",
+			".dsh-cr-edit-fields{display:flex;flex-direction:column;min-width:0}",
+			".dsh-cr-edit-label{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}",
+			".dsh-cr-edit-input{margin-bottom:14px}",
+			".dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}",
+			".dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}",
 			`.${READER_ROOT_CLASS} .dsh-cr-reader{container-type:inline-size;--dsh-cr-measure:38em;--dsh-cr-dock-ink:color-mix(in srgb,#fff 88%,transparent);--dsh-cr-dock-ink-strong:color-mix(in srgb,#fff 99%,transparent);--dsh-cr-dock-ink-dim:color-mix(in srgb,#fff 62%,transparent);--dsh-cr-dock-wash:color-mix(in srgb,#fff 13%,transparent);--dsh-cr-dock-wash-strong:color-mix(in srgb,#fff 21%,transparent);--dsh-cr-dock-line:color-mix(in srgb,#fff 16%,transparent);--dsh-cr-dock-track:color-mix(in srgb,#fff 22%,transparent);--dsh-cr-dock-fill:color-mix(in srgb,#0d0e12 80%,transparent);position:relative;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow:hidden}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-reading{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS}{box-sizing:border-box;max-width:var(--dsh-cr-measure);margin:0 auto;padding:calc(max(40px,clamp(40px,7vh,88px)) + var(--dsh-frame-top-clearance,0px)) 24px calc(132px + clamp(24px,5vh,56px));font-size:var(--dsh-cr-font-size,17px);line-height:var(--dsh-cr-line-height,1.85);color:var(--dsw-alias-label-primary);background:transparent;text-align:justify;word-break:break-word}`,
@@ -2159,6 +2408,378 @@ window.__ModuleLoader__.load({
 			}
 			return seen;
 		}
+		// src/client/cover.tsx
+		/**
+		* The colours a book with no artwork can be bound in.
+		*
+		* These are hexes rather than `--dsw-*` tokens, and the difference is the
+		* category: a binding is per-book data — it belongs to this book the way its
+		* title does — while a token is a decision the appearance makes. Mixing each
+		* one into `--dsw-alias-bg-module-platform` in the stylesheet is what makes the
+		* board follow a light/dark switch; the hue itself must not, or the same book
+		* would be rebound every time the theme changed.
+		*
+		* A curated set rather than a hue wheel: at the low saturation a cover needs,
+		* generated hues walk through muddy olive and grey-red pairs that look like
+		* mistakes. The six hues the shell's static palette offers are all vivid, and
+		* at a cover's mix they washed out to near-white — measured on a shelf, they
+		* were indistinguishable from the empty state. Eight muted tones read as cloth,
+		* and every one was picked to sit under a theme-token mix.
+		*
+		* The order is the shelf's, not a rainbow's: adjacent entries are separated in
+		* both hue and lightness, so two books that hash to neighbouring entries still
+		* tell apart.
+		*/
+		const COVER_CLOTHS = [
+			"#3f5b76",
+			"#47695c",
+			"#8a5348",
+			"#96703f",
+			"#6f6478",
+			"#4d6a70",
+			"#7d8163",
+			"#545a66"
+		];
+		/**
+		* Pick a book's cloth from its id.
+		*
+		* A hash rather than a position: the shelf re-sorts as books are imported and
+		* removed, and a colour keyed to the index would change on an unrelated import.
+		* The id is the content hash, so one book keeps its binding for life — and a
+		* reader renaming it does not re-bind it, which is the point.
+		*
+		* @param id - the book's stable id.
+		* @returns one entry of {@link COVER_CLOTHS}.
+		*/
+		function clothOf(id) {
+			let hash = 0;
+			for (const char of id) hash = hash * 31 + char.codePointAt(0) >>> 0;
+			return COVER_CLOTHS[hash % COVER_CLOTHS.length];
+		}
+		/**
+		* Draw one book's cover from the summary the Host returned.
+		*
+		* The precedence — the reader's upload, then the book's own jacket, then the
+		* cloth board — is the Host's answer in `coverKind`, not a decision taken here.
+		* The page draws whichever image that says, and draws the board only when the
+		* answer is that there is none to draw.
+		*
+		* @param props.book - the book, whose cover kind and version address its image.
+		* @param props.badge - an overlay drawn on the artwork, such as the progress
+		*   capsule.
+		* @param props.title - overrides the book's title, for a draft being edited.
+		* @param props.author - overrides the book's byline, for the same reason.
+		* @param props.prefer - asks for a slot other than the one in effect; the
+		*   editor uses it to preview the jacket a removal would fall back to.
+		* @returns the artwork, or the cloth board when there is none to draw.
+		*/
+		function BookCover(props) {
+			const { book, badge = null, title, author, prefer } = props;
+			const source = coverUrl(book, prefer);
+			if (source !== null) return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-cover",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("img", {
+					src: source,
+					alt: "",
+					loading: "lazy"
+				}), badge]
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ClothCover, {
+				id: book.id,
+				title: title ?? book.title,
+				author: author ?? book.author,
+				badge
+			});
+		}
+		/**
+		* The cover drawn for a book with no artwork: a bound cloth board.
+		*
+		* Everything inside is decorative — the card's own title below already names
+		* the book — so the block is hidden from assistive technology and the byline is
+		* dropped rather than announced twice.
+		*
+		* @param props.id - the book's id, which picks the cloth.
+		* @param props.title - the title set on the board.
+		* @param props.author - the byline; omitted when empty.
+		* @param props.badge - an overlay drawn on the board.
+		*/
+		function ClothCover(props) {
+			const { id, title, author, badge = null } = props;
+			const byline = author.trim();
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-cover",
+				"data-fallback": "",
+				style: { "--dsh-cr-cloth": clothOf(id) },
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-cover-body",
+					"aria-hidden": "true",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-cover-title",
+						children: title
+					}), byline === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-cr-cover-rule" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-cover-author",
+						title: byline,
+						children: byline
+					})] })]
+				}), badge]
+			});
+		}
+		// src/client/editor.tsx
+		/**
+		* The dialog that changes what one book is called, who it is by, and what it
+		* looks like on the shelf.
+		*
+		* It is the shell's own `Modal`, so the portal, the mask, the focus trap,
+		* Escape and returning focus to the menu row that opened it are the platform's.
+		* What this module decides is the three fields, the instant check the fields
+		* carry, and the order the Host is asked in.
+		*
+		* The cover is uploadable without leaving the card: the artwork on the left is
+		* a button and a drop target at once, and a picked image is previewed locally
+		* before anything is sent. That preview is the reason the draft is drawn through
+		* `ClothCover` as well as `BookCover` — a book with no stored cover still has to
+		* show the title being typed, and a book whose cover is being replaced has to
+		* show the new one immediately.
+		*
+		* Saving is two requests, and the order is deliberate: the text is written
+		* first, then the image. A failed upload therefore leaves the words saved and
+		* says so, which is recoverable; the reverse would report "save failed" for a
+		* change that had already landed and invite the reader to type it all again.
+		*/
+		/**
+		* Edit one book.
+		*
+		* @param props - the book, the translator, and the two commands.
+		* @returns the modal, which is open for as long as it is mounted.
+		*/
+		function BookEditor({ t, book, onClose, onSaved }) {
+			const [title, setTitle] = (0, react.useState)(book.title);
+			const [author, setAuthor] = (0, react.useState)(book.author);
+			const [cover, setCover] = (0, react.useState)({ kind: "stored" });
+			const [busy, setBusy] = (0, react.useState)(false);
+			/** The one line above the fields a partial save or a refusal needs. */
+			const [problem, setProblem] = (0, react.useState)(null);
+			/** Whether a dragged file is over the cover frame, which brightens it. */
+			const [dragging, setDragging] = (0, react.useState)(false);
+			const fileRef = (0, react.useRef)(null);
+			(0, react.useEffect)(() => () => {
+				if (cover.kind === "picked") URL.revokeObjectURL(cover.previewUrl);
+			}, [cover]);
+			const nextTitle = normalizeTitle(title);
+			const nextAuthor = normalizeAuthor(author);
+			const titleProblem = nextTitle === "" ? t("edit.error.title") : null;
+			const titleTooLong = [...nextTitle].length > 200;
+			const authorTooLong = [...nextAuthor].length > 120;
+			const coverTooLarge = cover.kind === "picked" && cover.file.size > 8388608;
+			const removable = cover.kind === "picked" || cover.kind === "stored" && book.coverKind === "uploaded";
+			const changed = nextTitle !== book.title || nextAuthor !== book.author || cover.kind !== "stored";
+			const canSave = !busy && !titleProblem && !titleTooLong && !authorTooLong && !coverTooLarge && changed;
+			const pickCover = (file) => {
+				if (file === void 0) return;
+				setCover({
+					kind: "picked",
+					file,
+					previewUrl: URL.createObjectURL(file)
+				});
+				setProblem(null);
+			};
+			const save = async () => {
+				setBusy(true);
+				setProblem(null);
+				let saved = book;
+				const text = {};
+				if (nextTitle !== book.title) text.title = nextTitle;
+				if (nextAuthor !== book.author) text.author = nextAuthor;
+				if (text.title !== void 0 || text.author !== void 0) {
+					const answer = await editBook(book.id, text);
+					if (answer.ok !== true) {
+						setBusy(false);
+						setProblem(answer.error);
+						return;
+					}
+					saved = answer.book;
+				}
+				if (cover.kind === "picked") {
+					const answer = await uploadCover(saved.id, cover.file);
+					if (answer.ok !== true) {
+						setBusy(false);
+						setProblem(t("edit.cover.failed").replace("{error}", answer.error));
+						onSaved(saved);
+						return;
+					}
+					saved = answer.book;
+				} else if (cover.kind === "removed" && saved.coverKind !== "none") {
+					const answer = await removeBookCover(saved.id);
+					if (answer.ok !== true) {
+						setBusy(false);
+						setProblem(answer.error);
+						return;
+					}
+					saved = answer.book;
+				}
+				setBusy(false);
+				onSaved(saved);
+				onClose();
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+				open: true,
+				onClose,
+				title: t("edit.title"),
+				description: t("edit.description"),
+				closeLabel: t("edit.close"),
+				className: "dsh-cr-edit-dialog",
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					variant: "outline",
+					onClick: onClose,
+					disabled: busy,
+					children: t("edit.cancel")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					variant: "primary",
+					onClick: () => void save(),
+					disabled: !canSave,
+					children: busy ? t("edit.saving") : t("edit.save")
+				})] }),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: `${READER_ROOT_CLASS} dsh-cr-edit-scope`,
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cr-edit",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-edit-cover",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "dsh-cr-edit-art",
+								"data-drop": dragging ? "" : void 0,
+								onClick: () => fileRef.current?.click(),
+								onDragOver: (event) => {
+									if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+									event.preventDefault();
+									setDragging(true);
+								},
+								onDragLeave: () => setDragging(false),
+								onDrop: (event) => {
+									event.preventDefault();
+									setDragging(false);
+									pickCover(event.dataTransfer.files[0]);
+								},
+								"aria-label": t("edit.cover.choose"),
+								children: cover.kind === "picked" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "dsh-cr-cover",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("img", {
+										src: cover.previewUrl,
+										alt: ""
+									})
+								}) : cover.kind === "removed" ? book.coverKind === "uploaded" && book.sourceCoverUpdatedAt !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookCover, {
+									book,
+									prefer: "source",
+									title: nextTitle === "" ? book.title : nextTitle,
+									author: nextAuthor
+								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ClothCover, {
+									id: book.id,
+									title: nextTitle === "" ? book.title : nextTitle,
+									author: nextAuthor
+								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookCover, {
+									book,
+									title: nextTitle === "" ? book.title : nextTitle,
+									author: nextAuthor
+								})
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-edit-cover-actions",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									size: "sm",
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconImageUp, { size: 14 }),
+									onClick: () => fileRef.current?.click(),
+									children: cover.kind === "stored" && book.coverKind !== "none" ? t("edit.cover.replace") : t("edit.cover.upload")
+								}), removable ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									size: "sm",
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconTrash, { size: 14 }),
+									onClick: () => {
+										setCover(cover.kind === "picked" ? { kind: "stored" } : { kind: "removed" });
+										setProblem(null);
+									},
+									children: t("edit.cover.remove")
+								}) : null]
+							})]
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-edit-fields",
+							children: [
+								problem === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-edit-problem",
+									role: "alert",
+									children: problem
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+									className: "dsh-cr-edit-label",
+									htmlFor: "dsh-cr-edit-title",
+									children: t("edit.field.title")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
+									id: "dsh-cr-edit-title",
+									className: "dsh-cr-edit-input",
+									value: title,
+									modalAutofocus: true,
+									spellCheck: false,
+									autoComplete: "off",
+									maxLength: 200,
+									onChange: (event) => setTitle(event.target.value),
+									onKeyDown: (event) => {
+										if (event.key === "Enter" && canSave) {
+											event.preventDefault();
+											save();
+										}
+									}
+								}),
+								titleProblem === null && !titleTooLong ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-edit-hint",
+									role: "alert",
+									children: titleProblem ?? t("edit.error.titleLong").replace("{max}", String(200))
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+									className: "dsh-cr-edit-label",
+									htmlFor: "dsh-cr-edit-author",
+									children: t("edit.field.author")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
+									id: "dsh-cr-edit-author",
+									className: "dsh-cr-edit-input",
+									value: author,
+									spellCheck: false,
+									autoComplete: "off",
+									maxLength: 120,
+									onChange: (event) => setAuthor(event.target.value),
+									onKeyDown: (event) => {
+										if (event.key === "Enter" && canSave) {
+											event.preventDefault();
+											save();
+										}
+									}
+								}),
+								authorTooLong ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-edit-hint",
+									role: "alert",
+									children: t("edit.error.authorLong").replace("{max}", String(120))
+								}) : null,
+								coverTooLarge ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-edit-hint",
+									role: "alert",
+									children: t("edit.error.coverLarge").replace("{max}", String(Math.round(MAX_COVER_BYTES / 1024 / 1024)))
+								}) : null
+							]
+						})]
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
+						ref: fileRef,
+						type: "file",
+						accept: "image/png,image/jpeg,image/gif,image/webp,image/bmp",
+						hidden: true,
+						onChange: (event) => {
+							pickCover(event.target.files?.[0]);
+							event.target.value = "";
+						}
+					})]
+				})
+			});
+		}
 		// src/client/library.tsx
 		/**
 		* The Reader panel.
@@ -2215,6 +2836,7 @@ window.__ModuleLoader__.load({
 			const [dropping, setDropping] = (0, react.useState)(false);
 			const [preferences, setPreferences] = (0, react.useState)(() => readPreferences());
 			const [confirming, setConfirming] = (0, react.useState)(null);
+			const [editing, setEditing] = (0, react.useState)(null);
 			const [query, setQuery] = (0, react.useState)("");
 			const inputRef = (0, react.useRef)(null);
 			/**
@@ -2377,6 +2999,7 @@ window.__ModuleLoader__.load({
 						onQuery: setQuery,
 						onImport: () => inputRef.current?.click(),
 						onOpen: openBookById,
+						onEdit: (book) => setEditing(book),
 						onRemove: (book) => setConfirming(book)
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
@@ -2402,6 +3025,15 @@ window.__ModuleLoader__.load({
 						className: "dsh-cr-drop",
 						children: t("library.drop")
 					}) : null,
+					editing === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookEditor, {
+						t,
+						book: editing,
+						onClose: () => setEditing(null),
+						onSaved: (book) => {
+							setBooks((current) => current.map((entry) => entry.id === book.id ? book : entry));
+							setEditing(null);
+						}
+					}),
 					confirming !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmRemove, {
 						t,
 						book: confirming,
@@ -2413,7 +3045,7 @@ window.__ModuleLoader__.load({
 		}
 		/** The library grid: every book, the import action, and the empty state. */
 		function LibraryView(props) {
-			const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onRemove } = props;
+			const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onEdit, onRemove } = props;
 			const needle = query.trim().toLowerCase();
 			const shown = needle === "" ? books : books.filter((book) => book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle));
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
@@ -2509,6 +3141,7 @@ window.__ModuleLoader__.load({
 							t,
 							book,
 							onOpen: () => onOpen(book),
+							onEdit: () => onEdit(book),
 							onRemove: () => onRemove(book)
 						}, book.id))
 					})
@@ -2517,7 +3150,8 @@ window.__ModuleLoader__.load({
 		}
 		/** One book: its cover, its title, and how far into it the reader is. */
 		function BookCard(props) {
-			const { t, book, onOpen, onRemove } = props;
+			const { t, book, onOpen, onEdit, onRemove } = props;
+			const [menuOpen, setMenuOpen] = (0, react.useState)(false);
 			const total = typeof book.chapterCount === "number" && book.chapterCount > 0 ? book.chapterCount : 0;
 			const progress = book.progress ?? null;
 			const fraction = progress === null || total === 0 ? 0 : Math.min(1, (progress.chapterIndex + 1) / total);
@@ -2531,16 +3165,47 @@ window.__ModuleLoader__.load({
 					children: finished ? t("library.finished") : `${percent}%`
 				})
 			});
-			const removeButton = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-				type: "button",
-				className: "dsh-cr-remove",
-				"aria-label": t("library.remove"),
-				title: t("library.remove"),
-				onClick: (event) => {
-					event.stopPropagation();
-					onRemove();
-				},
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconTrash, { size: 13 })
+			const menu = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				className: "dsh-cr-menu",
+				onClick: (event) => event.stopPropagation(),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+					open: menuOpen,
+					anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "dsh-cr-more",
+						"aria-label": t("library.more"),
+						title: t("library.more"),
+						"aria-haspopup": "menu",
+						"aria-expanded": menuOpen,
+						onClick: () => setMenuOpen((open) => !open),
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMoreHorizontal, { size: 14 })
+					}),
+					items: [
+						{
+							id: "edit",
+							label: t("library.edit"),
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconEdit, { size: 14 })
+						},
+						{
+							type: "separator",
+							id: "remove-separator"
+						},
+						{
+							id: "remove",
+							label: t("library.remove"),
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconTrash, { size: 14 }),
+							danger: true
+						}
+					],
+					onSelect: (id) => {
+						setMenuOpen(false);
+						if (id === "edit") onEdit();
+						else if (id === "remove") onRemove();
+					},
+					onClose: () => setMenuOpen(false),
+					align: "end",
+					side: "bottom"
+				})
 			});
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: "dsh-cr-card",
@@ -2555,96 +3220,15 @@ window.__ModuleLoader__.load({
 				},
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: "dsh-cr-cover-wrap",
-					children: [book.hasCover ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cr-cover",
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("img", {
-							src: `/dsh-cool-reader/api/cover?bookId=${encodeURIComponent(book.id)}`,
-							alt: "",
-							loading: "lazy"
-						}), progressBadge]
-					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FallbackCover, {
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookCover, {
 						book,
 						badge: progressBadge
-					}), removeButton]
+					}), menu]
 				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cr-card-title",
 					title: book.title,
 					children: book.title
 				})]
-			});
-		}
-		/**
-		* The colours a book with no artwork can be bound in.
-		*
-		* These are hexes rather than `--dsw-*` tokens, and the difference is the
-		* category: a binding is per-book data — it belongs to this book the way its
-		* title does — while a token is a decision the appearance makes. Mixing each
-		* one into `--dsw-alias-bg-module-platform` in the stylesheet is what makes the
-		* board follow a light/dark switch; the hue itself must not, or the same book
-		* would be rebound every time the theme changed.
-		*
-		* A curated set rather than a hue wheel: at the low saturation a cover needs,
-		* generated hues walk through muddy olive and grey-red pairs that look like
-		* mistakes. The six hues the shell's static palette offers are all vivid, and
-		* at a cover's mix they washed out to near-white — measured on a shelf, they
-		* were indistinguishable from the empty state. Eight muted tones read as cloth,
-		* and every one was picked to sit under a theme-token mix.
-		*
-		* The order is the shelf's, not a rainbow's: adjacent entries are separated in
-		* both hue and lightness, so two books that hash to neighbouring entries still
-		* tell apart.
-		*/
-		const COVER_CLOTHS = [
-			"#3f5b76",
-			"#47695c",
-			"#8a5348",
-			"#96703f",
-			"#6f6478",
-			"#4d6a70",
-			"#7d8163",
-			"#545a66"
-		];
-		/**
-		* Pick a book's cloth from its id.
-		*
-		* A hash rather than a position: the shelf re-sorts as books are imported and
-		* removed, and a colour keyed to the index would change on an unrelated import.
-		* The id is the content hash, so one book keeps its binding for life.
-		*
-		* @param id - the book's stable id.
-		* @returns one entry of {@link COVER_CLOTHS}.
-		*/
-		function clothOf(id) {
-			let hash = 0;
-			for (const char of id) hash = hash * 31 + char.codePointAt(0) >>> 0;
-			return COVER_CLOTHS[hash % COVER_CLOTHS.length];
-		}
-		/**
-		* The cover drawn for a book with no artwork: a bound cloth board.
-		*
-		* Everything inside is decorative — the card's own title below already names
-		* the book — so the block is hidden from assistive technology and the byline is
-		* dropped rather than announced twice.
-		*/
-		function FallbackCover(props) {
-			const { book, badge } = props;
-			const author = book.author.trim();
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: "dsh-cr-cover",
-				"data-fallback": "",
-				style: { "--dsh-cr-cloth": clothOf(book.id) },
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-cr-cover-body",
-					"aria-hidden": "true",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cr-cover-title",
-						children: book.title
-					}), author === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-cr-cover-rule" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cr-cover-author",
-						title: author,
-						children: author
-					})] })]
-				}), badge]
 			});
 		}
 		/**

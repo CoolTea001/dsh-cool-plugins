@@ -17,8 +17,26 @@
 
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { BookFormat, BookSummary, Chapter, OutlineEntry, ReadingProgress } from '../shared/contract.js'
-import { assetsDir, bookDir, booksRoot, chapterPath, coverPath, metaPath } from './paths.js'
+import { normalizeAuthor, normalizeTitle } from '../shared/contract.js'
+import type {
+  BookFormat,
+  BookSummary,
+  Chapter,
+  CoverKind,
+  EditedFields,
+  OutlineEntry,
+  ReadingProgress,
+} from '../shared/contract.js'
+import {
+  assetsDir,
+  bookDir,
+  booksRoot,
+  chapterPath,
+  legacyCoverPath,
+  metaPath,
+  sourceCoverPath,
+  uploadedCoverPath,
+} from './paths.js'
 
 /** Book ids are content hashes: hex, fixed length, and safe as a path segment. */
 const ID_PATTERN = /^[a-f0-9]{16,64}$/
@@ -35,8 +53,21 @@ export interface BookMeta {
   importedAt: string
   openedAt: string | null
   progress: ReadingProgress | null
-  /** The cover's file extension, or null when the book has none. */
-  coverExtension: string | null
+  /**
+   * The cover the source file declared, or null when it declared none.
+   *
+   * Both slots are kept even while one of them is out of effect: an upload hides
+   * the jacket rather than destroying it, so removing the upload gives the book
+   * its jacket back.
+   */
+  sourceCoverExtension: string | null
+  /** The cover the reader uploaded, or null when they have not replaced it. */
+  uploadedCoverExtension: string | null
+  /** ISO instant each slot was written, keyed the same way. */
+  sourceCoverUpdatedAt: string | null
+  uploadedCoverUpdatedAt: string | null
+  /** Which display fields the reader wrote, and when. */
+  editedAt: EditedFields
   outline: OutlineEntry[]
 }
 
@@ -72,6 +103,7 @@ async function readJson<T>(path: string): Promise<T | null> {
 
 /** Build the value the library grid consumes from stored metadata. */
 export function toSummary(meta: BookMeta): BookSummary {
+  const kind = coverKindOf(meta)
   return {
     id: meta.id,
     title: meta.title,
@@ -79,11 +111,16 @@ export function toSummary(meta: BookMeta): BookSummary {
     format: meta.format,
     chapterCount: meta.chapterCount,
     chars: meta.chars,
-    hasCover: meta.coverExtension !== null,
+    coverKind: kind,
+    coverUpdatedAt: kind === 'uploaded'
+      ? meta.uploadedCoverUpdatedAt
+      : kind === 'source' ? meta.sourceCoverUpdatedAt : null,
+    sourceCoverUpdatedAt: meta.sourceCoverUpdatedAt,
     importedAt: meta.importedAt,
     openedAt: meta.openedAt,
     progress: meta.progress,
     contentHash: meta.contentHash,
+    editedAt: meta.editedAt,
   }
 }
 
@@ -96,6 +133,11 @@ export function toSummary(meta: BookMeta): BookSummary {
  * idea can leave a `meta.json` there with other field names. Such a record is
  * treated as not a book rather than passed to the page, where a missing
  * `chapterCount` would render as a crash instead of as an absent book.
+ *
+ * The fields editing added are checked only when they are present, so a record
+ * written before they existed is still read; {@link normalizeMeta} then fills
+ * them in. Requiring them here instead would make every book imported by an
+ * earlier version disappear from the shelf on upgrade.
  */
 function isBookMeta(value: unknown, id: string): value is BookMeta {
   if (value === null || typeof value !== 'object') return false
@@ -108,6 +150,16 @@ function isBookMeta(value: unknown, id: string): value is BookMeta {
     && typeof meta.chars === 'number'
     && typeof meta.contentHash === 'string'
     && typeof meta.importedAt === 'string'
+    && coverField(meta.sourceCoverExtension)
+    && coverField(meta.uploadedCoverExtension)
+    && coverField(meta.sourceCoverUpdatedAt, false)
+    && coverField(meta.uploadedCoverUpdatedAt, false)
+    // The single-cover names this plugin wrote before covers had two slots. They
+    // are accepted so an existing library survives the upgrade, and moved to a
+    // slot by `normalizeMeta`.
+    && coverField(meta.coverExtension)
+    && coverField(meta.coverUpdatedAt, false)
+    && (meta.editedAt === undefined || (meta.editedAt !== null && typeof meta.editedAt === 'object'))
     && Array.isArray(meta.outline)
     && meta.outline.every((entry: unknown) => entry !== null && typeof entry === 'object'
       && Number.isInteger((entry as Record<string, unknown>).chapterIndex)
@@ -119,12 +171,128 @@ function isBookMeta(value: unknown, id: string): value is BookMeta {
       && typeof (meta.progress as Record<string, unknown>).offset === 'number'))
 }
 
+/** Whether a field is absent, null, or a string, which is what every cover field is. */
+function coverField(value: unknown, allowExtension = true): boolean {
+  if (value === undefined || value === null) return true
+  return typeof value === 'string' && (!allowExtension || /^\.[a-z0-9]{1,8}$/u.test(value))
+}
+
+/**
+ * Fill in the fields a record written by an earlier version does not carry.
+ *
+ * Two upgrades happen here, both in memory: the cover slot fields are defaulted
+ * to null on a record that predates them, and a record that carries the old
+ * single-cover pair is read as one slot or the other. Which slot depends on
+ * `editedAt.cover` — a record the reader had already edited was their upload;
+ * one they had not was the jacket its file declared. That distinction is the
+ * whole reason the field exists, and getting it backwards would turn every
+ * uploaded cover in an existing library into a source cover, which the reader
+ * could then no longer remove.
+ *
+ * The upgrade is written by whichever mutation next touches the book, rather
+ * than as a sweep over the library, which would have to run before the first
+ * paint and could fail on one unreadable book.
+ */
+function normalizeMeta(stored: BookMeta): BookMeta {
+  // Fields a newer record may not carry are read off the raw record rather than
+  // the typed one: the type says they are always present, which is exactly the
+  // assumption an upgrade cannot make.
+  const meta = stored as BookMeta & {
+    coverExtension?: string | null
+    coverUpdatedAt?: string | null
+    sourceCoverExtension?: string | null
+    uploadedCoverExtension?: string | null
+    sourceCoverUpdatedAt?: string | null
+    uploadedCoverUpdatedAt?: string | null
+  }
+  const editedAt = meta.editedAt !== null && typeof meta.editedAt === 'object' ? meta.editedAt : {}
+
+  const legacyExtension = meta.coverExtension ?? null
+  const legacyUpdatedAt = meta.coverUpdatedAt ?? (legacyExtension === null ? null : meta.importedAt)
+  // A record the reader had already edited was their upload; one they had not
+  // was the jacket its file declared.
+  const wasUploaded = editedAt.cover !== undefined
+
+  const { coverExtension: _extension, coverUpdatedAt: _updatedAt, ...rest } =
+    meta as unknown as Record<string, unknown>
+  return {
+    ...(rest as unknown as BookMeta),
+    editedAt,
+    sourceCoverExtension: meta.sourceCoverExtension ?? (wasUploaded ? null : legacyExtension),
+    uploadedCoverExtension: meta.uploadedCoverExtension ?? (wasUploaded ? legacyExtension : null),
+    sourceCoverUpdatedAt: meta.sourceCoverUpdatedAt ?? (wasUploaded ? null : legacyUpdatedAt),
+    uploadedCoverUpdatedAt: meta.uploadedCoverUpdatedAt ?? (wasUploaded ? legacyUpdatedAt : null),
+  }
+}
+
+/**
+ * Which cover a book draws, given both slots.
+ *
+ * The one place the precedence is written: an uploaded image wins over the
+ * jacket the file declared, and a book with neither draws the cloth board. The
+ * page reads the answer rather than re-deriving it, so the shelf, the reading
+ * view and the editor's preview cannot disagree.
+ */
+export function coverKindOf(meta: Pick<BookMeta, 'uploadedCoverExtension' | 'sourceCoverExtension'>): CoverKind {
+  if (meta.uploadedCoverExtension !== null) return 'uploaded'
+  if (meta.sourceCoverExtension !== null) return 'source'
+  return 'none'
+}
+
 /** Read one book's metadata, or null when its directory is gone or unreadable. */
 export async function readMeta(id: string): Promise<BookMeta | null> {
   if (!isBookId(id)) return null
   const meta = await readJson<unknown>(metaPath(id))
   if (!isBookMeta(meta, id)) return null
-  return meta
+  return normalizeMeta(meta)
+}
+
+/**
+ * The tail of each book's mutation queue, keyed by book id.
+ *
+ * A promise chain rather than a lock object: each caller appends its own work
+ * to the tail, and the entry is dropped once that work is the last one. The
+ * chains are per book, so two different books never wait on each other, and the
+ * map does not grow with every book ever opened.
+ */
+const metaQueues = new Map<string, Promise<unknown>>()
+
+/**
+ * Run one read-modify-write of a book's metadata with no other one interleaved.
+ *
+ * This is the only way `meta.json` is written for anything but a first import.
+ * Every mutation is read, changed and written back, so without this queue a
+ * progress update and an edit can each read the record before the other wrote
+ * it and the later write silently undoes the earlier one — the reader edits a
+ * title mid-chapter, turns a page, and the title reverts.
+ *
+ * The scope is this process. The library is a directory this plugin owns alone,
+ * so that is the whole of the concurrency there is.
+ *
+ * @param id - the book to lock.
+ * @param run - mutates the current metadata in place. It is written when `run`
+ *   settles, and its return value is passed through.
+ * @returns what `run` returned, or null when the book is gone.
+ */
+async function withMeta<T>(id: string, run: (meta: BookMeta) => T | Promise<T>): Promise<T | null> {
+  if (!isBookId(id)) return null
+  const previous = metaQueues.get(id) ?? Promise.resolve()
+  const work = previous.then(async () => {
+    const meta = await readMeta(id)
+    if (meta === null) return null
+    const result = await run(meta)
+    await writeFileAtomic(metaPath(id), JSON.stringify(meta))
+    return result
+  })
+  // The queue holds a settled-or-not promise that never rejects, so one failed
+  // mutation does not poison the next one's chain.
+  const guard = work.catch(() => null)
+  metaQueues.set(id, guard)
+  try {
+    return await work
+  } finally {
+    if (metaQueues.get(id) === guard) metaQueues.delete(id)
+  }
 }
 
 /**
@@ -160,8 +328,9 @@ export async function saveBook(
   if (cover !== null) {
     const directory = join(staging, 'assets')
     await mkdir(directory, { recursive: true })
-    await writeFile(join(directory, `cover${cover.extension}`), cover.data)
-    meta.coverExtension = cover.extension
+    await writeFile(join(directory, `cover-source${cover.extension}`), cover.data)
+    meta.sourceCoverExtension = cover.extension
+    meta.sourceCoverUpdatedAt = new Date().toISOString()
   }
 
   await writeFile(join(staging, 'meta.json'), JSON.stringify(meta), 'utf8')
@@ -242,14 +411,42 @@ export async function readAsset(id: string, name: string): Promise<Uint8Array | 
   }
 }
 
-/** Read one book's cover image, or null when it has none. */
-export async function readCover(id: string): Promise<{ data: Uint8Array; extension: string } | null> {
+/**
+ * Read the cover in effect, or null when the book has none.
+ *
+ * `kind` says which slot answered, because the editor needs to know whether the
+ * image it is looking at is one the reader may remove. It is not a second
+ * question to the metadata: one read of the record decides both.
+ */
+export async function readCover(
+  id: string,
+  slot?: CoverKind,
+): Promise<{ data: Uint8Array; extension: string; kind: CoverKind } | null> {
   const meta = await readMeta(id)
-  if (meta === null || meta.coverExtension === null) return null
+  if (meta === null) return null
+  // A caller may ask for one slot by name: the editor previews the jacket a
+  // removal would fall back to, which is not the image in effect yet.
+  const kind = slot ?? coverKindOf(meta)
+  if (kind === 'none') return null
+  const extension = kind === 'uploaded' ? meta.uploadedCoverExtension : meta.sourceCoverExtension
+  if (extension === null) return null
+  const path = kind === 'uploaded' ? uploadedCoverPath(id, extension) : sourceCoverPath(id, extension)
   try {
-    return { data: await readFile(coverPath(id, meta.coverExtension)), extension: meta.coverExtension }
+    return { data: await readFile(path), extension, kind }
   } catch {
-    return null
+    // A library written before covers had two slots keeps its single file under
+    // the old name. It is moved into the slot the record implies on the first
+    // read that needs the bytes, rather than by a sweep at startup: a cover is
+    // only read when the page draws it, so the move costs nothing on a shelf the
+    // reader never scrolls to.
+    try {
+      const legacy = legacyCoverPath(id, extension)
+      const data = await readFile(legacy)
+      await rename(legacy, path).catch(() => {})
+      return { data, extension, kind }
+    } catch {
+      return null
+    }
   }
 }
 
@@ -262,6 +459,122 @@ export async function removeBook(id: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * Replace what one book is called, who it is by, or both.
+ *
+ * This is a display change and nothing more: the id, the content hash, the
+ * chapters and the reading position are untouched, so a book renamed on the
+ * shelf is still the same book, still at the page it was left on, and still
+ * the copy a re-import of its bytes finds. `editedAt` records that the reader
+ * wrote the value, which is what makes the change distinguishable from the
+ * metadata the parser produced.
+ *
+ * A title may not become empty — a nameless card is not a book — but an author
+ * may, because Markdown and plain text never had one.
+ *
+ * @param id - the book to edit.
+ * @param change - the fields to set. An absent field is left alone.
+ * @returns the book as it now reads, or null when it is gone.
+ */
+export async function editMeta(
+  id: string,
+  change: { title?: string; author?: string },
+): Promise<BookSummary | null> {
+  const title = change.title === undefined ? undefined : normalizeTitle(change.title)
+  const author = change.author === undefined ? undefined : normalizeAuthor(change.author)
+  if (title !== undefined && title === '') return null
+  return withMeta(id, (meta) => {
+    const now = new Date().toISOString()
+    if (title !== undefined) {
+      meta.title = title
+      meta.editedAt = { ...meta.editedAt, title: now }
+    }
+    if (author !== undefined) {
+      meta.author = author
+      meta.editedAt = { ...meta.editedAt, author: now }
+    }
+    return toSummary(meta)
+  })
+}
+
+/**
+ * Store a cover the reader picked, which from then on is the book's face.
+ *
+ * The three steps are ordered for what a crash between them leaves behind:
+ *
+ * 1. the new bytes land under a temporary name inside `assets/` and are renamed
+ *    into place — a cover the metadata has not named yet, so an interruption
+ *    here leaves the previous answer intact;
+ * 2. the metadata is repointed under the book's lock, which is the instant the
+ *    change becomes visible;
+ * 3. only then is the older *upload* removed, and only when the extension
+ *    changed. Removing first would leave a window where the metadata named a
+ *    file that was gone, which the grid draws as a broken cover.
+ *
+ * The jacket the source file declared is never touched: an upload overrides it
+ * rather than replacing it, so removing the upload later gives the book its
+ * artwork back.
+ *
+ * @param id - the book whose cover is being replaced.
+ * @param image - the bytes, and the extension the Host sniffed them to.
+ * @returns the book as it now reads, or null when it is gone.
+ */
+export async function replaceCover(
+  id: string,
+  image: { data: Uint8Array; extension: string },
+): Promise<BookSummary | null> {
+  if (!isBookId(id)) return null
+  if (!(await bookExists(id))) return null
+
+  const directory = assetsDir(id)
+  await mkdir(directory, { recursive: true })
+  const target = uploadedCoverPath(id, image.extension)
+  const temporary = join(directory, `.cover-${Date.now().toString(36)}.tmp`)
+  await writeFile(temporary, image.data)
+  await rename(temporary, target)
+
+  const previousExtension = (await readMeta(id))?.uploadedCoverExtension ?? null
+  const summary = await withMeta(id, (meta) => {
+    meta.uploadedCoverExtension = image.extension
+    meta.uploadedCoverUpdatedAt = new Date().toISOString()
+    meta.editedAt = { ...meta.editedAt, cover: meta.uploadedCoverUpdatedAt }
+    return toSummary(meta)
+  })
+
+  if (summary !== null && previousExtension !== null && previousExtension !== image.extension) {
+    await rm(uploadedCoverPath(id, previousExtension), { force: true })
+  }
+  return summary
+}
+
+/**
+ * Drop the cover the reader uploaded, falling back to the one the book came
+ * with — or to the cloth board when it came with none.
+ *
+ * This is the precedence in action: the metadata is repointed first and the
+ * file removed after, for the reason {@link replaceCover} gives. The source
+ * jacket is left alone, which is what makes the fallback visible immediately
+ * rather than only after a re-import.
+ *
+ * @param id - the book to strip.
+ * @returns the book as it now reads, or null when it is gone.
+ */
+export async function removeCover(id: string): Promise<BookSummary | null> {
+  if (!isBookId(id)) return null
+  const previousExtension = (await readMeta(id))?.uploadedCoverExtension ?? null
+  const summary = await withMeta(id, (meta) => {
+    meta.uploadedCoverExtension = null
+    meta.uploadedCoverUpdatedAt = null
+    const { cover: _dropped, ...rest } = meta.editedAt
+    meta.editedAt = rest
+    return toSummary(meta)
+  })
+  if (summary !== null && previousExtension !== null) {
+    await rm(uploadedCoverPath(id, previousExtension), { force: true })
+  }
+  return summary
 }
 
 /** A progress write that has not landed yet, kept so disposal can flush it. */
@@ -277,11 +590,10 @@ const PROGRESS_DEBOUNCE_MS = 1500
  * per open, and the grid's ordering depends on it.
  */
 export async function markOpened(id: string): Promise<BookSummary | null> {
-  const meta = await readMeta(id)
-  if (meta === null) return null
-  meta.openedAt = new Date().toISOString()
-  await writeFileAtomic(metaPath(id), JSON.stringify(meta))
-  return toSummary(meta)
+  return withMeta(id, (meta) => {
+    meta.openedAt = new Date().toISOString()
+    return toSummary(meta)
+  })
 }
 
 /**
@@ -306,16 +618,15 @@ export function scheduleProgress(id: string, progress: ReadingProgress): void {
 
 /** Write one position now. */
 export async function writeProgress(id: string, progress: ReadingProgress): Promise<BookSummary | null> {
-  const meta = await readMeta(id)
-  if (meta === null) return null
-  // A position past the end of the book is a stale write from a chapter that
-  // has since been replaced; drop it rather than storing a position that no
-  // longer exists.
-  if (progress.chapterIndex < 0 || progress.chapterIndex >= meta.chapterCount) return null
-  meta.progress = { chapterIndex: progress.chapterIndex, offset: Math.max(0, Math.trunc(progress.offset)) }
-  meta.openedAt = new Date().toISOString()
-  await writeFileAtomic(metaPath(id), JSON.stringify(meta))
-  return toSummary(meta)
+  return withMeta(id, (meta) => {
+    // A position past the end of the book is a stale write from a chapter that
+    // has since been replaced; drop it rather than storing a position that no
+    // longer exists.
+    if (progress.chapterIndex < 0 || progress.chapterIndex >= meta.chapterCount) return null
+    meta.progress = { chapterIndex: progress.chapterIndex, offset: Math.max(0, Math.trunc(progress.offset)) }
+    meta.openedAt = new Date().toISOString()
+    return toSummary(meta)
+  })
 }
 
 /**

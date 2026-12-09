@@ -12,8 +12,11 @@
 
 import {
   API_PATHS,
+  MAX_COVER_BYTES,
   type BookSummary,
   type Chapter,
+  type CoverPayload,
+  type EditPayload,
   type ImportPayload,
   type ImportResult,
   type LibraryPayload,
@@ -113,14 +116,104 @@ export function saveProgress(bookId: string, chapterIndex: number, offset: numbe
   return postJson<ProgressPayload>(API_PATHS.progress, { bookId, chapterIndex, offset })
 }
 
+/**
+ * Change a book's title, author, or both.
+ *
+ * @param bookId - the book to edit.
+ * @param change - the fields to write; an absent one is left as it is.
+ */
+export function editBook(
+  bookId: string,
+  change: { title?: string; author?: string },
+): Promise<Answer<EditPayload>> {
+  return postJson<EditPayload>(API_PATHS.edit, { bookId, ...change })
+}
+
+/** Remove a book's cover image. */
+export function removeBookCover(bookId: string): Promise<Answer<EditPayload>> {
+  return postJson<EditPayload>(API_PATHS.edit, { bookId, removeCover: true })
+}
+
+/**
+ * Replace a book's cover.
+ *
+ * The image is sent as the body rather than base64 inside JSON, the same way an
+ * import is: the bytes are already in the page, and encoding them would grow
+ * the request by a third and block the page while it did.
+ *
+ * An oversized pick is refused here rather than sent and refused by the Host:
+ * a request whose body can only be rejected wastes the upload it took.
+ *
+ * @param bookId - the book whose cover is being replaced.
+ * @param file - the image the reader picked.
+ */
+export async function uploadCover(bookId: string, file: File): Promise<Answer<CoverPayload>> {
+  if (file.size > MAX_COVER_BYTES) {
+    return { ok: false, error: `The image is larger than ${Math.round(MAX_COVER_BYTES / 1024 / 1024)} MB.` }
+  }
+  const url = `${API_PATHS.cover}?bookId=${encodeURIComponent(bookId)}`
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+      credentials: 'same-origin',
+    })
+    const payload: unknown = await response.json().catch(() => null)
+    if (payload === null || typeof payload !== 'object') {
+      return { ok: false, error: `HTTP ${response.status}` }
+    }
+    return payload as Answer<CoverPayload>
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /** Remove one book from the library. */
 export function deleteBook(bookId: string): Promise<Answer<{ ok: true }>> {
   return postJson(API_PATHS.remove, { bookId })
 }
 
-/** The address of a book's cover image. */
-export function coverUrl(bookId: string): string {
-  return `${API_PATHS.cover}?bookId=${encodeURIComponent(bookId)}`
+/**
+ * The address of a book's cover image.
+ *
+ * Both the slot and its version are required, not defaulted: a summary from a
+ * Host that predates this shape carries neither, and an `undefined` version
+ * would otherwise render as `v=undefined` — an address that answers nothing and
+ * draws as a broken image rather than as the book's cloth board.
+ *
+ * A summary with no `coverKind` at all comes from such a Host, and is answered
+ * the old way instead of being treated as "no cover": the bytes are still there
+ * under the old name, and the address without a version is the one that Host
+ * serves. It renders unversioned, which is the cache behaviour that Host had
+ * anyway. Once it is restarted the modern path takes over.
+ *
+ * @param book - the book, whose `coverKind` says whether there is one and whose
+ *   `coverUpdatedAt` versions the address.
+ * @param prefer - the slot to address. The default is the one in effect; the
+ *   editor asks for the source jacket while previewing a removal.
+ * @returns the URL, or null when that slot holds no image.
+ */
+export function coverUrl(book: BookSummary, prefer?: 'source'): string | null {
+  const kind = prefer === 'source' ? 'source' : book.coverKind
+  const id = `bookId=${encodeURIComponent(book.id)}`
+
+  if (kind === 'uploaded' || kind === 'source') {
+    const version = kind === 'source' ? book.sourceCoverUpdatedAt : book.coverUpdatedAt
+    if (typeof version !== 'string' || version === '') return null
+    // The slot is named rather than inferred, because a book can have an upload
+    // out of effect (the preview case) and the two slots are different files.
+    const slot = kind === 'source' ? '&slot=source' : ''
+    return `${API_PATHS.cover}?${id}${slot}&v=${encodeURIComponent(version)}`
+  }
+
+  // No slot at all: either a book with no cover, or a Host older than this shape.
+  // The old summary answers with `hasCover`, and its image is unversioned.
+  const legacy = (book as BookSummary & { hasCover?: boolean }).hasCover
+  if (kind === undefined && legacy === true && prefer !== 'source') {
+    return `${API_PATHS.cover}?${id}`
+  }
+  return null
 }
 
 /** The address of one stored image inside a book. */

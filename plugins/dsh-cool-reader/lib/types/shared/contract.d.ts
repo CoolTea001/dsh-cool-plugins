@@ -1,0 +1,281 @@
+/**
+ * The wire contract shared by both halves of dsh-cool-reader.
+ *
+ * The Host owns every durable value: the library index, the normalized chapters,
+ * and the images a chapter references. The browser half only ever sees these
+ * detached records, so this module is the one place a field may be added without
+ * the two sides drifting.
+ *
+ * The one idea worth stating here, because both halves depend on it: a book is
+ * identified by its `contentHash`, and a position inside it is a character
+ * offset into `Chapter.text`. Every feature that has to remember "where" —
+ * progress, bookmarks, and later annotations and AI citations — speaks those two
+ * values and nothing else.
+ */
+/** The formats this version can import. */
+export type BookFormat = 'epub' | 'markdown' | 'text';
+/** One book as the library grid needs it: everything except its chapters. */
+export interface BookSummary {
+    /** Stable id derived from the content hash; the directory name on disk. */
+    id: string;
+    /** Display title. */
+    title: string;
+    /** Author, when the source names one. */
+    author: string;
+    /** Which parser produced this book. */
+    format: BookFormat;
+    /** Number of chapters, also the length of the outline. */
+    chapterCount: number;
+    /** Total characters of normalized text across every chapter. */
+    chars: number;
+    /**
+     * Which cover the card draws.
+     *
+     * A book has up to three faces, in this order: the one the reader uploaded,
+     * the one its own metadata carried, and the cloth board drawn for a book with
+     * neither. The order lives in the Host — the page only asks what won — so the
+     * shelf and the reading view cannot disagree about which image is showing.
+     */
+    coverKind: CoverKind;
+    /**
+     * ISO instant the cover in effect was written, or null with no stored cover.
+     *
+     * It is a version rather than a flag because a cover can be replaced: the
+     * bytes behind one URL change, and a browser told to cache them for a year
+     * would keep showing the old artwork. The cover's address carries this value,
+     * so a new cover is a new URL and the immutable cache stays correct.
+     */
+    coverUpdatedAt: string | null;
+    /**
+     * ISO instant the book's *own* cover was written, or null when it has none.
+     *
+     * The editor needs it while a reader is deciding: removing their upload falls
+     * back to this image, and the preview has to show the artwork that will appear
+     * rather than the board that would appear if the book had no cover at all.
+     */
+    sourceCoverUpdatedAt: string | null;
+    /** ISO instant the book was imported. */
+    importedAt: string;
+    /** ISO instant the book was last opened, or null when never opened. */
+    openedAt: string | null;
+    /** Saved position; null for a book that has never been opened. */
+    progress: ReadingProgress | null;
+    /**
+     * The hash of the source bytes. Re-importing identical bytes is refused as a
+     * duplicate, and a changed hash is a different book rather than an update.
+     */
+    contentHash: string;
+    /**
+     * Which fields the reader has written, as ISO instants.
+     *
+     * Editing changes what the shelf shows, never the book's identity: the id, the
+     * content hash and the reading position all stay. These marks are what let the
+     * library say a title was corrected by hand, and what would let a re-import
+     * decide whether to keep the reader's wording over the file's.
+     */
+    editedAt: EditedFields;
+}
+/** Which of a book's three faces the shelf draws. */
+export type CoverKind = 
+/** An image the reader uploaded, which wins over everything the book carried. */
+'uploaded'
+/** The cover the source file declared, kept even after an upload replaces it. */
+ | 'source'
+/** Nothing to draw: the card falls back to the cloth board. */
+ | 'none';
+/** Which of a book's display fields the reader has overridden, and when. */
+export interface EditedFields {
+    title?: string;
+    author?: string;
+    cover?: string;
+}
+/** A position in a book, independent of font size, window width and mode. */
+export interface ReadingProgress {
+    /** Index into the book's outline. */
+    chapterIndex: number;
+    /** Character offset into that chapter's `text`. */
+    offset: number;
+}
+/** One entry in the table of contents. */
+export interface OutlineEntry {
+    /** Index of the chapter this entry points at. */
+    chapterIndex: number;
+    /** Display text. */
+    title: string;
+    /** Nesting depth, 0 for a top-level entry. */
+    depth: number;
+}
+/** One chapter, already normalized by the Host. */
+export interface Chapter {
+    /** Index into the book's outline. */
+    index: number;
+    /** Chapter title, from the TOC item or the first heading. */
+    title: string;
+    /** Sanitized HTML the reading view renders as-is. */
+    html: string;
+    /**
+     * The text a reader would see, in reading order. Every offset a bookmark or
+     * annotation stores is an index into this string.
+     */
+    text: string;
+    /** Character count of `text`, repeated so a caller need not measure. */
+    chars: number;
+}
+/** One chapter plus what the view needs to draw around it. */
+export interface ChapterPayload {
+    chapter: Chapter;
+    /** Total chapters, so the view can say "3 of 12" without a second read. */
+    chapterCount: number;
+    /** Title of the previous and next chapter, or null at either end. */
+    previous: string | null;
+    next: string | null;
+}
+/** The failure shape every route shares. */
+export interface Failure {
+    ok: false;
+    error: string;
+}
+/** The library answer. */
+export interface LibraryPayload {
+    ok: true;
+    books: BookSummary[];
+}
+/** One book's metadata and outline. */
+export interface OpenPayload {
+    ok: true;
+    book: BookSummary;
+    outline: OutlineEntry[];
+}
+/** The chapter answer. */
+export interface ReadChapterPayload {
+    ok: true;
+    chapter: Chapter;
+    chapterCount: number;
+    previous: string | null;
+    next: string | null;
+}
+/** The result of importing one file. */
+export interface ImportResult {
+    /** Original file name, for the per-file row. */
+    name: string;
+    /** What happened to this file. */
+    status: 'added' | 'duplicate' | 'failed';
+    /** The stored book, when it was added. */
+    book?: BookSummary;
+    /** The existing book, when the bytes were already in the library. */
+    existing?: BookSummary;
+    /** Why it failed, when it did. */
+    error?: string;
+}
+/** The import answer: one result per file, never a whole-batch failure. */
+export interface ImportPayload {
+    ok: true;
+    results: ImportResult[];
+}
+/** The progress write answer. */
+export interface ProgressPayload {
+    ok: true;
+    book: BookSummary;
+}
+/** The answer to an edit: the book as it now reads on the shelf. */
+export interface EditPayload {
+    ok: true;
+    book: BookSummary;
+}
+/** The answer to a cover change. */
+export interface CoverPayload {
+    ok: true;
+    book: BookSummary;
+}
+/** What one edit request may change. An absent field is left as it is. */
+export interface EditRequest {
+    bookId: string;
+    /** The new title, already normalized by {@link normalizeTitle}. */
+    title?: string;
+    /** The new author, already normalized by {@link normalizeAuthor}. */
+    author?: string;
+    /** Remove the stored cover. Mutually exclusive with an uploaded one. */
+    removeCover?: boolean;
+}
+/** The delete answer. */
+export interface DeletePayload {
+    ok: true;
+}
+/** Every route below this prefix is owned by this plugin. */
+export declare const API_PREFIX = "/dsh-cool-reader/api";
+/** Route paths, kept in one place so both halves address the same surface. */
+export declare const API_PATHS: {
+    readonly library: "/dsh-cool-reader/api/library";
+    readonly import: "/dsh-cool-reader/api/import";
+    readonly open: "/dsh-cool-reader/api/open";
+    readonly chapter: "/dsh-cool-reader/api/chapter";
+    readonly progress: "/dsh-cool-reader/api/progress";
+    readonly edit: "/dsh-cool-reader/api/edit";
+    readonly remove: "/dsh-cool-reader/api/delete";
+    readonly cover: "/dsh-cool-reader/api/cover";
+    readonly asset: "/dsh-cool-reader/api/asset";
+};
+/** Suffixes this version accepts, mapped to the parser each one uses. */
+export declare const FORMAT_OF_SUFFIX: Readonly<Record<string, BookFormat>>;
+/**
+ * Largest source file accepted, in bytes.
+ *
+ * A 30 MB EPUB is a large trade book with images; past this the import is
+ * refused with its own message rather than filling the disk.
+ */
+export declare const MAX_SOURCE_BYTES: number;
+/**
+ * Longest title an edit may store, in characters.
+ *
+ * A shelf card clamps to two lines and the cover to four, so this is not a
+ * layout limit — it is a limit on what a title can be. 200 covers a long
+ * subtitle with its edition note; past it the field was almost certainly
+ * pasted a paragraph.
+ */
+export declare const MAX_TITLE_CHARS = 200;
+/**
+ * Longest author an edit may store, in characters.
+ *
+ * Shorter than the title because a byline is a name, at most with a
+ * nationality prefix and a list of co-authors. A book without an author is
+ * allowed: Markdown and plain text carry no metadata, and forcing one in would
+ * be inventing a fact.
+ */
+export declare const MAX_AUTHOR_CHARS = 120;
+/**
+ * Largest cover image an edit may upload, in bytes.
+ *
+ * A jacket at print resolution is a few megabytes; 8 MB is a generous 1600px
+ * JPEG and still small enough that a mistaken pick is refused before it is
+ * buffered in full rather than after.
+ */
+export declare const MAX_COVER_BYTES: number;
+/**
+ * The image suffixes a cover may be stored under.
+ *
+ * SVG is deliberately absent. A cover is served from this origin, and an SVG is
+ * a document that can carry script; the asset route already sends a
+ * script-blocking `content-security-policy`, but a format the Host never has to
+ * defend against is better than one it does.
+ */
+export declare const COVER_EXTENSIONS: readonly string[];
+/**
+ * Fold a title into the one line a shelf card draws.
+ *
+ * Shared rather than written twice so the dialog's instant feedback and the
+ * Host's own check cannot disagree about what was saved: a line break pasted
+ * from a shop page, a run of spaces, and a title that is only whitespace are
+ * the same question on both sides.
+ *
+ * @param raw - what the field held.
+ * @returns the title to store, which may be empty when nothing usable remains.
+ */
+export declare function normalizeTitle(raw: string): string;
+/**
+ * Fold an author into the one line a byline draws.
+ *
+ * @param raw - what the field held.
+ * @returns the byline to store; empty is a book whose author is unknown.
+ */
+export declare function normalizeAuthor(raw: string): string;
+//# sourceMappingURL=contract.d.ts.map

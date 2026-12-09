@@ -96,7 +96,14 @@ export async function importBook(fileName: string, bytes: Uint8Array): Promise<I
         importedAt: new Date().toISOString(),
         openedAt: null,
         progress: null,
-        coverExtension: null,
+        // Both slots start empty: `saveBook` fills the source one when the file
+        // declared a cover, and the uploaded one stays empty until a reader
+        // replaces what the book came with.
+        sourceCoverExtension: null,
+        uploadedCoverExtension: null,
+        sourceCoverUpdatedAt: null,
+        uploadedCoverUpdatedAt: null,
+        editedAt: {},
         outline: parsed.outline,
       },
       chapters,

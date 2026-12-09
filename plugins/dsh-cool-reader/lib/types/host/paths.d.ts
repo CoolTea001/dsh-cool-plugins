@@ -1,0 +1,42 @@
+/**
+ * Where dsh-cool-reader keeps its data.
+ *
+ * `$DSH_HOME/cool-reader/books`, the same convention the other cool plugins use,
+ * with `DSH_HOME` winning and `~/.dsh` as the fallback. One directory per book,
+ * named by its content hash, so two imports of the same bytes cannot disagree
+ * about where the book lives.
+ */
+/** The harness home, resolved the way the rest of DSH resolves it. */
+export declare function harnessHome(): string;
+/** Root of this plugin's data. */
+export declare function dataRoot(): string;
+/** The directory holding one subdirectory per book. */
+export declare function booksRoot(): string;
+/** One book's directory. */
+export declare function bookDir(id: string): string;
+/** One book's metadata document. */
+export declare function metaPath(id: string): string;
+/** One chapter's document, named by its zero-padded index. */
+export declare function chapterPath(id: string, index: number): string;
+/** The directory holding a book's stored images. */
+export declare function assetsDir(id: string): string;
+/**
+ * The cover the source file declared.
+ *
+ * It is kept under its own name even after the reader uploads one, because the
+ * reader's own image is an override rather than a replacement: removing the
+ * upload must give the book its jacket back, and a book that lost its jacket to
+ * a discarded experiment would have no way to recover it (re-importing the file
+ * is refused as a duplicate).
+ */
+export declare function sourceCoverPath(id: string, extension: string): string;
+/** The cover the reader uploaded, which wins over the source's while it exists. */
+export declare function uploadedCoverPath(id: string, extension: string): string;
+/**
+ * The single-cover name written before covers had two slots.
+ *
+ * Read only by the migration in `library.ts`, which moves such a file to the
+ * slot its record implies; nothing writes it any more.
+ */
+export declare function legacyCoverPath(id: string, extension: string): string;
+//# sourceMappingURL=paths.d.ts.map
