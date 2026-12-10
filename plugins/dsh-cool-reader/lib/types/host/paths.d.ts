@@ -18,6 +18,14 @@ export declare function bookDir(id: string): string;
 export declare function metaPath(id: string): string;
 /** One chapter's document, named by its zero-padded index. */
 export declare function chapterPath(id: string, index: number): string;
+/**
+ * One book's notes.
+ *
+ * Inside the book's own directory rather than in a store of its own, so that
+ * removing a book removes what was written in it: a note whose passage no
+ * longer exists is a row that can only report its own uselessness.
+ */
+export declare function notesPath(id: string): string;
 /** The directory holding a book's stored images. */
 export declare function assetsDir(id: string): string;
 /**

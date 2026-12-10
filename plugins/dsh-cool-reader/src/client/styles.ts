@@ -58,7 +58,28 @@ const READER_CSS = [
   // later anchored to the edge cannot disagree about the arc.
   // The fallback cover's book face is declared here with the rest of the tokens:
   // it is a stack of system serifs, so a shelf of covers costs no font request.
-  `.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+  //
+  // `--dsh-cr-mark` is the ink a note is drawn in. It is a variable rather than
+  // a literal in the `::highlight()` rules for one reason: those rules cannot be
+  // scoped by an ancestor. A highlight is painted against the document, so
+  // `html.ct-bg-on ::highlight(...)` matches nothing — measured, not assumed —
+  // and the wallpaper case has to be expressed as a value the `html` marker
+  // changes rather than as a selector it gates.
+  `.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+  // `dsh-cool-theme` marks a document whose appearance carries a wallpaper with
+  // `ct-bg-on`. The reading surface is transparent, so on such a page a note's
+  // line is drawn over a photograph: the accent colour measures about 1:1
+  // against a mid-grey one, which is invisible. The prose's own ink is the one
+  // colour known to contrast with what the text itself sits on, so a wallpaper
+  // puts the line back to it.
+  //
+  // The selector is two classes deep on purpose. A bare `html.ct-bg-on` rule
+  // loses to the `.dsh-cr-root` declaration above: both set the same property
+  // and the root rule is more specific *and* closer in the tree, so the line
+  // stayed accent-coloured on a wallpaper — measured, not assumed. Matching the
+  // root's own class under the marker outranks it while still being one
+  // declaration.
+  'html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor}',
 
   // 2. Library.
 
@@ -214,26 +235,22 @@ const READER_CSS = [
   `.${READER_ROOT_CLASS} .dsh-cr-page-title{margin:0;font-size:30px;line-height:1.2;font-weight:650;letter-spacing:-.02em;color:var(--dsw-alias-label-primary)}`,
   `.${READER_ROOT_CLASS} .dsh-cr-page-sub{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}`,
 
-  // Search and import share one row: the field absorbs the width, the button
-  // keeps its own, and they wrap only when the pane is too narrow for both.
-  //
-  // Both controls are the shell's own — `Input` and `Button` from
-  // `@dsh-cool/ui` — so their radius, fill, focus ring and disabled state are the
-  // product's rather than this page's. What is left here is placement, plus the
-  // one measurement the two controls disagree about: `Input`'s frame is a fixed
-  // 32px with no size prop, while a default `Button` is 36px. Left alone the row
-  // mismatches by 4px, so the field is set to the button's height and the button
-  // keeps its own. One rule, one control, and the button's press, hover and
-  // disabled states stay entirely the shell's.
   `.${READER_ROOT_CLASS} .dsh-cr-toolbar{display:flex;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap}`,
+  // The two actions travel as one box: `space-between`-style spreading is not
+  // wanted here — the field takes whatever the row has left — but the pair must
+  // wrap together, and as loose children of a wrapping flex row one of them
+  // could drop to a line of its own while the other stayed beside the field.
+  `.${READER_ROOT_CLASS} .dsh-cr-toolbar-actions{display:flex;align-items:center;gap:10px;margin-left:auto}`,
   // The field's frame belongs to `Input`; this box only gives it the toolbar's
   // flexible width. There is no clear affordance: the field is the shell's own
   // control, and a reader who wants it empty selects the text or presses Escape.
   `.${READER_ROOT_CLASS} .dsh-cr-search{display:flex;align-items:center;flex:1 1 260px;min-width:0}`,
   // 36px is the shell `Button`'s default height, which is what the field is being
-  // matched to. `box-sizing` is already `border-box` on the shell's frame, so the
-  // value is the outer height and the border costs nothing.
-  `.${READER_ROOT_CLASS} .dsh-cr-search-field{display:flex;width:100%;flex:1 1 auto;min-width:0;height:36px}`,
+  // matched to. `box-sizing` is set here rather than inherited: the shell's field
+  // frame is `content-box`, so 36px plus its 0.5px borders rendered 37px — a
+  // pixel taller than the button and half a pixel proud of it in a centred row.
+  // Measured, which is why the property is not left to a global reset.
+  `.${READER_ROOT_CLASS} .dsh-cr-search-field{box-sizing:border-box;display:flex;width:100%;flex:1 1 auto;min-width:0;height:36px}`,
   // The browser's own cancel button would sit inside the shell's frame with a
   // radius and colour of its own, so it is suppressed rather than restyled.
   `.${READER_ROOT_CLASS} .dsh-cr-search-field input::-webkit-search-cancel-button,`,
@@ -522,7 +539,245 @@ const READER_CSS = [
   // drawing a shape.
   `.${READER_ROOT_CLASS} .dsh-cr-toc-entry[data-current]{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong);font-weight:500}`,
 
-  // 8. Narrow panes: the dock tightens instead of wrapping, because a capsule
+  // 8. Notes: the bar over a selection, the sheet it opens, the lines in the
+  // prose, and the page that lists everything written.
+  //
+  // The bar is the dock's dark capsule in miniature: it floats over the same
+  // wallpaper-backed prose, so a surface that inherited the page's brightness
+  // would vanish against half the backgrounds a preset can paint. Reusing the
+  // dock's own ink variables is what keeps the two from drifting apart.
+  `.${READER_ROOT_CLASS} .dsh-cr-selbar{position:absolute;z-index:8;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:4px;border-radius:999px;background:var(--dsh-cr-dock-fill);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:0 10px 26px color-mix(in srgb,#000 40%,transparent),0 1px 4px color-mix(in srgb,#000 26%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent);color:var(--dsh-cr-dock-ink)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-selbar-btn{flex:none;padding:5px 11px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:12.5px;line-height:1.35;white-space:nowrap;cursor:pointer;transition:background-color .12s ease,color .12s ease}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-selbar-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-selbar-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:-2px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-selbar-sep{flex:none;width:1px;height:14px;background:var(--dsh-cr-dock-line)}`,
+
+  // The scrim under the card. It sits above the bar and below the card, so an
+  // open card is the only thing in the pane that can be clicked: the dock, the
+  // passage and the selection bar are all behind it. Its colour is the shell's
+  // own mask token, so it follows the light or dark appearance rather than
+  // naming a wash of its own, and it is thin enough that the prose the card
+  // quotes stays legible behind it.
+  `.${READER_ROOT_CLASS} .dsh-cr-scrim{position:absolute;inset:0;z-index:8;background:var(--dsw-alias-bg-mask-1);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);cursor:default}`,
+
+  // The sheet is opaque where the bar is translucent: it holds a passage and a
+  // text field to type into, and half a paragraph showing through either is not
+  // a surface a reader can write on.
+  `.${READER_ROOT_CLASS} .dsh-cr-note{position:absolute;z-index:9;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;max-height:min(60%,420px);padding:14px;border-radius:14px;background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2),0 0 0 1px var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);overflow:auto;overscroll-behavior:contain}`,
+  // The card takes focus on open so Escape and Tab work, but it is not a
+  // control: a focus ring around the whole sheet read as a second, heavier
+  // border, so the card deliberately draws none. The two buttons inside it keep
+  // the shell's own focus treatment.
+  `.${READER_ROOT_CLASS} .dsh-cr-note:focus-visible{outline:none}`,
+  // The passage, marked by a rule rather than by a coloured plate: the same
+  // quotation appears on the notes page, where a tint would compete with the
+  // kind's own capsule.
+  //
+  // It never shrinks. The card is a flex column with a height cap, so whatever
+  // can shrink will: the quotation is the one part of the card that says what
+  // the thought is about, and a long body used to squeeze it to a single clipped
+  // line. Four lines is the cap, held by the clamp rather than by the layout.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-quote{flex:none;margin:0;padding:0 0 0 10px;border-left:2px solid var(--dsw-alias-border-l2);font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}`,
+  // The "my thought" line: the label on the left, and the one action that
+  // changes the note on the right.
+  //
+  // The two are a heading and its text, so they are separated on both channels a
+  // reader reads a hierarchy through: the label is the card's primary ink at
+  // 13px, the body one step down the neutral ramp at 12px — a full point and one
+  // neutral step, which is the smallest pair that still reads as a hierarchy
+  // rather than as two sizes a reader has to measure. Uppercasing the
+  // label was tried and removed — it changes nothing in Chinese, and in English
+  // it sets "MY THOUGHT" as a shout beside a quoted passage. A bare mark has no
+  // body, and says so in the caption ink, italic, so that "nothing written yet"
+  // cannot be mistaken for words the reader actually wrote.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-head{display:flex;align-items:center;gap:8px;flex:none;min-height:28px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-label-name{flex:none;font-size:13px;font-weight:500;line-height:20px;letter-spacing:.02em;color:var(--dsw-alias-label-primary)}`,
+  // The body is the card's only flexible part, and it is the one that gives way
+  // to a long thought: `min-height:0` is what lets a flex item shrink past its
+  // content and scroll, which is how the quotation above it, the label and the
+  // two actions below it keep their height.
+  //
+  // It still keeps two lines. Without that floor a pane short enough to leave the
+  // body four pixels drew a sliver of text under the quotation, which reads as a
+  // rendering fault rather than as a scrollable region; below two lines the card
+  // itself scrolls instead, which `overflow` on the card is for.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-empty{flex:none;margin:0;font-size:12px;line-height:1.6;font-style:italic;color:var(--dsw-alias-label-caption)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-body{flex:1 1 auto;min-height:3.4em;margin:0;font-size:12px;line-height:1.7;color:var(--dsw-alias-label-secondary);overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}`,
+  // The field is the body being edited, so it takes the body's own type: at the
+  // read font size a saved note and the same note open in the field would sit at
+  // two sizes, and the text would appear to jump when the reader starts typing.
+  //
+  // It is the same flexible part of the card the body is, and for the same
+  // reason: a field shorter than its text is the one thing a reader can scroll,
+  // and `min-height:0` is what lets it give way instead of pushing the actions
+  // off the card.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-field{flex:1 1 auto;min-height:96px;box-sizing:border-box;width:100%;max-height:220px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.7;resize:vertical}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-field:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-problem{margin:0;padding:7px 9px;border-radius:6px;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;padding-top:2px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-spacer{flex:1 1 auto}`,
+  // Everything in the card that changes the note is a word, not a button: write
+  // and edit, save and cancel, delete. The card is a reading surface that
+  // happens to be editable, and a row of filled controls over the passage turns
+  // it into a form. The tone is what tells them apart — brand for the action
+  // that commits, the prose's own ink for the one that backs out, the error
+  // colour for the destructive one — and underlining on hover is the only extra
+  // affordance any of them gets. Close stays the shell's outline `Button`, the
+  // single control that dismisses the card.
+  `.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text{padding:0 4px;font-size:12.5px;font-weight:500;line-height:20px;background:transparent}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='brand']{color:var(--dsw-alias-brand-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='plain']{color:var(--dsw-alias-label-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='danger']{color:var(--dsw-alias-state-error-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text:hover:not(:disabled),.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text:active:not(:disabled){background:transparent;text-decoration:underline;text-underline-offset:3px}`,
+
+  // 8b. The three marks a reader can put on a passage.
+  //
+  // The three are independent: any of them may be bare or carry a thought, and
+  // the mark is what the reader chose, so it is not a state the body moves the
+  // record out of. The shapes are the three a reader already knows from paper:
+  // a rule under the words, a wavy rule under them, a wash behind them.
+  //
+  // A line is drawn in the theme's accent colour rather than in the prose's own
+  // ink. At `currentColor` the line is the same weight and colour as the text,
+  // and on a dense page the reader cannot tell a marked passage from a normal
+  // one — the mark had to be found by remembering where it was put. The colour
+  // is the theme's accent token, read through `--dsh-cr-mark`, which a wallpaper
+  // flips back to the prose's ink (see the root rule). It is deliberately *not*
+  // the error colour it was first proposed with: a red underline reads as "this
+  // is wrong", shares its palette with the delete control and with form
+  // validation, and one of its two theme values measures about 1:1 against the
+  // light reading surface.
+  //
+  // `text-underline-offset` is what actually makes a line legible, and both its
+  // unit and its value have to be right. It is given in `em` rather than in
+  // pixels because the reading view steps its own font size between 15 and 25px:
+  // a fixed offset that reads well at one size crowds the glyphs at another.
+  //
+  // Measured on Chromium 152, as the distance from the last row of glyph pixels
+  // to the first row of the line, at 17px: a zero offset is 1px, `.30em` 3px,
+  // `.35em` 5px, `.45em` 6px and `.50em` 7px; at 25px, `.35em` is 6px. The first
+  // attempt here was `2px`, which measured **1px** — indistinguishable from no
+  // offset, and the change was reported as not having happened. The second was
+  // `.50em`, which reads as floating below the line rather than marking it.
+  //
+  // `.35em` is the value kept: about half a line of clearance at the default
+  // size, growing with the text instead of staying fixed under it. The wavy line
+  // shares it, or the two marks would sit at different heights on the same line.
+  //
+  // The line is 1.5px rather than the 1px default for the same reason: a hairline
+  // in the accent colour reads as part of the type rather than as a mark.
+  //
+  // The highlighter is a wash rather than a line, and it is the one mark whose
+  // colour is not the accent. The accent is near-black in the light appearance,
+  // so a wash mixed from it measures as a grey box — indistinguishable from the
+  // browser's own text selection, which is the one thing a reader must still be
+  // able to see on a marked passage. Amber is the colour a highlighter pen is,
+  // and it reads as a wash over both appearances instead of as a plate.
+  //
+  // `::highlight()` cannot paint a background behind text without also painting
+  // the box's own gaps, so the colour is mixed with `transparent` at a fixed
+  // share: a solid strip would cover the prose it is supposed to leave readable,
+  // and the mix keeps the ink at every reading size.
+  '::highlight(dsh-cr-underline){text-decoration:underline 1.5px solid;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}',
+  '::highlight(dsh-cr-wavy){text-decoration:underline 1.5px wavy;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}',
+  '::highlight(dsh-cr-highlight){background-color:color-mix(in srgb,var(--dsh-cr-highlight,var(--dsw-alias-state-warn-primary)) 24%,transparent);color:inherit}',
+
+  // The notes page. Its header reuses the shelf's, so the two pages read as one
+  // panel's states rather than as two pages that happen to be the same plugin.
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-head{display:flex;align-items:center;margin-bottom:16px}`,
+  // The notes header hands off to a scrolling list, not to a page body, so the
+  // gap under its last row is the list's own top padding plus this: 10 + 4 =
+  // 14px, four more than the 10px that separates the search row from the pills
+  // above. The extra 4 is deliberate: the row under the pills is a filled card,
+  // and a card that starts as close as the field above it reads as attached to
+  // the filter row rather than as the list's first item.
+  `.${READER_ROOT_CLASS} .dsh-cr-header-notes{padding-bottom:10px}`,
+  // The kind filter is a row of `Pill`s rather than the shell's segmented
+  // control. A segmented control divides its width equally between its options,
+  // which is right for two or three views of the same thing and wrong here: it
+  // stretched "All" and "Highlight" to the same 200px, and the counts it would
+  // have carried had to be squeezed in as text after the strip. A pill takes the
+  // width of its own label, and its count rides inside it as a quieter number.
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-kinds{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-kind-count{font-variant-numeric:tabular-nums;opacity:.62}`,
+  // The book filter is capped rather than free to grow: its label is a book
+  // title, and an untruncated one re-laid the whole toolbar row each time the
+  // filter changed. A short title still takes only what it needs. The
+  // truncation happens in the label span because `Menu` wraps the trigger in a
+  // `span` of its own that the button cannot shrink past.
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-book-wrap{flex:0 1 auto;min-width:0;max-width:min(280px,45%)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-book{max-width:100%;min-width:0}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-book-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+  // The list scrolls in `@dsh-cool/ui`'s `PanelShadow`, which owns the overflow
+  // and the mask that dissolves its edges. What this rule owns is the box that
+  // mask is measured against — the pane has to take the height left under the
+  // header — and the symmetric gutter, so the centred column does not jump
+  // sideways when the bar appears.
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-scroll{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-notes-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin:0;padding:4px 0 24px}`,
+  // The row is three bands, top to bottom: the quoted passage, the thought about
+  // it, and one quiet line of provenance with the two actions at its end. The
+  // passage is first because it is what the note is anchored to — the metadata
+  // above it read as a label for the card rather than as the card's own record.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row{box-sizing:border-box;display:flex;flex-direction:column;padding:12px 14px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+  // Two lines is the most a quotation may take: it is the anchor the thought
+  // hangs off, and a passage long enough to fill the card would leave the
+  // reader's own words below the fold of a card that exists to show them.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-quote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:0;padding-left:10px;border-left:2px solid var(--dsw-alias-border-l2);font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary)}`,
+  // The thought is clamped the same way, but with a control inside it instead of
+  // a `title`: a paragraph cut mid-sentence with no way back is a note the
+  // reader cannot finish reading.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-text{display:block;margin-top:8px}`,
+  // `position:relative` is what the clamped control is pinned to. The paragraph
+  // is the clamp box itself, so its own box is exactly the two visible lines.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-body{position:relative;margin:0;font-size:13.5px;line-height:1.7;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}`,
+  // `display:-webkit-box` is what draws the clamp, so the open state has to
+  // leave that box model rather than raise the line count.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-open]{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:pre-wrap}`,
+  // Room for the control at the end of the last line. The component measures the
+  // button and writes the width, because "Show more" and "点击展开" are not the
+  // same length and a fixed reserve either clips the English or eats half a
+  // Chinese line.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-clipped]{padding-right:var(--dsh-cr-more-reserve,5.5em)}`,
+  // While clamped the control leaves the flow and is pinned inside the clamp
+  // box's last line, so it reads as the end of that line rather than as a row of
+  // its own.
+  //
+  // A float was tried first and cannot work here: when the last line fills up
+  // the float is pushed to a third line, which the clamp then hides — measured
+  // in the harness at six widths, every one of them losing the button. Pinning
+  // it absolutely and reserving the width on the paragraph keeps it visible at
+  // any line length.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-clipped] .dsh-cr-note-more{position:absolute;right:0;bottom:0}`,
+  // Open, the same control is the paragraph's last inline box and the text flows
+  // up to it.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-more{margin-left:6px;padding:0 2px;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:13px;line-height:inherit;white-space:nowrap;cursor:pointer}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-more:hover{text-decoration:underline}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;border-radius:4px}`,
+  // The foot is the row's record and its controls in one line: the mark, the
+  // day, the book and the chapter read left to right as one sentence, and the
+  // actions sit at the trailing edge so they land in the same place on every
+  // card. The two halves are separate boxes because they behave differently
+  // when the pane narrows — the record truncates, the actions keep their size
+  // and move to a second line together.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0;margin-top:10px;font-size:12px;color:var(--dsw-alias-label-tertiary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-meta{display:flex;flex:1 1 14em;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-book{font-weight:500;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16em}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-chapter{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:18em}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-sep{opacity:.5}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-time{flex:none;font-variant-numeric:tabular-nums}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-ask{font-size:12px;color:var(--dsw-alias-label-tertiary)}`,
+  // `nowrap` on the labels is what keeps "Show in book" from breaking between
+  // its words when the row is tight: the group moves down instead.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-actions{display:flex;flex:none;align-items:center;gap:2px;margin-left:auto;white-space:nowrap}`,
+  // Both actions are `sm` shell buttons, and delete is a ghost one rather than
+  // the red glyph the old row carried: a list of notes is read, not managed, and
+  // the confirmation it opens is where the destructive weight belongs.
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-delete{color:var(--dsw-alias-label-tertiary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:hover{color:var(--dsw-alias-state-error-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
+
+  // 9. Narrow panes: the dock tightens instead of wrapping, because a capsule
   // that breaks into two rows stops reading as one surface. The progress track is
   // the widest thing in the bar, so it is what goes first; below that the two
   // dividers that frame it would be left as a doubled line, which is why the
@@ -532,15 +787,17 @@ const READER_CSS = [
   '}',
   '@media (max-width:760px){',
   `.${READER_ROOT_CLASS} .${PAGE_CLASS}{padding-left:18px;padding-right:18px}`,
+  // The sheet cannot sit beside the prose in a pane this narrow without covering
+  // it, so it takes the width it has and is positioned under the passage.
+  `.${READER_ROOT_CLASS} .dsh-cr-note{max-height:70%}`,
   '}',
-
   // A reader who prefers reduced motion is not given a sliding fill or a
   // softened capsule.
   '@media (prefers-reduced-motion:reduce){',
-  `.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn{transition:none!important}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more{transition:none!important}`,
   '}',
 
-  // 9. The wallpaper hand-off. `dsh-cool-theme` paints a fixed layer behind the
+  // 10. The wallpaper hand-off. `dsh-cool-theme` paints a fixed layer behind the
   // shell and marks the document with `ct-bg-on` while it is mounted; rebinding
   // the two canvas tokens inside this root lets that image through any inner
   // surface that paints with them, and names nothing about the page's parts.

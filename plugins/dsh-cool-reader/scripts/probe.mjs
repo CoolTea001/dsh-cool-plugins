@@ -760,6 +760,243 @@ check(
   JSON.stringify(Object.keys(persisted)),
 )
 
+// 19. Notes: the three marks, their listing, their per-book filter, the edit
+//     path, the delete path, and what happens to them when a book goes away.
+const notesBook = coveredBook?.id ?? ''
+const quote = '风从北面来'
+// Three passages far enough apart that no two overlap: one passage carries one
+// mark, so adjacent fixtures would fold into each other and this section would
+// be testing the merge instead of the three kinds.
+const anchorOf = (chapterIndex, start) => ({
+  chapterIndex,
+  start,
+  end: start + quote.length,
+  quote,
+  prefix: '',
+  suffix: '',
+})
+
+const underline = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: anchorOf(0, 0), text: '' }),
+})
+check('an underline is stored', underline.json?.ok === true && underline.json.note.kind === 'underline', JSON.stringify(underline.json).slice(0, 200))
+check('a stored note names its book and chapter', underline.json?.note?.bookTitle === '有封面的书' && typeof underline.json.note.chapterTitle === 'string', JSON.stringify(underline.json?.note?.bookTitle))
+
+const wavy = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'wavy', anchor: anchorOf(0, 20), text: '' }),
+})
+check('a wavy line is stored', wavy.json?.ok === true && wavy.json.note.kind === 'wavy', JSON.stringify(wavy.json).slice(0, 200))
+
+const highlight = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'highlight', anchor: anchorOf(0, 40), text: '' }),
+})
+check('a highlighter mark is stored', highlight.json?.ok === true && highlight.json.note.kind === 'highlight', JSON.stringify(highlight.json).slice(0, 200))
+
+// Every mark may carry a thought: the mark is what the reader chose, the body
+// is whether they said anything about it.
+const thoughtOnMark = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ id: wavy.json?.note?.id, bookId: notesBook, kind: 'wavy', anchor: anchorOf(0, 20), text: '这里的风是个比喻。' }),
+})
+check('a mark can carry a thought', thoughtOnMark.json?.ok === true && thoughtOnMark.json.note.text === '这里的风是个比喻。', JSON.stringify(thoughtOnMark.json).slice(0, 200))
+check('writing about a mark keeps its kind', thoughtOnMark.json?.note?.kind === 'wavy', String(thoughtOnMark.json?.note?.kind))
+check('writing about a mark keeps its record', thoughtOnMark.json?.note?.id === wavy.json?.note?.id, `${wavy.json?.note?.id} → ${thoughtOnMark.json?.note?.id}`)
+
+const badKind = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'thought', anchor: anchorOf(0, 0), text: '' }),
+})
+check('an unknown kind is refused', badKind.status === 400, String(badKind.status))
+
+const badAnchor = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: { chapterIndex: 0, start: 5, end: 2, quote, prefix: '', suffix: '' }, text: '' }),
+})
+check('a backwards range is refused', badAnchor.status === 400, String(badAnchor.status))
+
+const bookNotes = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the book lists every mark', bookNotes.json?.notes?.length === 3, String(bookNotes.json?.notes?.length))
+check('notes come back oldest first', bookNotes.json?.notes?.[0]?.kind === 'underline', JSON.stringify(bookNotes.json?.notes?.map((n) => n.kind)))
+
+const everything = await call(plugin.API_PATHS.notes, { body: JSON.stringify({}) })
+check('the whole library lists the same notes', everything.json?.notes?.length === 3, String(everything.json?.notes?.length))
+
+const updated = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ id: thoughtOnMark.json?.note?.id, bookId: notesBook, kind: 'wavy', anchor: anchorOf(0, 20), text: '改过的想法。' }),
+})
+check('a note can be edited in place', updated.json?.note?.id === thoughtOnMark.json?.note?.id && updated.json.note.text === '改过的想法。', JSON.stringify(updated.json).slice(0, 200))
+const afterEdit = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the edit did not add a second note', afterEdit.json?.notes?.length === 3, String(afterEdit.json?.notes?.length))
+
+// Changing the mark of a passage that already carries a thought keeps the words.
+const remarked = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ id: thoughtOnMark.json?.note?.id, bookId: notesBook, kind: 'highlight', anchor: anchorOf(0, 20), text: '改过的想法。' }),
+})
+check('a note can change its mark', remarked.json?.note?.kind === 'highlight', String(remarked.json?.note?.kind))
+check('changing the mark keeps the words', remarked.json?.note?.text === '改过的想法。', JSON.stringify(remarked.json?.note?.text))
+
+const unknownEdit = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ id: 'aaaaaaaa', bookId: notesBook, kind: 'wavy', anchor: anchorOf(0, 20), text: '不存在的笔记' }),
+})
+check('editing a note that is gone is refused', unknownEdit.status === 400, String(unknownEdit.status))
+
+// The file itself: one document per book, holding exactly what the routes
+// answered, so the store can be read by a later version rather than only by
+// this one.
+const noteFile = JSON.parse(readFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), 'utf8'))
+check('the store is one versioned document', noteFile.version === 2 && noteFile.notes.length === 3, JSON.stringify(Object.keys(noteFile)))
+check('the store keeps the folded quote', noteFile.notes[0].anchor.quote === quote, JSON.stringify(noteFile.notes[0]?.anchor?.quote))
+
+const removedNote = await call(plugin.API_PATHS.noteRemove, { body: JSON.stringify({ bookId: notesBook, noteId: underline.json?.note?.id }) })
+check('a note can be deleted', removedNote.json?.ok === true, JSON.stringify(removedNote.json))
+const afterDelete = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the deleted note is gone', afterDelete.json?.notes?.length === 2, String(afterDelete.json?.notes?.length))
+const again = await call(plugin.API_PATHS.noteRemove, { body: JSON.stringify({ bookId: notesBook, noteId: underline.json?.note?.id }) })
+check('deleting it twice reports it is gone', again.status === 404, String(again.status))
+
+// Removing the book takes its notes with it: a note whose passage no longer
+// exists is a row that can only report its own uselessness.
+const doomed = await call(plugin.API_PATHS.import, { url: `${plugin.API_PATHS.import}?name=notes-fixture.txt`, body: Buffer.from('第一章 开端\n\n　　他醒来的时候，屋子里很安静。\n') })
+const doomedId = doomed.json?.results?.[0]?.book?.id
+check('a fixture for the delete path imported', typeof doomedId === 'string', JSON.stringify(doomed.json).slice(0, 160))
+await call(plugin.API_PATHS.note, { body: JSON.stringify({ bookId: doomedId, kind: 'underline', anchor: anchorOf(0, 0), text: '' }) })
+const beforeRemoval = await call(plugin.API_PATHS.notes, { body: JSON.stringify({}) })
+await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: doomedId }) })
+const afterRemoval = await call(plugin.API_PATHS.notes, { body: JSON.stringify({}) })
+check('removing a book removes its notes', afterRemoval.json?.notes?.length === beforeRemoval.json?.notes?.length - 1, `${beforeRemoval.json?.notes?.length} → ${afterRemoval.json?.notes?.length}`)
+
+// 20. A version 1 document is read as marks. Its "thought" was a kind of its
+//     own and its "qa" was the wavy line, so the migration maps both onto the
+//     shape they were drawn as and keeps their bodies.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({
+  version: 1,
+  notes: [
+    { id: 'oldthought1', bookId: notesBook, kind: 'thought', anchor: anchorOf(0, 0), text: '旧版的想法', createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z' },
+    { id: 'oldqa00001', bookId: notesBook, kind: 'qa', anchor: anchorOf(0, 2), text: '旧版的提问', createdAt: '2025-01-02T00:00:00.000Z', updatedAt: '2025-01-02T00:00:00.000Z' },
+    { id: 'oldline001', bookId: notesBook, kind: 'underline', anchor: anchorOf(0, 4), text: '', createdAt: '2025-01-03T00:00:00.000Z', updatedAt: '2025-01-03T00:00:00.000Z' },
+  ],
+}))
+const migrated = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('a version 1 thought reads as an underline', migrated.json?.notes?.find((n) => n.id === 'oldthought1')?.kind === 'underline', JSON.stringify(migrated.json?.notes?.map((n) => n.kind)))
+check('a version 1 question reads as a wavy line', migrated.json?.notes?.find((n) => n.id === 'oldqa00001')?.kind === 'wavy', JSON.stringify(migrated.json?.notes?.map((n) => n.kind)))
+check('the migration keeps the bodies', migrated.json?.notes?.find((n) => n.id === 'oldthought1')?.text === '旧版的想法', JSON.stringify(migrated.json?.notes?.[0]?.text))
+
+// A note the store cannot parse is skipped rather than crashing the list.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({ version: 2, notes: [{ id: 'broken', bookId: notesBook }] }))
+const survived = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('a malformed record is skipped, not fatal', survived.json?.ok === true && survived.json.notes.length === 0, JSON.stringify(survived.json))
+
+// 21. One passage, one mark. A selection that lands on words already marked
+//     restates that mark: the type becomes the one just chosen and the range
+//     becomes the union, so a reader who marks the same sentence three times
+//     has one mark and not three stacked on top of each other.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({ version: 2, notes: [] }))
+const passage = { chapterIndex: 0, start: 10, end: 20, quote: '风从北面来，吹动院', prefix: '', suffix: '' }
+const firstMark = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: passage, text: '' }),
+})
+const sameAgain = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'wavy', anchor: passage, text: '' }),
+})
+check('re-marking the same words does not add a note', sameAgain.json?.note?.id === firstMark.json?.note?.id, `${firstMark.json?.note?.id} → ${sameAgain.json?.note?.id}`)
+check('the last mark wins the type', sameAgain.json?.note?.kind === 'wavy', String(sameAgain.json?.note?.kind))
+const afterRemark = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the passage carries one mark', afterRemark.json?.notes?.length === 1, String(afterRemark.json?.notes?.length))
+
+// A wider selection across it widens the same mark rather than adding one, and
+// the quote grows with it so the record still describes the words it covers.
+// The quote the page sends describes the selection it measured, so the fixture
+// has to be as long as the range it claims — a short one here would be a lie
+// about the selection rather than a case the Host has to handle.
+const wider = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'highlight', anchor: { ...passage, start: 8, end: 24, quote: '风从北面来，吹动院子里晾着的衣服。他站' } }),
+})
+check('a wider selection joins the mark', wider.json?.note?.id === firstMark.json?.note?.id, `${wider.json?.note?.id}`)
+check('the mark takes the wider range', wider.json?.note?.anchor?.start === 8 && wider.json?.note?.anchor?.end === 24, `${wider.json?.note?.anchor?.start}-${wider.json?.note?.anchor?.end}`)
+check('the widened mark learns the new words', wider.json?.note?.anchor?.quote.length > passage.quote.length, JSON.stringify(wider.json?.note?.anchor?.quote))
+check('the widened mark reports nothing dropped', wider.json?.dropped?.length === 0, JSON.stringify(wider.json?.dropped))
+
+// A thought written about the widened passage stays, and a later bare mark over
+// it does not erase the words.
+const withThought = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ id: wider.json?.note?.id, bookId: notesBook, kind: 'highlight', anchor: wider.json?.note?.anchor, text: '这句是关键。' }),
+})
+const bare = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: { ...passage, start: 8, end: 24 } }),
+})
+check('a bare mark over a written passage keeps the thought', bare.json?.note?.text === '这句是关键。', JSON.stringify(bare.json?.note?.text))
+check('a bare mark over a written passage keeps one record', bare.json?.note?.id === withThought.json?.note?.id, `${withThought.json?.note?.id} → ${bare.json?.note?.id}`)
+
+// Two neighbours that only touch stay two: a reader marking two clauses back to
+// back asked for two marks, and a single line across both is not what they did.
+await call(plugin.API_PATHS.note, { body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: { ...passage, start: 30, end: 36, quote: '第一句话' } }) })
+const touching = await call(plugin.API_PATHS.note, { body: JSON.stringify({ bookId: notesBook, kind: 'wavy', anchor: { ...passage, start: 36, end: 42, quote: '第二句话' } }) })
+const neighbours = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('two touching ranges stay two marks', neighbours.json?.notes?.length === 3, String(neighbours.json?.notes?.length))
+check('the touching write added its own note', touching.json?.note?.id !== firstMark.json?.note?.id, `${touching.json?.note?.id}`)
+
+// 21b. A partial overlap joins the two ranges rather than replacing the one that
+//      was there. The reader marks the second half of an already-marked sentence
+//      with another type: the whole sentence has to become the new type, not just
+//      the part they swept. Adopting only the new range silently unmarks the words
+//      they had already marked, which is the bug this case exists for.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({ version: 2, notes: [] }))
+const wholeLine = { chapterIndex: 0, start: 10, end: 30, quote: '风从北面来，吹动院子里晾着的衣服。', prefix: '', suffix: '' }
+const lineMark = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: wholeLine, text: '' }),
+})
+// The second half of that sentence, in another type.
+const tailWavy = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'wavy', anchor: { ...wholeLine, start: 20, end: 30 } }),
+})
+check('a partial overlap keeps one record', tailWavy.json?.note?.id === lineMark.json?.note?.id, `${lineMark.json?.note?.id} → ${tailWavy.json?.note?.id}`)
+check('a partial overlap joins both ranges', tailWavy.json?.note?.anchor?.start === 10 && tailWavy.json?.note?.anchor?.end === 30, `${tailWavy.json?.note?.anchor?.start}-${tailWavy.json?.note?.anchor?.end}`)
+check('a partial overlap takes the new type', tailWavy.json?.note?.kind === 'wavy', String(tailWavy.json?.note?.kind))
+check('a joined mark re-quotes the whole range', tailWavy.json?.note?.anchor?.quote.length >= wholeLine.quote.length, JSON.stringify(tailWavy.json?.note?.anchor?.quote))
+
+// The other direction: a selection that starts before the mark and covers its
+// head. The tail has to stay marked too.
+const headHighlight = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'highlight', anchor: { ...wholeLine, start: 5, end: 20 } }),
+})
+check('an overlap reaching backwards joins too', headHighlight.json?.note?.anchor?.start === 5 && headHighlight.json?.note?.anchor?.end === 30, `${headHighlight.json?.note?.anchor?.start}-${headHighlight.json?.note?.anchor?.end}`)
+check('the backwards join keeps one record', headHighlight.json?.note?.id === lineMark.json?.note?.id, `${headHighlight.json?.note?.id}`)
+
+// 21c. The union is transitive: a new mark bridges two marks that do not touch
+//      each other, and all three become one.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({ version: 2, notes: [] }))
+const leftMark = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: { ...wholeLine, start: 10, end: 16 } }),
+})
+const rightMark = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'underline', anchor: { ...wholeLine, start: 26, end: 32 } }),
+})
+const bridged = await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'wavy', anchor: { ...wholeLine, start: 14, end: 28 } }),
+})
+check('a bridging selection absorbs the right-hand mark', bridged.json?.dropped?.[0] === rightMark.json?.note?.id, `${rightMark.json?.note?.id} → ${JSON.stringify(bridged.json?.dropped)}`)
+check('the bridge covers all three ranges', bridged.json?.note?.anchor?.start === 10 && bridged.json?.note?.anchor?.end === 32, `${bridged.json?.note?.anchor?.start}-${bridged.json?.note?.anchor?.end}`)
+check('the bridge leaves one mark', bridged.json?.note?.id === leftMark.json?.note?.id, `${leftMark.json?.note?.id} → ${bridged.json?.note?.id}`)
+const afterBridge = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the bridged passage carries one record', afterBridge.json?.notes?.length === 1, String(afterBridge.json?.notes?.length))
+
+
+// A document written before one-mark-per-passage existed carries pairs of
+// identical records. They paint as one mark, so the second is invisible until the
+// first is deleted and the mark stays — which reads as a delete that failed.
+writeFileSync(join(home, 'cool-reader', 'books', notesBook, 'notes.json'), JSON.stringify({
+  version: 2,
+  notes: [
+    { id: 'pair1aaaa', bookId: notesBook, kind: 'underline', anchor: passage, text: '', createdAt: '2025-02-01T00:00:00.000Z', updatedAt: '2025-02-01T00:00:00.000Z' },
+    { id: 'pair2aaaa', bookId: notesBook, kind: 'underline', anchor: passage, text: '', createdAt: '2025-02-02T00:00:00.000Z', updatedAt: '2025-02-02T00:00:00.000Z' },
+    { id: 'pair3aaaa', bookId: notesBook, kind: 'underline', anchor: passage, text: '重复记录里的想法', createdAt: '2025-02-03T00:00:00.000Z', updatedAt: '2025-02-03T00:00:00.000Z' },
+  ],
+}))
+const healed = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('identical records read as one mark', healed.json?.notes?.length === 1, String(healed.json?.notes?.length))
+check('the surviving duplicate keeps the thought', healed.json?.notes?.[0]?.text === '重复记录里的想法', JSON.stringify(healed.json?.notes?.[0]?.text))
+const healedDelete = await call(plugin.API_PATHS.noteRemove, { body: JSON.stringify({ bookId: notesBook, noteId: healed.json?.notes?.[0]?.id }) })
+const healedAfter = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check('the healed mark really deletes', healedDelete.json?.ok === true && healedAfter.json?.notes?.length === 0, `${healedDelete.status} → ${healedAfter.json?.notes?.length}`)
+
+
 // Report.
 let failed = 0
 for (const entry of checks) {

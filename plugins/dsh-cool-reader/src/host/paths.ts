@@ -41,6 +41,17 @@ export function chapterPath(id: string, index: number): string {
   return join(bookDir(id), `chapter-${String(index).padStart(4, '0')}.json`)
 }
 
+/**
+ * One book's notes.
+ *
+ * Inside the book's own directory rather than in a store of its own, so that
+ * removing a book removes what was written in it: a note whose passage no
+ * longer exists is a row that can only report its own uselessness.
+ */
+export function notesPath(id: string): string {
+  return join(bookDir(id), 'notes.json')
+}
+
 /** The directory holding a book's stored images. */
 export function assetsDir(id: string): string {
   return join(bookDir(id), 'assets')

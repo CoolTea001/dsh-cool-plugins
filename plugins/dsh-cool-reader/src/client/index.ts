@@ -19,7 +19,7 @@
  * framework hands the rendered View the `t` seat bound to it.
  */
 
-import { en, NS, zh, type Translate } from './locales.js'
+import { DICTIONARIES, NS, type LocaleId, type Translate } from './locales.js'
 import { LibraryPanelIcon } from './panel-icon.js'
 import { ReaderView } from './library.js'
 import { insertReaderStyles } from './styles.js'
@@ -36,7 +36,7 @@ export const inject = ['slots', 'locale']
 /** The slice of DSH's locale service this plugin uses. */
 interface LocaleService {
   /** Register one namespace's dictionaries for the shipped locales. */
-  register(ns: string, dicts: Readonly<Record<'zh' | 'en', Readonly<Record<string, string>>>>): () => void
+  register(ns: string, dicts: Readonly<Record<LocaleId, Readonly<Record<string, string>>>>): () => void
   /** Bind a namespace to a stable translate function reading the active locale. */
   bind(ns: string): Translate
 }
@@ -57,7 +57,11 @@ export function apply(ctx: any): void {
   ctx.effect(() => insertReaderStyles(), 'dsh-cool-reader: styles')
   // The registration's lifetime is the plugin's, so a reload or an HMR update
   // replaces the dictionaries rather than leaving two of them behind.
-  ctx.effect(() => locale.register(NS, { zh, en }), 'dsh-cool-reader: dictionaries')
+  // All eight ids, so a language picked in Settings reaches this page without a
+  // second registration. The call is one effect: the registration's lifetime is
+  // the plugin's, so a reload or an HMR update replaces the dictionaries rather
+  // than leaving two sets behind.
+  ctx.effect(() => locale.register(NS, DICTIONARIES), 'dsh-cool-reader: dictionaries')
   const t = locale.bind(NS)
 
   // The page has no Session binding: the layout hands a non-conversation panel

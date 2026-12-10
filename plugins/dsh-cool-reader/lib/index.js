@@ -19,7 +19,10 @@ const API_PATHS = {
 	edit: `${API_PREFIX}/edit`,
 	remove: `${API_PREFIX}/delete`,
 	cover: `${API_PREFIX}/cover`,
-	asset: `${API_PREFIX}/asset`
+	asset: `${API_PREFIX}/asset`,
+	notes: `${API_PREFIX}/notes`,
+	note: `${API_PREFIX}/note`,
+	noteRemove: `${API_PREFIX}/note/delete`
 };
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 const FORMAT_OF_SUFFIX = {
@@ -66,9 +69,89 @@ function normalizeTitle(raw) {
 function normalizeAuthor(raw) {
 	return collapse(raw);
 }
-/** Strip control characters and fold every run of whitespace into one space. */
-function collapse(raw) {
+/**
+* Strip control characters and fold every run of whitespace into one space.
+*
+* Exported because a note's `quote` is folded by the same rule before it is
+* stored: the reader selects across a line break that the chapter's projection
+* turned into a single space, and the two have to agree for the quote to be
+* findable in `Chapter.text` later.
+*/
+function collapseWhitespace(raw) {
 	return raw.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").trim();
+}
+/** {@link collapseWhitespace}, under the name the metadata fields use. */
+function collapse(raw) {
+	return collapseWhitespace(raw);
+}
+/**
+* Longest note body the Host stores, in characters.
+*
+* A thought is a reaction to a passage, not an essay; 20 000 characters is a
+* long review and still small enough that one note cannot bloat the book's
+* record on disk.
+*/
+const MAX_NOTE_CHARS = 2e4;
+/**
+* Longest passage a note may quote, in characters.
+*
+* It is bounded here rather than at the call: a selection the size of a chapter
+* is a different gesture from the one the bar offers, and the note store would
+* carry it forever.
+*/
+const MAX_QUOTE_CHARS = 4e3;
+/** Whether a value is one of the note kinds this version understands. */
+function isNoteKind(value) {
+	return value === "underline" || value === "wavy" || value === "highlight";
+}
+// src/host/files.ts
+/**
+* The two file primitives the book store and the note store share.
+*
+* Both stores write JSON documents that a reader may be mid-way through
+* reading when the next write lands: `meta.json` on every progress update, and
+* a book's `notes.json` on every underline. Neither can afford a truncated
+* file, and neither wants a half-written document to be read back as "no data"
+* — which is exactly what a plain `writeFile` plus a concurrent `readFile`
+* produces.
+*
+* Moving them out of `library.ts` is what keeps that guarantee in one place
+* once there are two stores: a note store that quietly reimplemented the
+* rename would be a second guarantee to keep in step.
+*/
+/**
+* Write a file through a temporary sibling and a rename.
+*
+* A rename inside one directory is atomic on every platform this runs on, so a
+* reader that opens the book mid-write sees the previous complete file rather
+* than a truncated one.
+*
+* @param path - the destination document.
+* @param data - its complete new contents.
+*/
+async function writeFileAtomic(path, data) {
+	const directory = dirname(path);
+	await mkdir(directory, { recursive: true });
+	const temporary = join(directory, `.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`);
+	await writeFile(temporary, data, "utf8");
+	await rename(temporary, path);
+}
+/**
+* Read and parse one JSON document, or null when it is absent or unreadable.
+*
+* A malformed document is the same answer as a missing one: both are "this
+* store has nothing for you", and a caller that cannot tell them apart is a
+* caller that would have to invent a third state for a case it cannot fix.
+*
+* @param path - the document to read.
+*/
+async function readJson(path) {
+	try {
+		const text = await readFile(path, "utf8");
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
 }
 // src/host/paths.ts
 /**
@@ -103,6 +186,16 @@ function metaPath(id) {
 /** One chapter's document, named by its zero-padded index. */
 function chapterPath(id, index) {
 	return join(bookDir(id), `chapter-${String(index).padStart(4, "0")}.json`);
+}
+/**
+* One book's notes.
+*
+* Inside the book's own directory rather than in a store of its own, so that
+* removing a book removes what was written in it: a note whose passage no
+* longer exists is a row that can only report its own uselessness.
+*/
+function notesPath(id) {
+	return join(bookDir(id), "notes.json");
 }
 /** The directory holding a book's stored images. */
 function assetsDir(id) {
@@ -155,29 +248,6 @@ const ID_PATTERN = /^[a-f0-9]{16,64}$/;
 /** Whether a value is a book id this plugin would have written. */
 function isBookId(value) {
 	return typeof value === "string" && ID_PATTERN.test(value);
-}
-/**
-* Write a file through a temporary sibling and a rename.
-*
-* A rename inside one directory is atomic on every platform this runs on, so a
-* reader that opens the book mid-write sees the previous complete file rather
-* than a truncated one.
-*/
-async function writeFileAtomic(path, data) {
-	const directory = dirname(path);
-	await mkdir(directory, { recursive: true });
-	const temporary = join(directory, `.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`);
-	await writeFile(temporary, data, "utf8");
-	await rename(temporary, path);
-}
-/** Read and parse one JSON document, or null when it is absent or unreadable. */
-async function readJson(path) {
-	try {
-		const text = await readFile(path, "utf8");
-		return JSON.parse(text);
-	} catch {
-		return null;
-	}
 }
 /** Build the value the library grid consumes from stored metadata. */
 function toSummary(meta) {
@@ -1906,9 +1976,512 @@ async function importBook(fileName, bytes) {
 		};
 	}
 }
+// src/host/notes.ts
+/**
+* The note store: one `notes.json` inside each book's directory.
+*
+* A note is a passage plus the mark drawn on it and whatever the reader wrote
+* about it, and it belongs to the book it was made in — which is why it lives
+* beside `meta.json` rather than in a store of its own. Removing a book removes
+* the notes written in it, and a book directory copied to another machine
+* carries its notes with it.
+*
+* Two things this module deliberately does not do:
+*
+* 1. It does not locate a note in a chapter. Offsets are recorded, not verified
+*    against the chapter's current text: a book is immutable once imported
+*    (re-importing the same bytes is refused as a duplicate), so a stored offset
+*    that was right when it was written is still right. The `quote` beside it is
+*    what lets a future format change re-place a note, and it is kept folded so
+*    that comparison is a string comparison.
+* 2. It does not keep a cross-book index. Listing every note walks the book
+*    directories, exactly as the shelf does, so nothing on disk can disagree
+*    with what a list shows.
+*
+* Writes are serialized per book. Two notes added in quick succession — two
+* marks on neighbouring phrases — each read, change and rewrite the same
+* document, and without the queue the second write would silently drop the first.
+*/
+/** The version this module writes. */
+const NOTE_FILE_VERSION = 2;
+/**
+* The kinds version 1 stored, and the mark each becomes.
+*
+* Version 1 made "a thought" a kind of its own, and writing about an underline
+* upgraded the record into one. A mark is now independent of whether it carries
+* words, so the upgrade has nowhere to live: the two old word-bearing kinds are
+* read as the mark they were drawn as.
+*/
+const LEGACY_KINDS = {
+	underline: "underline",
+	thought: "underline",
+	qa: "wavy"
+};
+/** Whether a value is a note id this plugin would have written. */
+function isNoteId(value) {
+	return typeof value === "string" && /^[a-z0-9]{8,32}$/u.test(value);
+}
+/**
+* One note's id.
+*
+* Random rather than derived from the anchor: two notes may sit on the same
+* passage — an underline and a thought about it — and an id that came from the
+* offset would make the second one overwrite the first.
+*/
+function newNoteId() {
+	return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+/**
+* Whether a value is an anchor this version can serve.
+*
+* Checked on shape, like every other record this plugin reads back: the file is
+* a plain document under `DSH_HOME`, so an earlier prototype or a hand edit can
+* leave something with other field names, and a record that fails this check is
+* skipped rather than handed to the page where a missing `start` would render as
+* a range over "undefined".
+*/
+function isAnchor(value) {
+	if (value === null || typeof value !== "object") return false;
+	const anchor = value;
+	return Number.isInteger(anchor.chapterIndex) && Number.isInteger(anchor.start) && Number.isInteger(anchor.end) && anchor.start >= 0 && anchor.end >= anchor.start && typeof anchor.quote === "string" && typeof anchor.prefix === "string" && typeof anchor.suffix === "string";
+}
+/** Whether a stored record is one note this version understands. */
+function isNote(value, bookId) {
+	if (value === null || typeof value !== "object") return false;
+	const note = value;
+	return isNoteId(note.id) && note.bookId === bookId && isAnchor(note.anchor) && typeof note.text === "string" && typeof note.createdAt === "string" && typeof note.updatedAt === "string";
+}
+/**
+* Bring one stored record onto this version's kinds.
+*
+* @param value - a record from `notes.json`.
+* @param bookId - the book it was read from.
+* @returns the record as this version reads it, or null when it is unusable.
+*/
+function migrate(value, bookId) {
+	if (!isNote(value, bookId)) return null;
+	const kind = value.kind;
+	const mapped = typeof kind === "string" ? LEGACY_KINDS[kind] ?? kind : kind;
+	if (!isNoteKind(mapped)) return null;
+	return {
+		...value,
+		kind: mapped
+	};
+}
+/**
+* Fold notes that describe exactly the same passage into one.
+*
+* Before a passage was known to carry a single mark, marking the same words
+* twice stored two records. They paint as one line, so the reader sees nothing
+* wrong until they delete it: one record goes and the other keeps drawing the
+* mark, which reads as a delete that did not work.
+*
+* Collapsing here rather than at the point of write heals a document that
+* already carries such pairs — every read is followed by a write on the next
+* edit, and that write stores the folded set.
+*
+* Only identical ranges are folded at this level. Two notes that overlap without
+* matching are a reader's two marks on a shared clause, and telling one from a
+* defect needs the chapter's text to rebuild the merged quote; that decision is
+* {@link collapseOverlaps}'s, which runs where the text is at hand.
+*
+* @param notes - the notes as stored, oldest first.
+* @returns the notes with each passage represented once, in the stored order.
+*/
+function collapseExactDuplicates(notes) {
+	const byPassage = /* @__PURE__ */ new Map();
+	for (const note of notes) {
+		const key = `${note.anchor.chapterIndex}:${note.anchor.start}:${note.anchor.end}`;
+		const kept = byPassage.get(key);
+		if (kept === void 0) {
+			byPassage.set(key, note);
+			continue;
+		}
+		const latest = note.updatedAt >= kept.updatedAt ? note : kept;
+		kept.kind = latest.kind;
+		kept.updatedAt = latest.updatedAt;
+		if (note.text.length > kept.text.length) kept.text = note.text;
+		if (note.createdAt < kept.createdAt) kept.createdAt = note.createdAt;
+	}
+	return [...byPassage.values()];
+}
+/**
+* Read one book's notes, oldest first.
+*
+* A document that is missing or unreadable reads as "no notes": the alternative
+* is a page that refuses to open a book because one record in it is malformed.
+* A version 1 document is migrated as it is read — writing a note rewrites it as
+* the current version — because its kinds named how a passage was marked, which
+* is exactly the value the mark now stores.
+*
+* @param bookId - the book to read.
+*/
+async function readNotes(bookId) {
+	if (!isBookId(bookId)) return [];
+	const file = await readJson(notesPath(bookId));
+	if (file === null || !Array.isArray(file.notes)) return [];
+	if (file.version !== NOTE_FILE_VERSION && file.version !== 1) return [];
+	return collapseExactDuplicates(file.notes.map((note) => migrate(note, bookId)).filter((note) => note !== null));
+}
+/** The tail of each book's note queue, keyed by book id. */
+const noteQueues = /* @__PURE__ */ new Map();
+/**
+* Run one read-modify-write of a book's notes with no other one interleaved.
+*
+* Per book, so two books never wait on each other, and the entry is dropped once
+* its work is the last on that chain — the same shape `withMeta` uses for
+* `meta.json`, for the same reason.
+*
+* @param bookId - the book to lock.
+* @param run - receives the current notes and returns the next ones to write.
+* @returns what `run` returned, or null when the book is gone.
+*/
+async function withNotes(bookId, run) {
+	if (!isBookId(bookId)) return null;
+	const work = (noteQueues.get(bookId) ?? Promise.resolve()).then(async () => {
+		const notes = await readNotes(bookId);
+		const result = await run(notes);
+		const file = {
+			version: NOTE_FILE_VERSION,
+			notes
+		};
+		await writeFileAtomic(notesPath(bookId), JSON.stringify(file));
+		return result;
+	});
+	const guard = work.catch(() => null);
+	noteQueues.set(bookId, guard);
+	try {
+		return await work;
+	} finally {
+		if (noteQueues.get(bookId) === guard) noteQueues.delete(bookId);
+	}
+}
+/**
+* Attach the book and chapter names a list draws.
+*
+* @param note - the stored record.
+* @param title - the book's current title.
+* @param chapterTitle - the chapter's title, or the record's own fallback.
+*/
+function toView(note, bookTitle, chapterTitle) {
+	return {
+		...note,
+		bookTitle,
+		chapterTitle
+	};
+}
+/**
+* Read one book's notes with the names a list needs.
+*
+* @param bookId - the book to read.
+* @returns the notes, oldest first.
+*/
+async function viewNotesOfBook(bookId) {
+	const meta = await readMeta(bookId);
+	if (meta === null) return [];
+	return (await readNotes(bookId)).map((note) => toView(note, meta.title, chapterTitleOf(meta.outline, note.anchor.chapterIndex))).sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+}
+/**
+* Read every note in the library, newest first.
+*
+* The order is the one a notes page wants: the most recent thing written is the
+* thing being looked for. The shelf's own order (most recently opened) would put
+* a book the reader has not annotated above the note they just made.
+*
+* @param bookId - one book to limit the answer to, or undefined for all of them.
+*/
+async function listNotes(bookId) {
+	const books = bookId === void 0 ? await listBooks() : await listBooks().then((all) => all.filter((book) => book.id === bookId));
+	return (await Promise.all(books.map(async (book) => {
+		const meta = await readMeta(book.id);
+		return (await readNotes(book.id)).map((note) => toView(note, book.title, chapterTitleOf(meta?.outline ?? [], note.anchor.chapterIndex)));
+	}))).flat().sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+/**
+* The title of one chapter.
+*
+* @param outline - the book's outline; a summary from an older Host may carry
+*   none, which is why the caller passes what it has rather than assuming.
+* @param chapterIndex - the chapter to name.
+*/
+function chapterTitleOf(outline, chapterIndex) {
+	return outline.find((candidate) => candidate.chapterIndex === chapterIndex)?.title ?? "";
+}
+/**
+* Read a note body, or report why it cannot be stored.
+*
+* The limit depends on the kind because the field's job does: a thought is prose
+* about a passage, and a `qa` note's text is the question it answers. An
+* underline carries no text at all.
+*
+* @param kind - the note being written.
+* @param value - what the caller sent.
+* @returns the text to store, or the refusal.
+*/
+/**
+* Read a note body, or report why it cannot be stored.
+*
+* Every mark may carry words or none: a bare mark says "this passage mattered",
+* and the same mark with a body says what the reader thought of it. An empty one
+* is therefore a mark, not a refusal.
+*
+* @param value - what the caller sent.
+* @returns the text to store, or the refusal.
+*/
+function noteText(value) {
+	if (value === void 0 || value === null) return { text: "" };
+	if (typeof value !== "string") return { refusal: "the note must be text" };
+	if ([...value].length > 2e4) return { refusal: `the note is longer than ${MAX_NOTE_CHARS} characters` };
+	return { text: value.trim() };
+}
+/**
+* Fold one anchor, or report why it cannot be stored.
+*
+* The offsets are trusted as numbers but bounded by their own consistency: a
+* range that ends before it starts is a note that would draw nothing, and one
+* longer than {@link MAX_QUOTE_CHARS} is a selection of a whole chapter rather
+* than the passage the bar was offered for.
+*
+* @param value - what the caller sent.
+* @param context - the text the note keeps around its quote, which the caller
+*   may not send.
+*/
+function anchorOf(value) {
+	if (!isAnchor(value)) return { refusal: "the note has no usable position" };
+	const quote = collapseWhitespace(value.quote);
+	if (quote === "") return { refusal: "the note quotes nothing" };
+	if ([...quote].length > 4e3) return { refusal: `the quote is longer than ${MAX_QUOTE_CHARS} characters` };
+	return { anchor: {
+		chapterIndex: value.chapterIndex,
+		start: value.start,
+		end: value.end,
+		quote,
+		prefix: collapseWhitespace(value.prefix).slice(-48),
+		suffix: collapseWhitespace(value.suffix).slice(0, 48)
+	} };
+}
+/**
+* Whether two anchors of one chapter share any character.
+*
+* A note's range is half-open, so two ranges that meet exactly — one ending
+* where the next begins — do not overlap: a reader marking two clauses of a
+* sentence back to back asked for two marks, and folding them into one would
+* draw a single line across both.
+*
+* @param left - one range.
+* @param right - the other.
+*/
+function overlaps(left, right) {
+	return left.chapterIndex === right.chapterIndex && left.start < right.end && right.start < left.end;
+}
+/**
+* The range covering every one of the given anchors.
+*
+* @param anchors - ranges of one chapter, at least one.
+*/
+function spanOf(anchors) {
+	return {
+		start: Math.min(...anchors.map((anchor) => anchor.start)),
+		end: Math.max(...anchors.map((anchor) => anchor.end))
+	};
+}
+/**
+* Rewrite one note's quote and context to describe its current range.
+*
+* The draft's quote only ever described the words the reader just selected, so
+* it stops being true the moment a write widens the range: the sheet would then
+* quote a passage shorter than the mark it draws. Rebuilding it from the chapter
+* keeps the record honest.
+*
+* @param note - the note to re-describe, changed in place.
+* @param chapterText - the chapter's text.
+*/
+function requote(note, chapterText) {
+	const { start, end } = note.anchor;
+	note.anchor = {
+		...note.anchor,
+		quote: collapseWhitespace(chapterText.slice(start, end)).slice(0, MAX_QUOTE_CHARS),
+		prefix: collapseWhitespace(chapterText.slice(Math.max(0, start - 48), start)),
+		suffix: collapseWhitespace(chapterText.slice(end, end + 48))
+	};
+}
+/**
+* Fold every note of the chapter that overlaps the one just written into it.
+*
+* A passage carries one mark. Selecting the same words again, or a stretch that
+* crosses a mark already there, restates that mark rather than stacking a second
+* one on it: the type of the last write wins, the range becomes the union, and
+* whatever was written about the passage survives — a thought belongs to the
+* words, not to the line drawn under them.
+*
+* The union is transitive (three marks stacked on one sentence overlap in a
+* chain, and the outer two may not touch), so the span grows until no further
+* note joins it.
+*
+* The merge needs the chapter's own text: the surviving note's `quote` has to
+* describe its new, wider range, and the draft's quote only ever described the
+* part the reader just selected. A chapter that cannot be read means the book is
+* broken past reading, so the notes are left as they are rather than given a
+* quote that does not match its offsets.
+*
+* @param notes - the book's notes, changed in place.
+* @param survivor - the note the write just produced, already carrying the union
+*   of its own range and the range of the mark it landed on.
+* @param chapterText - the chapter's text, or null when it could not be read.
+* @returns the ids of the notes that were folded in and are now gone.
+*/
+function collapseOverlaps(notes, survivor, chapterText) {
+	const absorbed = [];
+	let span = spanOf([survivor.anchor]);
+	let grew = true;
+	while (grew) {
+		grew = false;
+		for (const note of notes) {
+			if (note === survivor || absorbed.includes(note)) continue;
+			if (!overlaps(note.anchor, {
+				...survivor.anchor,
+				...span
+			})) continue;
+			absorbed.push(note);
+			span = spanOf([{
+				...survivor.anchor,
+				...span
+			}, note.anchor]);
+			grew = true;
+		}
+	}
+	if (absorbed.length === 0) return [];
+	if (chapterText === null) return [];
+	const widest = absorbed.reduce((best, note) => note.text.length > best.length ? note.text : best, survivor.text);
+	const first = [survivor, ...absorbed].reduce((earliest, note) => note.createdAt < earliest ? note.createdAt : earliest, survivor.createdAt);
+	survivor.anchor = {
+		...survivor.anchor,
+		...span
+	};
+	requote(survivor, chapterText);
+	survivor.text = widest;
+	survivor.createdAt = first;
+	const gone = absorbed.map((note) => note.id);
+	for (const note of absorbed) notes.splice(notes.indexOf(note), 1);
+	return gone;
+}
+/**
+* Create or update one note.
+*
+* An absent `id` creates. A present one must name a note of this book, because
+* an id that no longer exists is a page editing a row that was deleted in
+* another window, and silently creating a second note from that edit is worse
+* than the refusal.
+*
+* The mark and the body are independent: writing a thought about a passage keeps
+* whichever mark it already had, and changing the mark of a passage keeps what
+* was written about it.
+*
+* A write that lands on a passage which already carries a note restates that
+* note rather than adding a second one; see {@link collapseOverlaps}.
+*
+* @param draft - the note to write.
+*/
+async function saveNote(draft) {
+	if (!isBookId(draft.bookId)) return {
+		ok: false,
+		error: "unknown book"
+	};
+	if (!isNoteKind(draft.kind)) return {
+		ok: false,
+		error: "unknown note kind"
+	};
+	const meta = await readMeta(draft.bookId);
+	if (meta === null) return {
+		ok: false,
+		error: "this book is no longer in the library"
+	};
+	const folded = anchorOf(draft.anchor);
+	if ("refusal" in folded) return {
+		ok: false,
+		error: folded.refusal
+	};
+	const body = noteText(draft.text);
+	if ("refusal" in body) return {
+		ok: false,
+		error: body.refusal
+	};
+	const chapterTitle = chapterTitleOf(meta.outline, folded.anchor.chapterIndex);
+	const written = await withNotes(draft.bookId, async (notes) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const existing = draft.id === void 0 ? void 0 : notes.find((note) => note.id === draft.id);
+		if (draft.id !== void 0 && existing === void 0) return null;
+		const carried = existing ?? notes.find((note) => overlaps(note.anchor, folded.anchor));
+		const union = carried === void 0 ? folded.anchor : {
+			...folded.anchor,
+			...spanOf([carried.anchor, folded.anchor])
+		};
+		const widens = !(carried !== void 0 && carried.anchor.start === union.start && carried.anchor.end === union.end || folded.anchor.start === union.start && folded.anchor.end === union.end);
+		const joins = notes.some((note) => note !== carried && overlaps(note.anchor, union));
+		let survivor;
+		if (carried === void 0) {
+			survivor = {
+				id: newNoteId(),
+				bookId: draft.bookId,
+				kind: draft.kind,
+				anchor: union,
+				text: body.text,
+				createdAt: now,
+				updatedAt: now
+			};
+			notes.push(survivor);
+		} else {
+			survivor = carried;
+			if (body.text !== "" || draft.id !== void 0) survivor.text = body.text;
+			survivor.kind = draft.kind;
+			survivor.anchor = union;
+			survivor.updatedAt = now;
+		}
+		const chapterText = (widens || joins ? await readChapter(draft.bookId, folded.anchor.chapterIndex) : null)?.text ?? null;
+		if (chapterText !== null && widens) requote(survivor, chapterText);
+		const dropped = collapseOverlaps(notes, survivor, chapterText);
+		return {
+			note: survivor,
+			dropped
+		};
+	});
+	if (written === null) return {
+		ok: false,
+		error: "this note is no longer there"
+	};
+	return {
+		ok: true,
+		note: toView(written.note, meta.title, chapterTitle),
+		dropped: written.dropped
+	};
+}
+/**
+* Remove one note.
+*
+* @param bookId - the book it belongs to.
+* @param noteId - the note to drop.
+* @returns whether a note was there to drop.
+*/
+async function removeNote(bookId, noteId) {
+	if (!isBookId(bookId) || !isNoteId(noteId)) return false;
+	return await withNotes(bookId, (notes) => {
+		const at = notes.findIndex((note) => note.id === noteId);
+		if (at < 0) return false;
+		notes.splice(at, 1);
+		return true;
+	}) === true;
+}
 // src/host/routes.ts
-/** Longest JSON body any route here accepts; each carries ids and numbers. */
-const MAX_JSON_BODY_BYTES = 16384;
+/**
+* Longest JSON body any route here accepts.
+*
+* Sized for the largest body one of them may carry, which is a note: its quote
+* is bounded by {@link MAX_QUOTE_CHARS} and its text by {@link MAX_NOTE_CHARS},
+* and both travel as UTF-8 rather than as one byte per character. A Chinese
+* thought of that length is three bytes a character, so the cap has to cover the
+* text and its quote together with room for the anchor around them.
+*/
+const MAX_JSON_BODY_BYTES = Math.round(72e3) + 16384;
 /** Send one JSON answer. */
 function sendJson(res, status, body) {
 	res.writeHead(status, {
@@ -2212,6 +2785,99 @@ function fieldOf(value, limit, required) {
 	return null;
 }
 /**
+* Answer the notes list, for one book or for the whole library.
+*
+* One route for both because they differ only by a filter the Host applies: a
+* second path would have to repeat the same aggregation and would let the two
+* answers drift about ordering.
+*/
+async function handleNotes(body, res) {
+	const bookId = body.bookId;
+	if (bookId !== void 0 && bookId !== null && !isBookId(bookId)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown book"
+		});
+		return;
+	}
+	sendJson(res, 200, {
+		ok: true,
+		notes: typeof bookId === "string" ? await viewNotesOfBook(bookId) : await listNotes()
+	});
+}
+/**
+* Create or update one note.
+*
+* The body is passed to the store as a draft rather than field by field here:
+* every check it needs — the kind, the lengths, the anchor's own consistency —
+* belongs with the format that has to honour it, and a second copy of those
+* rules in this file is a second place to keep in step.
+*/
+async function handleNoteSave(body, res) {
+	const bookId = body.bookId;
+	const kind = body.kind;
+	if (!isBookId(bookId)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown book"
+		});
+		return;
+	}
+	if (!isNoteKind(kind)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown note kind"
+		});
+		return;
+	}
+	if (body.id !== void 0 && body.id !== null && !isNoteId(body.id)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown note"
+		});
+		return;
+	}
+	const written = await saveNote({
+		bookId,
+		kind,
+		anchor: body.anchor,
+		text: typeof body.text === "string" ? body.text : "",
+		...typeof body.id === "string" ? { id: body.id } : {}
+	});
+	if (written.ok !== true) {
+		sendJson(res, 400, {
+			ok: false,
+			error: written.error
+		});
+		return;
+	}
+	sendJson(res, 200, {
+		ok: true,
+		note: written.note,
+		dropped: written.dropped
+	});
+}
+/** Remove one note from one book. */
+async function handleNoteRemove(body, res) {
+	const bookId = body.bookId;
+	const noteId = body.noteId;
+	if (!isBookId(bookId) || !isNoteId(noteId)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown note"
+		});
+		return;
+	}
+	if (!await removeNote(bookId, noteId)) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this note is no longer there"
+		});
+		return;
+	}
+	sendJson(res, 200, { ok: true });
+}
+/**
 * Store a new cover for one book.
 *
 * The bytes arrive as the body with the book id in the query, the same shape
@@ -2368,6 +3034,9 @@ function registerRoutes(ctx) {
 		route(API_PATHS.progress, (req, res) => handle(req, res, (body) => handleProgress(body, res))),
 		route(API_PATHS.edit, (req, res) => handle(req, res, (body) => handleEdit(body, res))),
 		route(API_PATHS.remove, (req, res) => handle(req, res, (body) => handleDelete(body, res))),
+		route(API_PATHS.notes, (req, res) => handle(req, res, (body) => handleNotes(body, res))),
+		route(API_PATHS.note, (req, res) => handle(req, res, (body) => handleNoteSave(body, res))),
+		route(API_PATHS.noteRemove, (req, res) => handle(req, res, (body) => handleNoteRemove(body, res))),
 		route(API_PATHS.cover, (req, res) => {
 			if (!methodAllowed(req, res, [
 				"GET",

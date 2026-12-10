@@ -1,84 +1,66 @@
 /**
- * The copy of the Reader tab, in the two locales DSH ships.
+ * Locale entry point for the Reader panel.
  *
- * The two dictionaries must carry exactly the same keys: `zh` is typed as
- * `typeof en`, so a key added to one and forgotten in the other is a compile
- * error rather than a page that falls back mid-sentence.
+ * One file per language in `locales/`, this module only re-exports them, names
+ * the id union, and derives the message key union the rest of the package draws
+ * through. Every sentence the plugin shows lives in a dictionary rather than at
+ * the point it is drawn, for two reasons. The page is what knows the language
+ * to read in — the Host does not — so a refusal reaches it as a code and is
+ * worded from the dictionary; and the locale service re-renders the page when
+ * the language is switched, which only works if the copy is looked up at render
+ * time through the `t` seat rather than captured in a constant.
+ *
+ * The ids are the shell's own (`zh`, `en`, `ja`, `es`, `fr`, `de`, `ru`, `pt`),
+ * so a language picked in Settings reaches this page without a mapping table.
+ * `zh` and `en` are the locale service's required baselines; the rest are
+ * optional ids, each still checked against this same key union — a key added to
+ * one dictionary and forgotten in another is a compile error, which is the
+ * point: a missing translation is a build error, not a key name on screen.
+ *
+ * Count-bearing sentences come in the `.one` / `.other` pair the shipped
+ * dictionaries use. The locale service interpolates `{name}` placeholders but
+ * does not choose plural forms, so the caller picks the spelling from the count
+ * through {@link countKey}; the dictionaries that do not inflect for number
+ * spell both variants the same way.
  */
+import { zh } from './locales/zh.js';
+import { en } from './locales/en.js';
+import { ja } from './locales/ja.js';
+import { es } from './locales/es.js';
+import { fr } from './locales/fr.js';
+import { de } from './locales/de.js';
+import { ru } from './locales/ru.js';
+import { pt } from './locales/pt.js';
+export { zh, en, ja, es, fr, de, ru, pt };
 /** The dictionary namespace this plugin owns. */
 export declare const NS = "coolReader";
+/** One locale id this package translates. */
+export type LocaleId = 'zh' | 'en' | 'ja' | 'es' | 'fr' | 'de' | 'ru' | 'pt';
+/** Every dictionary, in the shape the locale service registers. */
+export declare const DICTIONARIES: Readonly<Record<LocaleId, Readonly<Record<string, string>>>>;
+/**
+ * The messages whose wording follows a count.
+ *
+ * Each base owns a `.one` and an `.other` entry; nothing else may be drawn from
+ * it, so a missing plural spelling is a compile error like any other key.
+ *
+ * Only the book count is a pair: the other count-bearing sentences ("3 notes
+ * could not be placed") are worded once and interpolate `{count}`, because the
+ * dictionaries that inflect for number do so on the noun rather than on the
+ * sentence, and a pair there would force every locale to spell the same
+ * sentence twice for no visible difference.
+ */
+export type PluralBase = 'library.count';
+/** Every key the page draws from. */
+export type MessageKey = 'view.reader' | 'library.title' | 'library.description' | 'library.search' | 'library.progress' | 'library.search.empty' | 'library.empty.title' | 'library.empty.body' | 'library.import' | 'library.importing' | 'library.continue' | 'library.open' | 'library.remove' | 'library.remove.confirm' | 'library.remove.action' | 'library.cancel' | 'library.more' | 'library.edit' | 'library.unread' | 'library.finished' | 'library.drop' | 'library.formats' | `${PluralBase}.one` | `${PluralBase}.other` | 'edit.title' | 'edit.description' | 'edit.close' | 'edit.cancel' | 'edit.save' | 'edit.saving' | 'edit.field.title' | 'edit.field.author' | 'edit.cover.choose' | 'edit.cover.upload' | 'edit.cover.replace' | 'edit.cover.remove' | 'edit.cover.failed' | 'edit.error.title' | 'edit.error.titleLong' | 'edit.error.authorLong' | 'edit.error.coverLarge' | 'import.added' | 'import.addedMany' | 'import.duplicate' | 'import.duplicateMany' | 'import.moreFailed' | 'import.failed' | 'reader.back' | 'reader.contents' | 'reader.toolbar' | 'reader.progress' | 'reader.previous' | 'reader.next' | 'reader.chapterOf' | 'reader.loading' | 'reader.empty' | 'reader.by' | 'reader.unknownAuthor' | 'reader.format.epub' | 'reader.format.markdown' | 'reader.format.text' | 'reader.error.chapter' | 'reader.error.book' | 'note.bar.label' | 'note.bar.underline' | 'note.bar.wavy' | 'note.bar.highlight' | 'note.compose.placeholder' | 'note.view.title' | 'note.field.thought' | 'note.field.nothing' | 'note.write' | 'note.editThought' | 'note.removeMark' | 'note.close' | 'note.kind.underline' | 'note.kind.wavy' | 'note.kind.highlight' | 'note.save' | 'note.saving' | 'note.cancel' | 'note.remove' | 'note.error.missed' | 'notes.title' | 'notes.description' | 'notes.open' | 'notes.back' | 'notes.search' | 'notes.filter.kind' | 'notes.kind.all' | 'notes.book.all' | 'notes.empty.title' | 'notes.empty.body' | 'notes.empty.filtered' | 'notes.clear' | 'notes.locate' | 'notes.delete' | 'notes.deleted' | 'notes.loading' | 'notes.chapter' | 'notes.bookRef' | 'notes.more' | 'notes.less' | 'font.smaller' | 'font.larger' | 'mode.scroll' | 'mode.paged';
 /** The translate seat the tab label and the page draw through. */
-export type Translate = (key: string) => string;
-/** The English copy, which is also the fallback every lookup ends at. */
-export declare const en: {
-    readonly 'view.reader': "Reader";
-    readonly 'library.title': "Bookshelf";
-    readonly 'library.description': "Every book stays on this machine.";
-    readonly 'library.search': "Search…";
-    readonly 'library.progress': "Reading progress";
-    readonly 'library.search.empty': "No book matches “{query}”.";
-    readonly 'library.empty.title': "Your shelf is empty";
-    readonly 'library.empty.body': "Drag in a file, or use the import button, to add a book.";
-    readonly 'library.import': "Import";
-    readonly 'library.importing': "Importing…";
-    readonly 'library.count.one': "1 book";
-    readonly 'library.count.many': "{count} books";
-    readonly 'library.continue': "Continue reading";
-    readonly 'library.open': "Open";
-    readonly 'library.remove': "Remove from shelf";
-    readonly 'library.remove.confirm': "Remove “{title}” from the shelf (the source file on disk is not deleted)?";
-    readonly 'library.remove.action': "Remove";
-    readonly 'library.cancel': "Cancel";
-    readonly 'library.more': "More actions";
-    readonly 'library.edit': "Edit";
-    readonly 'edit.title': "Edit book";
-    readonly 'edit.description': "Change the cover, title or author. The book itself is not touched.";
-    readonly 'edit.close': "Close";
-    readonly 'edit.cancel': "Cancel";
-    readonly 'edit.save': "Save";
-    readonly 'edit.saving': "Saving…";
-    readonly 'edit.field.title': "Title";
-    readonly 'edit.field.author': "Author";
-    readonly 'edit.cover.choose': "Choose a cover image";
-    readonly 'edit.cover.upload': "Upload";
-    readonly 'edit.cover.replace': "Replace";
-    readonly 'edit.cover.remove': "Remove";
-    readonly 'edit.cover.failed': "The text was saved, but the cover was not: {error}";
-    readonly 'edit.error.title': "A book needs a title.";
-    readonly 'edit.error.titleLong': "A title can be at most {max} characters.";
-    readonly 'edit.error.authorLong': "An author can be at most {max} characters.";
-    readonly 'edit.error.coverLarge': "A cover image can be at most {max} MB.";
-    readonly 'library.unread': "Not started";
-    readonly 'library.finished': "Finished";
-    readonly 'library.drop': "Drop to import";
-    readonly 'library.formats': "Supported";
-    readonly 'import.added': "Added “{title}”";
-    readonly 'import.addedMany': "Added {count} books";
-    readonly 'import.duplicate': "“{name}” is already on the shelf.";
-    readonly 'import.duplicateMany': "{count} of these books are already on the shelf.";
-    readonly 'import.moreFailed': "And {count} more failed.";
-    readonly 'import.failed': "“{name}” could not be imported: {error}";
-    readonly 'reader.back': "Back";
-    readonly 'reader.contents': "Contents";
-    readonly 'reader.toolbar': "Reading controls";
-    readonly 'reader.progress': "Progress in this chapter";
-    readonly 'reader.previous': "Previous page";
-    readonly 'reader.next': "Next page";
-    readonly 'reader.chapterOf': "{index} of {count}";
-    readonly 'reader.loading': "Loading…";
-    readonly 'reader.empty': "This chapter is empty.";
-    readonly 'reader.by': "by {author}";
-    readonly 'reader.unknownAuthor': "Unknown author";
-    readonly 'reader.format.epub': "EPUB";
-    readonly 'reader.format.markdown': "Markdown";
-    readonly 'reader.format.text': "Text";
-    readonly 'reader.error.chapter': "This chapter could not be read.";
-    readonly 'reader.error.book': "This book could not be opened.";
-    readonly 'font.smaller': "Decrease font size";
-    readonly 'font.larger': "Increase font size";
-    readonly 'mode.scroll': "Scroll";
-    readonly 'mode.paged': "Pages";
-};
-/** The Chinese copy. Typed against `en`, so a missing key fails the build. */
-export declare const zh: Record<keyof typeof en, string>;
+export type Translate = (key: MessageKey) => string;
+/**
+ * Pick the singular or plural spelling of a count-bearing message.
+ *
+ * @param base - the message family, whose `.one` and `.other` entries exist.
+ * @param count - the number the sentence reports.
+ * @returns the key to translate.
+ */
+export declare function countKey(base: PluralBase, count: number): MessageKey;
 //# sourceMappingURL=locales.d.ts.map

@@ -26,7 +26,7 @@
  * fold really hides a line. A painted gradient in the page's own colour could
  * not do that here — the page has no colour to paint with.
  */
-import { type BookSummary, type OutlineEntry } from './api.js';
+import { type BookSummary, type NoteAnchor, type OutlineEntry } from './api.js';
 import { type Preferences } from './preferences.js';
 import type { Translate } from './locales.js';
 /** Props the reading view takes from the page that owns it. */
@@ -37,6 +37,14 @@ export interface ReadingViewProps {
     preferences: Preferences;
     onPreferences: (next: Preferences) => void;
     onBack: () => void;
+    /**
+     * The note to open on arrival, from the notes page.
+     *
+     * It is an anchor rather than a note id because the arrival has to scroll to a
+     * character, and the note may have been deleted between the click and the
+     * load — in which case the reader still lands on the passage they asked for.
+     */
+    focus?: NoteAnchor | null;
 }
 /**
  * The reading view.

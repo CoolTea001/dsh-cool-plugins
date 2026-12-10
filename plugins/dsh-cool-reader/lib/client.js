@@ -29,91 +29,11 @@ window.__ModuleLoader__.load({
 		react = __toESM(react, 1);
 		let react_jsx_runtime = require("react/jsx-runtime");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
-		// src/client/locales.ts
-		/**
-		* The copy of the Reader tab, in the two locales DSH ships.
-		*
-		* The two dictionaries must carry exactly the same keys: `zh` is typed as
-		* `typeof en`, so a key added to one and forgotten in the other is a compile
-		* error rather than a page that falls back mid-sentence.
-		*/
-		/** The dictionary namespace this plugin owns. */
-		const NS = "coolReader";
-		/** The English copy, which is also the fallback every lookup ends at. */
-		const en = {
-			"view.reader": "Reader",
-			"library.title": "Bookshelf",
-			"library.description": "Every book stays on this machine.",
-			"library.search": "Search…",
-			"library.progress": "Reading progress",
-			"library.search.empty": "No book matches “{query}”.",
-			"library.empty.title": "Your shelf is empty",
-			"library.empty.body": "Drag in a file, or use the import button, to add a book.",
-			"library.import": "Import",
-			"library.importing": "Importing…",
-			"library.count.one": "1 book",
-			"library.count.many": "{count} books",
-			"library.continue": "Continue reading",
-			"library.open": "Open",
-			"library.remove": "Remove from shelf",
-			"library.remove.confirm": "Remove “{title}” from the shelf (the source file on disk is not deleted)?",
-			"library.remove.action": "Remove",
-			"library.cancel": "Cancel",
-			"library.more": "More actions",
-			"library.edit": "Edit",
-			"edit.title": "Edit book",
-			"edit.description": "Change the cover, title or author. The book itself is not touched.",
-			"edit.close": "Close",
-			"edit.cancel": "Cancel",
-			"edit.save": "Save",
-			"edit.saving": "Saving…",
-			"edit.field.title": "Title",
-			"edit.field.author": "Author",
-			"edit.cover.choose": "Choose a cover image",
-			"edit.cover.upload": "Upload",
-			"edit.cover.replace": "Replace",
-			"edit.cover.remove": "Remove",
-			"edit.cover.failed": "The text was saved, but the cover was not: {error}",
-			"edit.error.title": "A book needs a title.",
-			"edit.error.titleLong": "A title can be at most {max} characters.",
-			"edit.error.authorLong": "An author can be at most {max} characters.",
-			"edit.error.coverLarge": "A cover image can be at most {max} MB.",
-			"library.unread": "Not started",
-			"library.finished": "Finished",
-			"library.drop": "Drop to import",
-			"library.formats": "Supported",
-			"import.added": "Added “{title}”",
-			"import.addedMany": "Added {count} books",
-			"import.duplicate": "“{name}” is already on the shelf.",
-			"import.duplicateMany": "{count} of these books are already on the shelf.",
-			"import.moreFailed": "And {count} more failed.",
-			"import.failed": "“{name}” could not be imported: {error}",
-			"reader.back": "Back",
-			"reader.contents": "Contents",
-			"reader.toolbar": "Reading controls",
-			"reader.progress": "Progress in this chapter",
-			"reader.previous": "Previous page",
-			"reader.next": "Next page",
-			"reader.chapterOf": "{index} of {count}",
-			"reader.loading": "Loading…",
-			"reader.empty": "This chapter is empty.",
-			"reader.by": "by {author}",
-			"reader.unknownAuthor": "Unknown author",
-			"reader.format.epub": "EPUB",
-			"reader.format.markdown": "Markdown",
-			"reader.format.text": "Text",
-			"reader.error.chapter": "This chapter could not be read.",
-			"reader.error.book": "This book could not be opened.",
-			"font.smaller": "Decrease font size",
-			"font.larger": "Increase font size",
-			"mode.scroll": "Scroll",
-			"mode.paged": "Pages"
-		};
-		/** The Chinese copy. Typed against `en`, so a missing key fails the build. */
+		// src/client/locales/zh.ts
 		const zh = {
 			"view.reader": "阅读",
 			"library.title": "书架",
-			"library.description": "书籍是人类进步的阶梯",
+			"library.description": "阅读是一座随身携带的避难所",
 			"library.search": "搜索…",
 			"library.progress": "阅读进度",
 			"library.search.empty": "没有匹配「{query}」的书。",
@@ -122,11 +42,11 @@ window.__ModuleLoader__.load({
 			"library.import": "导入",
 			"library.importing": "导入中…",
 			"library.count.one": "1 本书",
-			"library.count.many": "{count} 本书",
+			"library.count.other": "{count} 本书",
 			"library.continue": "继续阅读",
 			"library.open": "打开",
 			"library.remove": "从书架移除",
-			"library.remove.confirm": "将《{title}》从书架移除（磁盘上源文件不会被删除）？",
+			"library.remove.confirm": "将《{title}》从书架移除？这本书的阅读进度和全部笔记会一并删除，磁盘上的源文件不受影响。",
 			"library.remove.action": "移除",
 			"library.cancel": "取消",
 			"library.more": "更多操作",
@@ -174,10 +94,859 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "文本",
 			"reader.error.chapter": "这一章读不出来。",
 			"reader.error.book": "这本书打不开。",
+			"note.bar.label": "划词操作",
+			"note.bar.underline": "下划线",
+			"note.bar.wavy": "波浪线",
+			"note.bar.highlight": "马克笔",
+			"note.compose.placeholder": "写下你的想法…",
+			"note.view.title": "笔记",
+			"note.field.thought": "我的想法",
+			"note.field.nothing": "暂无",
+			"note.write": "写想法",
+			"note.editThought": "编辑想法",
+			"note.removeMark": "删除标记",
+			"note.close": "关闭",
+			"note.kind.underline": "下划线",
+			"note.kind.wavy": "波浪线",
+			"note.kind.highlight": "马克笔",
+			"note.save": "保存",
+			"note.saving": "保存中…",
+			"note.cancel": "取消",
+			"note.remove": "删除",
+			"note.error.missed": "本章有 {count} 条笔记无法定位。",
+			"notes.title": "我的笔记",
+			"notes.description": "你在书里标记过的段落，和写下的想法。",
+			"notes.open": "我的笔记",
+			"notes.back": "返回书架",
+			"notes.search": "搜索笔记…",
+			"notes.filter.kind": "类型",
+			"notes.kind.all": "全部",
+			"notes.book.all": "全部书籍",
+			"notes.empty.title": "还没有笔记",
+			"notes.empty.body": "阅读时选中一段话，即可添加下划线、波浪线或马克笔。",
+			"notes.empty.filtered": "没有符合筛选条件的笔记。",
+			"notes.clear": "清除筛选",
+			"notes.locate": "定位原文",
+			"notes.delete": "删除",
+			"notes.deleted": "笔记已删除",
+			"notes.loading": "加载中…",
+			"notes.chapter": "第 {index} 章",
+			"notes.bookRef": "《{title}》",
+			"notes.more": "展开",
+			"notes.less": "收起",
 			"font.smaller": "缩小字号",
 			"font.larger": "放大字号",
 			"mode.scroll": "滚动",
 			"mode.paged": "翻页"
+		};
+		// src/client/locales/en.ts
+		const en = {
+			"view.reader": "Reader",
+			"library.title": "Bookshelf",
+			"library.description": "Reading is a refuge you carry with you.",
+			"library.search": "Search…",
+			"library.progress": "Reading progress",
+			"library.search.empty": "No book matches “{query}”.",
+			"library.empty.title": "Your shelf is empty",
+			"library.empty.body": "Drag in a file, or use the import button, to add a book.",
+			"library.import": "Import",
+			"library.importing": "Importing…",
+			"library.count.one": "1 book",
+			"library.count.other": "{count} books",
+			"library.continue": "Continue reading",
+			"library.open": "Open",
+			"library.remove": "Remove from shelf",
+			"library.remove.confirm": "Remove “{title}” from the shelf? Its reading position and every note in it are removed too. The source file on disk is not deleted.",
+			"library.remove.action": "Remove",
+			"library.cancel": "Cancel",
+			"library.more": "More actions",
+			"library.edit": "Edit",
+			"edit.title": "Edit book",
+			"edit.description": "Change the cover, title or author. The book itself is not touched.",
+			"edit.close": "Close",
+			"edit.cancel": "Cancel",
+			"edit.save": "Save",
+			"edit.saving": "Saving…",
+			"edit.field.title": "Title",
+			"edit.field.author": "Author",
+			"edit.cover.choose": "Choose a cover image",
+			"edit.cover.upload": "Upload",
+			"edit.cover.replace": "Replace",
+			"edit.cover.remove": "Remove",
+			"edit.cover.failed": "The text was saved, but the cover was not: {error}",
+			"edit.error.title": "A book needs a title.",
+			"edit.error.titleLong": "A title can be at most {max} characters.",
+			"edit.error.authorLong": "An author can be at most {max} characters.",
+			"edit.error.coverLarge": "A cover image can be at most {max} MB.",
+			"library.unread": "Not started",
+			"library.finished": "Finished",
+			"library.drop": "Drop to import",
+			"library.formats": "Supported",
+			"import.added": "Added “{title}”",
+			"import.addedMany": "Added {count} books",
+			"import.duplicate": "“{name}” is already on the shelf.",
+			"import.duplicateMany": "{count} of these books are already on the shelf.",
+			"import.moreFailed": "And {count} more failed.",
+			"import.failed": "“{name}” could not be imported: {error}",
+			"reader.back": "Back",
+			"reader.contents": "Contents",
+			"reader.toolbar": "Reading controls",
+			"reader.progress": "Progress in this chapter",
+			"reader.previous": "Previous page",
+			"reader.next": "Next page",
+			"reader.chapterOf": "{index} of {count}",
+			"reader.loading": "Loading…",
+			"reader.empty": "This chapter is empty.",
+			"reader.by": "by {author}",
+			"reader.unknownAuthor": "Unknown author",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Text",
+			"reader.error.chapter": "This chapter could not be read.",
+			"reader.error.book": "This book could not be opened.",
+			"note.bar.label": "Selection actions",
+			"note.bar.underline": "Underline",
+			"note.bar.wavy": "Wavy line",
+			"note.bar.highlight": "Highlight",
+			"note.compose.placeholder": "What do you make of this?",
+			"note.view.title": "Note",
+			"note.field.thought": "My thought",
+			"note.field.nothing": "Nothing yet",
+			"note.write": "Write a thought",
+			"note.editThought": "Edit thought",
+			"note.removeMark": "Remove mark",
+			"note.close": "Close",
+			"note.kind.underline": "Underline",
+			"note.kind.wavy": "Wavy line",
+			"note.kind.highlight": "Highlight",
+			"note.save": "Save",
+			"note.saving": "Saving…",
+			"note.cancel": "Cancel",
+			"note.remove": "Delete",
+			"note.error.missed": "{count} note(s) could not be placed in this chapter.",
+			"notes.title": "My notes",
+			"notes.description": "Every passage you have marked or written about in your books.",
+			"notes.open": "My notes",
+			"notes.back": "Back to shelf",
+			"notes.search": "Search notes…",
+			"notes.filter.kind": "Type",
+			"notes.kind.all": "All",
+			"notes.book.all": "All books",
+			"notes.empty.title": "No notes yet",
+			"notes.empty.body": "Select a passage while reading to underline it, mark it, or write a thought.",
+			"notes.empty.filtered": "No note matches this filter.",
+			"notes.clear": "Clear filters",
+			"notes.locate": "Show in book",
+			"notes.delete": "Delete",
+			"notes.deleted": "Note deleted",
+			"notes.loading": "Loading…",
+			"notes.chapter": "Chapter {index}",
+			"notes.bookRef": "“{title}”",
+			"notes.more": "Show more",
+			"notes.less": "Show less",
+			"font.smaller": "Decrease font size",
+			"font.larger": "Increase font size",
+			"mode.scroll": "Scroll",
+			"mode.paged": "Pages"
+		};
+		// src/client/locales/ja.ts
+		const ja = {
+			"view.reader": "読書",
+			"library.title": "本棚",
+			"library.description": "読書は携帯できる避難所である",
+			"library.search": "検索…",
+			"library.progress": "読書の進捗",
+			"library.search.empty": "「{query}」に一致する本はありません。",
+			"library.empty.title": "本棚が空です",
+			"library.empty.body": "ファイルをドロップするか、取り込みボタンから本を追加してください。",
+			"library.import": "取り込み",
+			"library.importing": "取り込み中…",
+			"library.count.one": "1 冊",
+			"library.count.other": "{count} 冊",
+			"library.continue": "続きを読む",
+			"library.open": "開く",
+			"library.remove": "本棚から削除",
+			"library.remove.confirm": "「{title}」を本棚から削除しますか？読書位置とすべてのノートも削除されます。ディスク上の元ファイルは削除されません。",
+			"library.remove.action": "削除",
+			"library.cancel": "キャンセル",
+			"library.more": "その他の操作",
+			"library.edit": "編集",
+			"edit.title": "本を編集",
+			"edit.description": "表紙・タイトル・著者を設定します。本の内容は変更しません。",
+			"edit.close": "閉じる",
+			"edit.cancel": "キャンセル",
+			"edit.save": "保存",
+			"edit.saving": "保存中…",
+			"edit.field.title": "タイトル",
+			"edit.field.author": "著者",
+			"edit.cover.choose": "表紙画像を選択",
+			"edit.cover.upload": "アップロード",
+			"edit.cover.replace": "置き換え",
+			"edit.cover.remove": "削除",
+			"edit.cover.failed": "テキストは保存されましたが、表紙は更新されませんでした：{error}",
+			"edit.error.title": "タイトルは必須です。",
+			"edit.error.titleLong": "タイトルは {max} 文字までです。",
+			"edit.error.authorLong": "著者名は {max} 文字までです。",
+			"edit.error.coverLarge": "表紙画像は {max} MB までです。",
+			"library.unread": "未読",
+			"library.finished": "読了",
+			"library.drop": "ドロップして取り込み",
+			"library.formats": "対応形式",
+			"import.added": "「{title}」を追加しました",
+			"import.addedMany": "{count} 冊を追加しました",
+			"import.duplicate": "「{name}」はすでに本棚にあります。",
+			"import.duplicateMany": "このうち {count} 冊はすでに本棚にあります。",
+			"import.moreFailed": "さらに {count} 件失敗しました。",
+			"import.failed": "「{name}」を取り込めませんでした：{error}",
+			"reader.back": "戻る",
+			"reader.contents": "目次",
+			"reader.toolbar": "読書操作",
+			"reader.progress": "この章の進捗",
+			"reader.previous": "前のページ",
+			"reader.next": "次のページ",
+			"reader.chapterOf": "{index} / {count} 章",
+			"reader.loading": "読み込み中…",
+			"reader.empty": "この章は空です。",
+			"reader.by": "{author} 著",
+			"reader.unknownAuthor": "著者不明",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "テキスト",
+			"reader.error.chapter": "この章を読み込めませんでした。",
+			"reader.error.book": "この本を開けませんでした。",
+			"note.bar.label": "選択範囲の操作",
+			"note.bar.underline": "下線",
+			"note.bar.wavy": "波線",
+			"note.bar.highlight": "マーカー",
+			"note.compose.placeholder": "この箇所について…",
+			"note.view.title": "ノート",
+			"note.field.thought": "自分の考え",
+			"note.field.nothing": "まだありません",
+			"note.write": "考えを書く",
+			"note.editThought": "考えを編集",
+			"note.removeMark": "マークを削除",
+			"note.close": "閉じる",
+			"note.kind.underline": "下線",
+			"note.kind.wavy": "波線",
+			"note.kind.highlight": "マーカー",
+			"note.save": "保存",
+			"note.saving": "保存中…",
+			"note.cancel": "キャンセル",
+			"note.remove": "削除",
+			"note.error.missed": "この章で {count} 件のノートを配置できませんでした。",
+			"notes.title": "マイノート",
+			"notes.description": "本の中でマークした箇所と、書き留めた考え。",
+			"notes.open": "マイノート",
+			"notes.back": "本棚に戻る",
+			"notes.search": "ノートを検索…",
+			"notes.filter.kind": "種類",
+			"notes.kind.all": "すべて",
+			"notes.book.all": "すべての本",
+			"notes.empty.title": "ノートはまだありません",
+			"notes.empty.body": "読書中に文章を選択すると、下線・波線・マーカーを付けられます。",
+			"notes.empty.filtered": "条件に一致するノートはありません。",
+			"notes.clear": "条件を解除",
+			"notes.locate": "本文を表示",
+			"notes.delete": "削除",
+			"notes.deleted": "ノートを削除しました",
+			"notes.loading": "読み込み中…",
+			"notes.chapter": "第 {index} 章",
+			"notes.bookRef": "『{title}』",
+			"notes.more": "展開",
+			"notes.less": "折りたたむ",
+			"font.smaller": "文字を小さく",
+			"font.larger": "文字を大きく",
+			"mode.scroll": "スクロール",
+			"mode.paged": "ページ"
+		};
+		// src/client/locales/es.ts
+		const es = {
+			"view.reader": "Lectura",
+			"library.title": "Estantería",
+			"library.description": "La lectura es un refugio que se lleva a todas partes",
+			"library.search": "Buscar…",
+			"library.progress": "Progreso de lectura",
+			"library.search.empty": "Ningún libro coincide con «{query}».",
+			"library.empty.title": "Tu estantería está vacía",
+			"library.empty.body": "Arrastra un archivo o usa el botón de importar para añadir un libro.",
+			"library.import": "Importar",
+			"library.importing": "Importando…",
+			"library.count.one": "1 libro",
+			"library.count.other": "{count} libros",
+			"library.continue": "Seguir leyendo",
+			"library.open": "Abrir",
+			"library.remove": "Quitar de la estantería",
+			"library.remove.confirm": "¿Quitar «{title}» de la estantería? También se eliminan su posición de lectura y todas sus notas. El archivo original del disco no se borra.",
+			"library.remove.action": "Quitar",
+			"library.cancel": "Cancelar",
+			"library.more": "Más acciones",
+			"library.edit": "Editar",
+			"edit.title": "Editar libro",
+			"edit.description": "Cambia la portada, el título o el autor. El libro en sí no se modifica.",
+			"edit.close": "Cerrar",
+			"edit.cancel": "Cancelar",
+			"edit.save": "Guardar",
+			"edit.saving": "Guardando…",
+			"edit.field.title": "Título",
+			"edit.field.author": "Autor",
+			"edit.cover.choose": "Elegir una imagen de portada",
+			"edit.cover.upload": "Subir",
+			"edit.cover.replace": "Reemplazar",
+			"edit.cover.remove": "Quitar",
+			"edit.cover.failed": "El texto se guardó, pero la portada no: {error}",
+			"edit.error.title": "Un libro necesita un título.",
+			"edit.error.titleLong": "El título puede tener como máximo {max} caracteres.",
+			"edit.error.authorLong": "El autor puede tener como máximo {max} caracteres.",
+			"edit.error.coverLarge": "La imagen de portada puede ocupar como máximo {max} MB.",
+			"library.unread": "Sin empezar",
+			"library.finished": "Terminado",
+			"library.drop": "Suelta para importar",
+			"library.formats": "Compatibles",
+			"import.added": "Se añadió «{title}»",
+			"import.addedMany": "Se añadieron {count} libros",
+			"import.duplicate": "«{name}» ya está en la estantería.",
+			"import.duplicateMany": "{count} de estos libros ya están en la estantería.",
+			"import.moreFailed": "Y {count} más fallaron.",
+			"import.failed": "No se pudo importar «{name}»: {error}",
+			"reader.back": "Atrás",
+			"reader.contents": "Índice",
+			"reader.toolbar": "Controles de lectura",
+			"reader.progress": "Progreso de este capítulo",
+			"reader.previous": "Página anterior",
+			"reader.next": "Página siguiente",
+			"reader.chapterOf": "{index} de {count}",
+			"reader.loading": "Cargando…",
+			"reader.empty": "Este capítulo está vacío.",
+			"reader.by": "de {author}",
+			"reader.unknownAuthor": "Autor desconocido",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Texto",
+			"reader.error.chapter": "No se pudo leer este capítulo.",
+			"reader.error.book": "No se pudo abrir este libro.",
+			"note.bar.label": "Acciones de selección",
+			"note.bar.underline": "Subrayado",
+			"note.bar.wavy": "Línea ondulada",
+			"note.bar.highlight": "Resaltado",
+			"note.compose.placeholder": "¿Qué te sugiere esto?",
+			"note.view.title": "Nota",
+			"note.field.thought": "Mi reflexión",
+			"note.field.nothing": "Nada todavía",
+			"note.write": "Escribir una reflexión",
+			"note.editThought": "Editar la reflexión",
+			"note.removeMark": "Quitar la marca",
+			"note.close": "Cerrar",
+			"note.kind.underline": "Subrayado",
+			"note.kind.wavy": "Línea ondulada",
+			"note.kind.highlight": "Resaltado",
+			"note.save": "Guardar",
+			"note.saving": "Guardando…",
+			"note.cancel": "Cancelar",
+			"note.remove": "Eliminar",
+			"note.error.missed": "{count} nota(s) no se pudieron situar en este capítulo.",
+			"notes.title": "Mis notas",
+			"notes.description": "Cada pasaje que has marcado o comentado en tus libros.",
+			"notes.open": "Mis notas",
+			"notes.back": "Volver a la estantería",
+			"notes.search": "Buscar notas…",
+			"notes.filter.kind": "Tipo",
+			"notes.kind.all": "Todo",
+			"notes.book.all": "Todos los libros",
+			"notes.empty.title": "Aún no hay notas",
+			"notes.empty.body": "Selecciona un pasaje mientras lees para subrayarlo, marcarlo o escribir una reflexión.",
+			"notes.empty.filtered": "Ninguna nota coincide con este filtro.",
+			"notes.clear": "Borrar filtros",
+			"notes.locate": "Ver en el libro",
+			"notes.delete": "Eliminar",
+			"notes.deleted": "Nota eliminada",
+			"notes.loading": "Cargando…",
+			"notes.chapter": "Capítulo {index}",
+			"notes.bookRef": "«{title}»",
+			"notes.more": "Expandir",
+			"notes.less": "Contraer",
+			"font.smaller": "Reducir el tamaño del texto",
+			"font.larger": "Aumentar el tamaño del texto",
+			"mode.scroll": "Desplazar",
+			"mode.paged": "Páginas"
+		};
+		// src/client/locales/fr.ts
+		const fr = {
+			"view.reader": "Lecture",
+			"library.title": "Bibliothèque",
+			"library.description": "La lecture est un refuge que l’on emporte partout",
+			"library.search": "Rechercher…",
+			"library.progress": "Progression de lecture",
+			"library.search.empty": "Aucun livre ne correspond à « {query} ».",
+			"library.empty.title": "Votre bibliothèque est vide",
+			"library.empty.body": "Déposez un fichier ou utilisez le bouton d’importation pour ajouter un livre.",
+			"library.import": "Importer",
+			"library.importing": "Importation…",
+			"library.count.one": "1 livre",
+			"library.count.other": "{count} livres",
+			"library.continue": "Continuer la lecture",
+			"library.open": "Ouvrir",
+			"library.remove": "Retirer de la bibliothèque",
+			"library.remove.confirm": "Retirer « {title} » de la bibliothèque ? Sa position de lecture et toutes ses notes seront aussi supprimées. Le fichier source sur le disque n’est pas supprimé.",
+			"library.remove.action": "Retirer",
+			"library.cancel": "Annuler",
+			"library.more": "Plus d’actions",
+			"library.edit": "Modifier",
+			"edit.title": "Modifier le livre",
+			"edit.description": "Changez la couverture, le titre ou l’auteur. Le livre lui-même n’est pas modifié.",
+			"edit.close": "Fermer",
+			"edit.cancel": "Annuler",
+			"edit.save": "Enregistrer",
+			"edit.saving": "Enregistrement…",
+			"edit.field.title": "Titre",
+			"edit.field.author": "Auteur",
+			"edit.cover.choose": "Choisir une image de couverture",
+			"edit.cover.upload": "Téléverser",
+			"edit.cover.replace": "Remplacer",
+			"edit.cover.remove": "Retirer",
+			"edit.cover.failed": "Le texte a été enregistré, mais pas la couverture : {error}",
+			"edit.error.title": "Un livre doit avoir un titre.",
+			"edit.error.titleLong": "Le titre peut contenir au maximum {max} caractères.",
+			"edit.error.authorLong": "L’auteur peut contenir au maximum {max} caractères.",
+			"edit.error.coverLarge": "L’image de couverture peut peser au maximum {max} Mo.",
+			"library.unread": "Non commencé",
+			"library.finished": "Terminé",
+			"library.drop": "Déposez pour importer",
+			"library.formats": "Formats pris en charge",
+			"import.added": "« {title} » a été ajouté",
+			"import.addedMany": "{count} livres ont été ajoutés",
+			"import.duplicate": "« {name} » est déjà dans la bibliothèque.",
+			"import.duplicateMany": "{count} de ces livres sont déjà dans la bibliothèque.",
+			"import.moreFailed": "Et {count} autres ont échoué.",
+			"import.failed": "Impossible d’importer « {name} » : {error}",
+			"reader.back": "Retour",
+			"reader.contents": "Sommaire",
+			"reader.toolbar": "Commandes de lecture",
+			"reader.progress": "Progression dans ce chapitre",
+			"reader.previous": "Page précédente",
+			"reader.next": "Page suivante",
+			"reader.chapterOf": "{index} sur {count}",
+			"reader.loading": "Chargement…",
+			"reader.empty": "Ce chapitre est vide.",
+			"reader.by": "de {author}",
+			"reader.unknownAuthor": "Auteur inconnu",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Texte",
+			"reader.error.chapter": "Ce chapitre n’a pas pu être lu.",
+			"reader.error.book": "Ce livre n’a pas pu être ouvert.",
+			"note.bar.label": "Actions sur la sélection",
+			"note.bar.underline": "Souligné",
+			"note.bar.wavy": "Ligne ondulée",
+			"note.bar.highlight": "Surlignage",
+			"note.compose.placeholder": "Qu’en pensez-vous ?",
+			"note.view.title": "Note",
+			"note.field.thought": "Ma réflexion",
+			"note.field.nothing": "Rien pour l’instant",
+			"note.write": "Écrire une réflexion",
+			"note.editThought": "Modifier la réflexion",
+			"note.removeMark": "Retirer la marque",
+			"note.close": "Fermer",
+			"note.kind.underline": "Souligné",
+			"note.kind.wavy": "Ligne ondulée",
+			"note.kind.highlight": "Surlignage",
+			"note.save": "Enregistrer",
+			"note.saving": "Enregistrement…",
+			"note.cancel": "Annuler",
+			"note.remove": "Supprimer",
+			"note.error.missed": "{count} note(s) n’ont pas pu être placées dans ce chapitre.",
+			"notes.title": "Mes notes",
+			"notes.description": "Chaque passage que vous avez marqué ou commenté dans vos livres.",
+			"notes.open": "Mes notes",
+			"notes.back": "Retour à la bibliothèque",
+			"notes.search": "Rechercher des notes…",
+			"notes.filter.kind": "Type",
+			"notes.kind.all": "Tout",
+			"notes.book.all": "Tous les livres",
+			"notes.empty.title": "Pas encore de notes",
+			"notes.empty.body": "Sélectionnez un passage pendant la lecture pour le souligner, le marquer ou écrire une réflexion.",
+			"notes.empty.filtered": "Aucune note ne correspond à ce filtre.",
+			"notes.clear": "Effacer les filtres",
+			"notes.locate": "Voir dans le livre",
+			"notes.delete": "Supprimer",
+			"notes.deleted": "Note supprimée",
+			"notes.loading": "Chargement…",
+			"notes.chapter": "Chapitre {index}",
+			"notes.bookRef": "« {title} »",
+			"notes.more": "Développer",
+			"notes.less": "Réduire",
+			"font.smaller": "Réduire la taille du texte",
+			"font.larger": "Augmenter la taille du texte",
+			"mode.scroll": "Défilement",
+			"mode.paged": "Pages"
+		};
+		// src/client/locales/de.ts
+		const de = {
+			"view.reader": "Lesen",
+			"library.title": "Bücherregal",
+			"library.description": "Lesen ist ein Zufluchtsort, den man überallhin mitnimmt",
+			"library.search": "Suchen…",
+			"library.progress": "Lesefortschritt",
+			"library.search.empty": "Kein Buch entspricht „{query}“.",
+			"library.empty.title": "Dein Regal ist leer",
+			"library.empty.body": "Zieh eine Datei hinein oder nutze die Schaltfläche „Importieren“, um ein Buch hinzuzufügen.",
+			"library.import": "Importieren",
+			"library.importing": "Wird importiert…",
+			"library.count.one": "1 Buch",
+			"library.count.other": "{count} Bücher",
+			"library.continue": "Weiterlesen",
+			"library.open": "Öffnen",
+			"library.remove": "Aus dem Regal entfernen",
+			"library.remove.confirm": "„{title}“ aus dem Regal entfernen? Die Leseposition und alle Notizen dazu werden ebenfalls gelöscht. Die Quelldatei auf der Festplatte bleibt erhalten.",
+			"library.remove.action": "Entfernen",
+			"library.cancel": "Abbrechen",
+			"library.more": "Weitere Aktionen",
+			"library.edit": "Bearbeiten",
+			"edit.title": "Buch bearbeiten",
+			"edit.description": "Ändere Cover, Titel oder Autor. Das Buch selbst bleibt unverändert.",
+			"edit.close": "Schließen",
+			"edit.cancel": "Abbrechen",
+			"edit.save": "Speichern",
+			"edit.saving": "Wird gespeichert…",
+			"edit.field.title": "Titel",
+			"edit.field.author": "Autor",
+			"edit.cover.choose": "Ein Coverbild auswählen",
+			"edit.cover.upload": "Hochladen",
+			"edit.cover.replace": "Ersetzen",
+			"edit.cover.remove": "Entfernen",
+			"edit.cover.failed": "Der Text wurde gespeichert, das Cover aber nicht: {error}",
+			"edit.error.title": "Ein Buch braucht einen Titel.",
+			"edit.error.titleLong": "Ein Titel darf höchstens {max} Zeichen lang sein.",
+			"edit.error.authorLong": "Ein Autor darf höchstens {max} Zeichen lang sein.",
+			"edit.error.coverLarge": "Ein Coverbild darf höchstens {max} MB groß sein.",
+			"library.unread": "Nicht begonnen",
+			"library.finished": "Gelesen",
+			"library.drop": "Zum Importieren loslassen",
+			"library.formats": "Unterstützt",
+			"import.added": "„{title}“ hinzugefügt",
+			"import.addedMany": "{count} Bücher hinzugefügt",
+			"import.duplicate": "„{name}“ ist bereits im Regal.",
+			"import.duplicateMany": "{count} dieser Bücher sind bereits im Regal.",
+			"import.moreFailed": "Und {count} weitere sind fehlgeschlagen.",
+			"import.failed": "„{name}“ konnte nicht importiert werden: {error}",
+			"reader.back": "Zurück",
+			"reader.contents": "Inhalt",
+			"reader.toolbar": "Lesesteuerung",
+			"reader.progress": "Fortschritt in diesem Kapitel",
+			"reader.previous": "Vorherige Seite",
+			"reader.next": "Nächste Seite",
+			"reader.chapterOf": "{index} von {count}",
+			"reader.loading": "Wird geladen…",
+			"reader.empty": "Dieses Kapitel ist leer.",
+			"reader.by": "von {author}",
+			"reader.unknownAuthor": "Unbekannter Autor",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Text",
+			"reader.error.chapter": "Dieses Kapitel konnte nicht gelesen werden.",
+			"reader.error.book": "Dieses Buch konnte nicht geöffnet werden.",
+			"note.bar.label": "Aktionen für die Auswahl",
+			"note.bar.underline": "Unterstreichen",
+			"note.bar.wavy": "Wellenlinie",
+			"note.bar.highlight": "Markieren",
+			"note.compose.placeholder": "Was hältst du davon?",
+			"note.view.title": "Notiz",
+			"note.field.thought": "Mein Gedanke",
+			"note.field.nothing": "Noch nichts",
+			"note.write": "Einen Gedanken schreiben",
+			"note.editThought": "Gedanken bearbeiten",
+			"note.removeMark": "Markierung entfernen",
+			"note.close": "Schließen",
+			"note.kind.underline": "Unterstrichen",
+			"note.kind.wavy": "Wellenlinie",
+			"note.kind.highlight": "Markiert",
+			"note.save": "Speichern",
+			"note.saving": "Wird gespeichert…",
+			"note.cancel": "Abbrechen",
+			"note.remove": "Löschen",
+			"note.error.missed": "{count} Notiz(en) konnten in diesem Kapitel nicht platziert werden.",
+			"notes.title": "Meine Notizen",
+			"notes.description": "Jede Stelle, die du in deinen Büchern markiert oder kommentiert hast.",
+			"notes.open": "Meine Notizen",
+			"notes.back": "Zurück zum Regal",
+			"notes.search": "Notizen durchsuchen…",
+			"notes.filter.kind": "Art",
+			"notes.kind.all": "Alle",
+			"notes.book.all": "Alle Bücher",
+			"notes.empty.title": "Noch keine Notizen",
+			"notes.empty.body": "Wähle beim Lesen eine Stelle aus, um sie zu unterstreichen, zu markieren oder einen Gedanken zu schreiben.",
+			"notes.empty.filtered": "Keine Notiz entspricht diesem Filter.",
+			"notes.clear": "Filter zurücksetzen",
+			"notes.locate": "Im Buch zeigen",
+			"notes.delete": "Löschen",
+			"notes.deleted": "Notiz gelöscht",
+			"notes.loading": "Wird geladen…",
+			"notes.chapter": "Kapitel {index}",
+			"notes.bookRef": "„{title}“",
+			"notes.more": "Ausklappen",
+			"notes.less": "Einklappen",
+			"font.smaller": "Schrift verkleinern",
+			"font.larger": "Schrift vergrößern",
+			"mode.scroll": "Scrollen",
+			"mode.paged": "Seiten"
+		};
+		// src/client/locales/ru.ts
+		const ru = {
+			"view.reader": "Чтение",
+			"library.title": "Полка",
+			"library.description": "Чтение — это убежище, которое всегда с собой",
+			"library.search": "Поиск…",
+			"library.progress": "Прогресс чтения",
+			"library.search.empty": "Нет книг, подходящих под «{query}».",
+			"library.empty.title": "Полка пуста",
+			"library.empty.body": "Перетащите файл или нажмите «Импорт», чтобы добавить книгу.",
+			"library.import": "Импорт",
+			"library.importing": "Импорт…",
+			"library.count.one": "1 книга",
+			"library.count.other": "{count} книг",
+			"library.continue": "Продолжить чтение",
+			"library.open": "Открыть",
+			"library.remove": "Убрать с полки",
+			"library.remove.confirm": "Убрать «{title}» с полки? Позиция чтения и все заметки к книге тоже будут удалены. Исходный файл на диске останется.",
+			"library.remove.action": "Убрать",
+			"library.cancel": "Отмена",
+			"library.more": "Другие действия",
+			"library.edit": "Изменить",
+			"edit.title": "Изменить книгу",
+			"edit.description": "Измените обложку, название или автора. Сама книга не затрагивается.",
+			"edit.close": "Закрыть",
+			"edit.cancel": "Отмена",
+			"edit.save": "Сохранить",
+			"edit.saving": "Сохранение…",
+			"edit.field.title": "Название",
+			"edit.field.author": "Автор",
+			"edit.cover.choose": "Выбрать изображение обложки",
+			"edit.cover.upload": "Загрузить",
+			"edit.cover.replace": "Заменить",
+			"edit.cover.remove": "Убрать",
+			"edit.cover.failed": "Текст сохранён, но обложка — нет: {error}",
+			"edit.error.title": "У книги должно быть название.",
+			"edit.error.titleLong": "Название может содержать не более {max} символов.",
+			"edit.error.authorLong": "Имя автора может содержать не более {max} символов.",
+			"edit.error.coverLarge": "Обложка может занимать не более {max} МБ.",
+			"library.unread": "Не начата",
+			"library.finished": "Прочитана",
+			"library.drop": "Отпустите, чтобы импортировать",
+			"library.formats": "Поддерживается",
+			"import.added": "Добавлена «{title}»",
+			"import.addedMany": "Добавлено книг: {count}",
+			"import.duplicate": "«{name}» уже на полке.",
+			"import.duplicateMany": "Из них уже на полке: {count}.",
+			"import.moreFailed": "И ещё {count} с ошибкой.",
+			"import.failed": "Не удалось импортировать «{name}»: {error}",
+			"reader.back": "Назад",
+			"reader.contents": "Содержание",
+			"reader.toolbar": "Управление чтением",
+			"reader.progress": "Прогресс в этой главе",
+			"reader.previous": "Предыдущая страница",
+			"reader.next": "Следующая страница",
+			"reader.chapterOf": "{index} из {count}",
+			"reader.loading": "Загрузка…",
+			"reader.empty": "Эта глава пуста.",
+			"reader.by": "автор: {author}",
+			"reader.unknownAuthor": "Автор неизвестен",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Текст",
+			"reader.error.chapter": "Не удалось прочитать эту главу.",
+			"reader.error.book": "Не удалось открыть эту книгу.",
+			"note.bar.label": "Действия с выделением",
+			"note.bar.underline": "Подчёркивание",
+			"note.bar.wavy": "Волнистая линия",
+			"note.bar.highlight": "Маркер",
+			"note.compose.placeholder": "Что вы об этом думаете?",
+			"note.view.title": "Заметка",
+			"note.field.thought": "Моя мысль",
+			"note.field.nothing": "Пока ничего",
+			"note.write": "Написать мысль",
+			"note.editThought": "Изменить мысль",
+			"note.removeMark": "Убрать пометку",
+			"note.close": "Закрыть",
+			"note.kind.underline": "Подчёркивание",
+			"note.kind.wavy": "Волнистая линия",
+			"note.kind.highlight": "Маркер",
+			"note.save": "Сохранить",
+			"note.saving": "Сохранение…",
+			"note.cancel": "Отмена",
+			"note.remove": "Удалить",
+			"note.error.missed": "Не удалось разместить заметок в этой главе: {count}.",
+			"notes.title": "Мои заметки",
+			"notes.description": "Все места, которые вы отметили или прокомментировали в книгах.",
+			"notes.open": "Мои заметки",
+			"notes.back": "Назад к полке",
+			"notes.search": "Поиск заметок…",
+			"notes.filter.kind": "Тип",
+			"notes.kind.all": "Все",
+			"notes.book.all": "Все книги",
+			"notes.empty.title": "Заметок пока нет",
+			"notes.empty.body": "Выделите фрагмент во время чтения, чтобы подчеркнуть его, пометить маркером или написать мысль.",
+			"notes.empty.filtered": "Ни одна заметка не подходит под этот фильтр.",
+			"notes.clear": "Сбросить фильтры",
+			"notes.locate": "Показать в книге",
+			"notes.delete": "Удалить",
+			"notes.deleted": "Заметка удалена",
+			"notes.loading": "Загрузка…",
+			"notes.chapter": "Глава {index}",
+			"notes.bookRef": "«{title}»",
+			"notes.more": "Развернуть",
+			"notes.less": "Свернуть",
+			"font.smaller": "Уменьшить шрифт",
+			"font.larger": "Увеличить шрифт",
+			"mode.scroll": "Прокрутка",
+			"mode.paged": "Страницы"
+		};
+		// src/client/locales/pt.ts
+		const pt = {
+			"view.reader": "Leitura",
+			"library.title": "Estante",
+			"library.description": "A leitura é um refúgio que se leva para todo lado",
+			"library.search": "Pesquisar…",
+			"library.progress": "Progresso de leitura",
+			"library.search.empty": "Nenhum livro corresponde a “{query}”.",
+			"library.empty.title": "Sua estante está vazia",
+			"library.empty.body": "Arraste um arquivo ou use o botão de importar para adicionar um livro.",
+			"library.import": "Importar",
+			"library.importing": "Importando…",
+			"library.count.one": "1 livro",
+			"library.count.other": "{count} livros",
+			"library.continue": "Continuar lendo",
+			"library.open": "Abrir",
+			"library.remove": "Remover da estante",
+			"library.remove.confirm": "Remover “{title}” da estante? A posição de leitura e todas as notas dele também serão removidas. O arquivo original no disco não é apagado.",
+			"library.remove.action": "Remover",
+			"library.cancel": "Cancelar",
+			"library.more": "Mais ações",
+			"library.edit": "Editar",
+			"edit.title": "Editar livro",
+			"edit.description": "Altere a capa, o título ou o autor. O livro em si não é modificado.",
+			"edit.close": "Fechar",
+			"edit.cancel": "Cancelar",
+			"edit.save": "Salvar",
+			"edit.saving": "Salvando…",
+			"edit.field.title": "Título",
+			"edit.field.author": "Autor",
+			"edit.cover.choose": "Escolher uma imagem de capa",
+			"edit.cover.upload": "Enviar",
+			"edit.cover.replace": "Substituir",
+			"edit.cover.remove": "Remover",
+			"edit.cover.failed": "O texto foi salvo, mas a capa não: {error}",
+			"edit.error.title": "Um livro precisa de um título.",
+			"edit.error.titleLong": "O título pode ter no máximo {max} caracteres.",
+			"edit.error.authorLong": "O autor pode ter no máximo {max} caracteres.",
+			"edit.error.coverLarge": "A imagem de capa pode ter no máximo {max} MB.",
+			"library.unread": "Não iniciado",
+			"library.finished": "Concluído",
+			"library.drop": "Solte para importar",
+			"library.formats": "Compatíveis",
+			"import.added": "“{title}” foi adicionado",
+			"import.addedMany": "{count} livros foram adicionados",
+			"import.duplicate": "“{name}” já está na estante.",
+			"import.duplicateMany": "{count} destes livros já estão na estante.",
+			"import.moreFailed": "E mais {count} falharam.",
+			"import.failed": "Não foi possível importar “{name}”: {error}",
+			"reader.back": "Voltar",
+			"reader.contents": "Sumário",
+			"reader.toolbar": "Controles de leitura",
+			"reader.progress": "Progresso neste capítulo",
+			"reader.previous": "Página anterior",
+			"reader.next": "Próxima página",
+			"reader.chapterOf": "{index} de {count}",
+			"reader.loading": "Carregando…",
+			"reader.empty": "Este capítulo está vazio.",
+			"reader.by": "por {author}",
+			"reader.unknownAuthor": "Autor desconhecido",
+			"reader.format.epub": "EPUB",
+			"reader.format.markdown": "Markdown",
+			"reader.format.text": "Texto",
+			"reader.error.chapter": "Não foi possível ler este capítulo.",
+			"reader.error.book": "Não foi possível abrir este livro.",
+			"note.bar.label": "Ações da seleção",
+			"note.bar.underline": "Sublinhado",
+			"note.bar.wavy": "Linha ondulada",
+			"note.bar.highlight": "Marca-texto",
+			"note.compose.placeholder": "O que você acha disto?",
+			"note.view.title": "Nota",
+			"note.field.thought": "Meu pensamento",
+			"note.field.nothing": "Nada ainda",
+			"note.write": "Escrever um pensamento",
+			"note.editThought": "Editar o pensamento",
+			"note.removeMark": "Remover a marca",
+			"note.close": "Fechar",
+			"note.kind.underline": "Sublinhado",
+			"note.kind.wavy": "Linha ondulada",
+			"note.kind.highlight": "Marca-texto",
+			"note.save": "Salvar",
+			"note.saving": "Salvando…",
+			"note.cancel": "Cancelar",
+			"note.remove": "Excluir",
+			"note.error.missed": "{count} nota(s) não puderam ser posicionadas neste capítulo.",
+			"notes.title": "Minhas notas",
+			"notes.description": "Cada trecho que você marcou ou comentou nos seus livros.",
+			"notes.open": "Minhas notas",
+			"notes.back": "Voltar à estante",
+			"notes.search": "Pesquisar notas…",
+			"notes.filter.kind": "Tipo",
+			"notes.kind.all": "Tudo",
+			"notes.book.all": "Todos os livros",
+			"notes.empty.title": "Ainda não há notas",
+			"notes.empty.body": "Selecione um trecho durante a leitura para sublinhá-lo, marcá-lo ou escrever um pensamento.",
+			"notes.empty.filtered": "Nenhuma nota corresponde a este filtro.",
+			"notes.clear": "Limpar filtros",
+			"notes.locate": "Ver no livro",
+			"notes.delete": "Excluir",
+			"notes.deleted": "Nota excluída",
+			"notes.loading": "Carregando…",
+			"notes.chapter": "Capítulo {index}",
+			"notes.bookRef": "“{title}”",
+			"notes.more": "Expandir",
+			"notes.less": "Recolher",
+			"font.smaller": "Diminuir o tamanho do texto",
+			"font.larger": "Aumentar o tamanho do texto",
+			"mode.scroll": "Rolagem",
+			"mode.paged": "Páginas"
+		};
+		// src/client/locales.ts
+		/**
+		* Locale entry point for the Reader panel.
+		*
+		* One file per language in `locales/`, this module only re-exports them, names
+		* the id union, and derives the message key union the rest of the package draws
+		* through. Every sentence the plugin shows lives in a dictionary rather than at
+		* the point it is drawn, for two reasons. The page is what knows the language
+		* to read in — the Host does not — so a refusal reaches it as a code and is
+		* worded from the dictionary; and the locale service re-renders the page when
+		* the language is switched, which only works if the copy is looked up at render
+		* time through the `t` seat rather than captured in a constant.
+		*
+		* The ids are the shell's own (`zh`, `en`, `ja`, `es`, `fr`, `de`, `ru`, `pt`),
+		* so a language picked in Settings reaches this page without a mapping table.
+		* `zh` and `en` are the locale service's required baselines; the rest are
+		* optional ids, each still checked against this same key union — a key added to
+		* one dictionary and forgotten in another is a compile error, which is the
+		* point: a missing translation is a build error, not a key name on screen.
+		*
+		* Count-bearing sentences come in the `.one` / `.other` pair the shipped
+		* dictionaries use. The locale service interpolates `{name}` placeholders but
+		* does not choose plural forms, so the caller picks the spelling from the count
+		* through {@link countKey}; the dictionaries that do not inflect for number
+		* spell both variants the same way.
+		*/
+		/** The dictionary namespace this plugin owns. */
+		const NS = "coolReader";
+		/** Every dictionary, in the shape the locale service registers. */
+		const DICTIONARIES = {
+			zh,
+			en,
+			ja,
+			es,
+			fr,
+			de,
+			ru,
+			pt
 		};
 		// ../../packages/icons/src/icon.tsx
 		/**
@@ -243,6 +1012,21 @@ window.__ModuleLoader__.load({
 					strokeLinejoin: "round",
 					strokeWidth: "1.5",
 					d: "M12 6.25c-1.5-1.35-3.7-2-6.25-2h-2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2c2.55 0 4.75.65 6.25 2Zm0 0c1.5-1.35 3.7-2 6.25-2h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2c-2.55 0-4.75.65-6.25 2Z"
+				})
+			});
+		}
+		// ../../packages/icons/src/chevron-down.tsx
+		function IconChevronDown(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m6 9l6 6l6-6"
 				})
 			});
 		}
@@ -427,7 +1211,10 @@ window.__ModuleLoader__.load({
 			edit: `${API_PREFIX}/edit`,
 			remove: `${API_PREFIX}/delete`,
 			cover: `${API_PREFIX}/cover`,
-			asset: `${API_PREFIX}/asset`
+			asset: `${API_PREFIX}/asset`,
+			notes: `${API_PREFIX}/notes`,
+			note: `${API_PREFIX}/note`,
+			noteRemove: `${API_PREFIX}/note/delete`
 		};
 		/** Suffixes this version accepts, mapped to the parser each one uses. */
 		const FORMAT_OF_SUFFIX = {
@@ -467,10 +1254,29 @@ window.__ModuleLoader__.load({
 		function normalizeAuthor(raw) {
 			return collapse(raw);
 		}
-		/** Strip control characters and fold every run of whitespace into one space. */
-		function collapse(raw) {
+		/**
+		* Strip control characters and fold every run of whitespace into one space.
+		*
+		* Exported because a note's `quote` is folded by the same rule before it is
+		* stored: the reader selects across a line break that the chapter's projection
+		* turned into a single space, and the two have to agree for the quote to be
+		* findable in `Chapter.text` later.
+		*/
+		function collapseWhitespace(raw) {
 			return raw.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").trim();
 		}
+		/** {@link collapseWhitespace}, under the name the metadata fields use. */
+		function collapse(raw) {
+			return collapseWhitespace(raw);
+		}
+		/**
+		* Longest note body the Host stores, in characters.
+		*
+		* A thought is a reaction to a passage, not an essay; 20 000 characters is a
+		* long review and still small enough that one note cannot bloat the book's
+		* record on disk.
+		*/
+		const MAX_NOTE_CHARS = 2e4;
 		// src/client/api.ts
 		/**
 		* Client half of the package-private bridge to the Host routes.
@@ -647,6 +1453,29 @@ window.__ModuleLoader__.load({
 		/** Remove one book from the library. */
 		function deleteBook(bookId) {
 			return postJson(API_PATHS.remove, { bookId });
+		}
+		/**
+		* Read the notes of one book, or of the whole library.
+		*
+		* @param bookId - the book to limit the answer to; omitted reads every note.
+		*/
+		function fetchNotes(bookId) {
+			return postJson(API_PATHS.notes, bookId === void 0 ? {} : { bookId });
+		}
+		/**
+		* Create or update one note.
+		*
+		* @param draft - the note to write; an absent `id` creates.
+		*/
+		function saveNote(draft) {
+			return postJson(API_PATHS.note, draft);
+		}
+		/** Remove one note from one book. */
+		function removeNote(bookId, noteId) {
+			return postJson(API_PATHS.noteRemove, {
+				bookId,
+				noteId
+			});
 		}
 		/**
 		* The address of a book's cover image.
@@ -1439,7 +2268,8 @@ window.__ModuleLoader__.load({
 		* so a shell restyle cannot silently change this page.
 		*/
 		const READER_CSS = [
-			`.${READER_ROOT_CLASS}{--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+			`.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+			"html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor}",
 			`.${READER_ROOT_CLASS} .dsh-cr-column{box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:0 clamp(20px,5vw,48px)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:26px 18px;padding:4px 0 56px;align-content:start}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card{display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit}`,
@@ -1469,8 +2299,9 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-page-title{margin:0;font-size:30px;line-height:1.2;font-weight:650;letter-spacing:-.02em;color:var(--dsw-alias-label-primary)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-page-sub{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-toolbar{display:flex;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-toolbar-actions{display:flex;align-items:center;gap:10px;margin-left:auto}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search{display:flex;align-items:center;flex:1 1 260px;min-width:0}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-search-field{display:flex;width:100%;flex:1 1 auto;min-width:0;height:36px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-search-field{box-sizing:border-box;display:flex;width:100%;flex:1 1 auto;min-width:0;height:36px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search-field input::-webkit-search-cancel-button,`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search-field input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:40px 24px;text-align:center}`,
@@ -1552,14 +2383,71 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-toc-entry[data-depth="1"]{padding-left:24px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-toc-entry[data-depth="2"]{padding-left:38px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-toc-entry[data-current]{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong);font-weight:500}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-selbar{position:absolute;z-index:8;display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:4px;border-radius:999px;background:var(--dsh-cr-dock-fill);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);box-shadow:0 10px 26px color-mix(in srgb,#000 40%,transparent),0 1px 4px color-mix(in srgb,#000 26%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent);color:var(--dsh-cr-dock-ink)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-selbar-btn{flex:none;padding:5px 11px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:12.5px;line-height:1.35;white-space:nowrap;cursor:pointer;transition:background-color .12s ease,color .12s ease}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-selbar-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-selbar-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:-2px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-selbar-sep{flex:none;width:1px;height:14px;background:var(--dsh-cr-dock-line)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-scrim{position:absolute;inset:0;z-index:8;background:var(--dsw-alias-bg-mask-1);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px);cursor:default}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note{position:absolute;z-index:9;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;max-height:min(60%,420px);padding:14px;border-radius:14px;background:var(--dsw-alias-bg-overlay);box-shadow:var(--dsw-shadow-lv2),0 0 0 1px var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);overflow:auto;overscroll-behavior:contain}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note:focus-visible{outline:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-quote{flex:none;margin:0;padding:0 0 0 10px;border-left:2px solid var(--dsw-alias-border-l2);font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-head{display:flex;align-items:center;gap:8px;flex:none;min-height:28px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-label-name{flex:none;font-size:13px;font-weight:500;line-height:20px;letter-spacing:.02em;color:var(--dsw-alias-label-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-empty{flex:none;margin:0;font-size:12px;line-height:1.6;font-style:italic;color:var(--dsw-alias-label-caption)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-body{flex:1 1 auto;min-height:3.4em;margin:0;font-size:12px;line-height:1.7;color:var(--dsw-alias-label-secondary);overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-field{flex:1 1 auto;min-height:96px;box-sizing:border-box;width:100%;max-height:220px;padding:9px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.7;resize:vertical}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-field:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-problem{margin:0;padding:7px 9px;border-radius:6px;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;padding-top:2px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-spacer{flex:1 1 auto}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text{padding:0 4px;font-size:12.5px;font-weight:500;line-height:20px;background:transparent}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='brand']{color:var(--dsw-alias-brand-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='plain']{color:var(--dsw-alias-label-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text[data-tone='danger']{color:var(--dsw-alias-state-error-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text:hover:not(:disabled),.${READER_ROOT_CLASS} .dsh-cr-note .dsh-cr-note-text:active:not(:disabled){background:transparent;text-decoration:underline;text-underline-offset:3px}`,
+			"::highlight(dsh-cr-underline){text-decoration:underline 1.5px solid;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}",
+			"::highlight(dsh-cr-wavy){text-decoration:underline 1.5px wavy;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}",
+			"::highlight(dsh-cr-highlight){background-color:color-mix(in srgb,var(--dsh-cr-highlight,var(--dsw-alias-state-warn-primary)) 24%,transparent);color:inherit}",
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-head{display:flex;align-items:center;margin-bottom:16px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-header-notes{padding-bottom:10px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-kinds{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-kind-count{font-variant-numeric:tabular-nums;opacity:.62}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-book-wrap{flex:0 1 auto;min-width:0;max-width:min(280px,45%)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-book{max-width:100%;min-width:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-book-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-scroll{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-notes-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin:0;padding:4px 0 24px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row{box-sizing:border-box;display:flex;flex-direction:column;padding:12px 14px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-quote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:0;padding-left:10px;border-left:2px solid var(--dsw-alias-border-l2);font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-text{display:block;margin-top:8px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-body{position:relative;margin:0;font-size:13.5px;line-height:1.7;color:var(--dsw-alias-label-primary);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-open]{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:pre-wrap}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-clipped]{padding-right:var(--dsh-cr-more-reserve,5.5em)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-body[data-clipped] .dsh-cr-note-more{position:absolute;right:0;bottom:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-more{margin-left:6px;padding:0 2px;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:13px;line-height:inherit;white-space:nowrap;cursor:pointer}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-more:hover{text-decoration:underline}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;border-radius:4px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0;margin-top:10px;font-size:12px;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-meta{display:flex;flex:1 1 14em;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-book{font-weight:500;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16em}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-chapter{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:18em}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-sep{opacity:.5}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-time{flex:none;font-variant-numeric:tabular-nums}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-ask{font-size:12px;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-actions{display:flex;flex:none;align-items:center;gap:2px;margin-left:auto;white-space:nowrap}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete{color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:hover{color:var(--dsw-alias-state-error-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
 			"@container (max-width:600px){",
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-group{display:none}`,
 			"}",
 			"@media (max-width:760px){",
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS}{padding-left:18px;padding-right:18px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-note{max-height:70%}`,
 			"}",
 			"@media (prefers-reduced-motion:reduce){",
-			`.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn{transition:none!important}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more{transition:none!important}`,
 			"}",
 			wallpaperCss(READER_ROOT_CLASS)
 		].join("\n");
@@ -1570,6 +2458,897 @@ window.__ModuleLoader__.load({
 		*/
 		function insertReaderStyles() {
 			return insertPluginStyles("dsh-cool-reader", READER_CSS);
+		}
+		// src/client/text-map.ts
+		/**
+		* Tags that begin a new block, mirrored from the Host's projection.
+		*
+		* It is a copy rather than an import because the Host's allowlist lives in a
+		* module the browser bundle cannot reach (`sanitize-html`). A mismatch is what
+		* {@link buildTextMap}'s self-check catches: the map's text stops equalling the
+		* chapter's, and the caller falls back to raw offsets instead of silently
+		* misplacing notes.
+		*/
+		const BLOCK_TAGS = /* @__PURE__ */ new Set([
+			"p",
+			"div",
+			"h1",
+			"h2",
+			"h3",
+			"h4",
+			"h5",
+			"h6",
+			"blockquote",
+			"pre",
+			"ul",
+			"ol",
+			"li",
+			"dl",
+			"dt",
+			"dd",
+			"table",
+			"thead",
+			"tbody",
+			"tfoot",
+			"tr",
+			"th",
+			"td",
+			"caption",
+			"figure",
+			"figcaption",
+			"section",
+			"article",
+			"header",
+			"footer",
+			"aside",
+			"nav",
+			"main",
+			"br",
+			"hr"
+		]);
+		/** Tags with no closing tag, which therefore never contain anything. */
+		const VOID_TAGS = /* @__PURE__ */ new Set([
+			"br",
+			"hr",
+			"img"
+		]);
+		/**
+		* Build the offset map for one rendered chapter.
+		*
+		* The walk mirrors the Host's `extractText`: block boundaries flush the current
+		* line, every run of spaces and tabs inside a block folds to one space, and
+		* blocks are joined with a newline. Because it reads the DOM rather than the
+		* markup, the boundaries are real elements and the text is what the browser
+		* actually drew.
+		*
+		* Whitespace between blocks is skipped rather than folded: it exists only
+		* because the markup had a newline between two tags, and the projection dropped
+		* it too. That, and the folding rule, are the two places the two implementations
+		* have to agree exactly.
+		*
+		* @param root - the element holding the chapter's markup.
+		* @returns the text and its runs. Callers must compare `text` against the
+		*   chapter's own text before trusting the offsets.
+		*/
+		function buildTextMap(root) {
+			const runs = [];
+			const parts = [];
+			let length = 0;
+			let segments = [];
+			/** Fold one block's raw characters into the map and close it. */
+			const flush = () => {
+				if (segments.length > 0) {
+					const folded = foldBlock(segments);
+					for (const run of runsOfBlock(folded, length)) runs.push(run);
+					const text = folded.map((entry) => entry.char).join("");
+					if (text !== "") {
+						parts.push(text);
+						length += text.length;
+						parts.push("\n");
+						length += 1;
+					}
+				}
+				segments = [];
+			};
+			const visit = (node) => {
+				if (node.nodeType === Node.TEXT_NODE) {
+					const text = node;
+					const raw = text.textContent ?? "";
+					if (raw !== "") {
+						const base = segments[segments.length - 1]?.rawEnd ?? 0;
+						segments.push({
+							node: text,
+							raw,
+							rawEnd: base + raw.length
+						});
+					}
+					return;
+				}
+				if (node.nodeType !== Node.ELEMENT_NODE) return;
+				const element = node;
+				const name = element.tagName.toLowerCase();
+				if (name === "br") {
+					flush();
+					return;
+				}
+				if (name === "img") return;
+				const block = BLOCK_TAGS.has(name) && !VOID_TAGS.has(name);
+				if (block) flush();
+				for (const child of element.childNodes) visit(child);
+				if (block) flush();
+			};
+			for (const child of root.childNodes) visit(child);
+			flush();
+			if (parts.length > 0 && parts[parts.length - 1] === "\n") parts.pop();
+			return {
+				text: parts.join(""),
+				runs
+			};
+		}
+		/**
+		* Fold one block's segments the way the Host's projection folds a block.
+		*
+		* Collapsing and trimming happen on the block as a whole, not per text node:
+		* `a </em><em> b` is one gap of spaces on the page and must be one space in the
+		* text, which per-node folding would turn into two.
+		*
+		* A newline inside a block is *not* folded into a space, which is why it is not
+		* in the whitespace test below: the Host folds runs of spaces and tabs, and a
+		* paragraph whose text node carries a line break keeps it. Only the block's two
+		* ends are trimmed of it.
+		*
+		* @param segments - the block's text nodes in reading order.
+		* @returns one entry per surviving character.
+		*/
+		function foldBlock(segments) {
+			const folded = [];
+			let inWhitespace = false;
+			for (const segment of segments) for (let i = 0; i < segment.raw.length; i += 1) {
+				const char = segment.raw[i] ?? "";
+				if (char === " " || char === "	" || char === "\xA0") {
+					if (inWhitespace) continue;
+					inWhitespace = true;
+					folded.push({
+						char: " ",
+						segment,
+						domOffset: i,
+						exact: false
+					});
+					continue;
+				}
+				inWhitespace = false;
+				folded.push({
+					char,
+					segment,
+					domOffset: i,
+					exact: true
+				});
+			}
+			const blank = (entry) => entry === void 0 || entry.char === " " || entry.char === "\n" || entry.char === "\r";
+			let begin = 0;
+			let end = folded.length;
+			while (begin < end && blank(folded[begin])) begin += 1;
+			while (end > begin && blank(folded[end - 1])) end -= 1;
+			return folded.slice(begin, end);
+		}
+		/**
+		* Group one folded block into runs.
+		*
+		* Consecutive exact characters in the same node form one run; a folded space is
+		* always alone, so that a map offset inside it still names a real DOM offset.
+		*
+		* @param folded - the block's characters.
+		* @param base - the map offset this block starts at.
+		*/
+		function runsOfBlock(folded, base) {
+			const runs = [];
+			for (let i = 0; i < folded.length; i += 1) {
+				const entry = folded[i];
+				if (entry === void 0) continue;
+				if (!entry.exact) {
+					runs.push({
+						node: entry.segment.node,
+						start: base + i,
+						end: base + i + 1,
+						domStart: entry.domOffset
+					});
+					continue;
+				}
+				let end = i + 1;
+				let previous = entry;
+				while (end < folded.length) {
+					const next = folded[end];
+					if (next === void 0 || !next.exact) break;
+					if (next.segment !== previous.segment) break;
+					if (next.domOffset !== previous.domOffset + 1) break;
+					previous = next;
+					end += 1;
+				}
+				runs.push({
+					node: entry.segment.node,
+					start: base + i,
+					end: base + end,
+					domStart: entry.domOffset
+				});
+				i = end - 1;
+			}
+			return runs;
+		}
+		/**
+		* Build the map with no folding at all: every text node, whole.
+		*
+		* This is the fallback for a chapter whose projection the folded walk could not
+		* reproduce — a markup shape the mirrored block list does not know. It cannot
+		* place a note on an exact character relative to `Chapter.text`, but it keeps
+		* the reader's position working, which is the one thing that must not stop.
+		*
+		* @param root - the element holding the chapter's markup.
+		*/
+		function buildRawTextMap(root) {
+			const runs = [];
+			const parts = [];
+			let length = 0;
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+				const text = node;
+				const raw = text.textContent ?? "";
+				if (raw === "") continue;
+				runs.push({
+					node: text,
+					start: length,
+					end: length + raw.length,
+					domStart: 0
+				});
+				parts.push(raw);
+				length += raw.length;
+			}
+			return {
+				text: parts.join(""),
+				runs
+			};
+		}
+		/**
+		* The DOM range covering a character range of the chapter's text.
+		*
+		* A range may start and end in different nodes, which is the ordinary case: a
+		* sentence with one emphasised word in it spans three text nodes.
+		*
+		* @param map - the chapter's map.
+		* @param start - first character, as an index into the chapter's text.
+		* @param end - just past the last character.
+		* @returns the range, or null when either end falls outside the map.
+		*/
+		function rangeOfOffsets(map, start, end) {
+			const first = runAt(map, start, "start");
+			if (first === null) return null;
+			const last = runAt(map, end, "end");
+			if (last === null) return null;
+			const range = document.createRange();
+			range.setStart(first.run.node, Math.min(first.run.node.length, first.run.domStart + first.inside));
+			range.setEnd(last.run.node, Math.min(last.run.node.length, last.run.domStart + last.inside));
+			return range;
+		}
+		/**
+		* The run holding one offset, and how far into it the offset falls.
+		*
+		* @param map - the chapter's map.
+		* @param offset - the character offset to place.
+		* @param bias - `start` places the offset at the character it names; `end` places
+		*   an exclusive end at the character before it.
+		*/
+		function runAt(map, offset, bias) {
+			if (offset < 0) return null;
+			const wanted = bias === "end" ? offset - 1 : offset;
+			for (const run of map.runs) if (run.start <= wanted && wanted < run.end) return {
+				run,
+				inside: wanted - run.start + (bias === "end" ? 1 : 0)
+			};
+			if (bias === "start") {
+				const next = map.runs.find((run) => run.start > offset);
+				if (next === void 0) return null;
+				return {
+					run: next,
+					inside: 0
+				};
+			}
+			const previous = [...map.runs].reverse().find((run) => run.end <= offset);
+			if (previous === void 0) return null;
+			return {
+				run: previous,
+				inside: previous.end - previous.start
+			};
+		}
+		/**
+		* The character range of a DOM range, in the chapter's own coordinates.
+		*
+		* @param map - the chapter's map.
+		* @param range - a range over the rendered page.
+		* @returns the offsets, or null when the range covers no mapped character —
+		*   which is what a selection of the whitespace between two paragraphs is.
+		*/
+		function offsetsOfRange(map, range) {
+			const start = offsetOfPoint(map, range.startContainer, range.startOffset);
+			const end = offsetOfPoint(map, range.endContainer, range.endOffset);
+			if (start === null || end === null) return null;
+			return start <= end ? {
+				start,
+				end
+			} : {
+				start: end,
+				end: start
+			};
+		}
+		/**
+		* The text offset of one point in the page.
+		*
+		* @param map - the chapter's map.
+		* @param node - the point's container.
+		* @param offset - the point's offset inside that container.
+		*/
+		function offsetOfPoint(map, node, offset) {
+			if (node.nodeType !== Node.TEXT_NODE) return map.runs.find((run) => node.contains(run.node))?.start ?? null;
+			const text = node;
+			const exact = map.runs.find((run) => run.node === text);
+			if (exact === void 0) return map.runs.find((run) => text.compareDocumentPosition(run.node) & Node.DOCUMENT_POSITION_FOLLOWING)?.start ?? null;
+			const bounded = Math.min(text.length, Math.max(0, offset));
+			for (const run of map.runs) {
+				if (run.node !== text) continue;
+				if (bounded < run.domStart) return run.start;
+				if (bounded <= run.domStart + (run.end - run.start)) return run.start + (bounded - run.domStart);
+			}
+			return exact.start;
+		}
+		/**
+		* The box of the character at one offset, for scrolling a position into view.
+		*
+		* A range rather than an element's box, because the question is where one
+		* character sits — an element's box says where the paragraph starts.
+		*
+		* @param map - the chapter's map.
+		* @param offset - a character offset into the chapter's text.
+		*/
+		function boxOfOffset(map, offset) {
+			const range = rangeOfOffsets(map, offset, Math.min(map.text.length, offset + 1));
+			if (range === null) return null;
+			const rect = range.getBoundingClientRect();
+			if (rect.width !== 0 || rect.height !== 0) return rect;
+			const after = map.text.indexOf("\n", offset);
+			if (after < 0) return null;
+			const next = rangeOfOffsets(map, after + 1, after + 2);
+			return next === null ? null : next.getBoundingClientRect();
+		}
+		/**
+		* The character offset of the first character visible at the scroll port's top.
+		*
+		* This is the inverse of {@link boxOfOffset}, and it is exact rather than
+		* per-element: the run crossing the top edge is found first, then the character
+		* inside it by bisection over ranges, because a paragraph can be the whole
+		* screen and its start is usually scrolled well out of sight.
+		*
+		* A run whose own text has no box is skipped. An EPUB's markup arrives with the
+		* whitespace between its tags, so a chapter opens with a run of `\n` nodes that
+		* lay out at the origin with a zero-height rect: their `bottom` (0) satisfies
+		* `>= base.top` (0), and taking the first of them reported offset 0 no matter
+		* how far down the reader had scrolled.
+		*
+		* @param map - the chapter's map.
+		* @param scroller - the pane that scrolls the page.
+		*/
+		function offsetAtViewportTop(map, scroller) {
+			const base = scroller.getBoundingClientRect();
+			for (const run of map.runs) {
+				const length = run.end - run.start;
+				if (length <= 0) continue;
+				const whole = document.createRange();
+				whole.selectNodeContents(run.node);
+				const box = whole.getBoundingClientRect();
+				if (box.height <= 0 || box.bottom < base.top) continue;
+				let low = 0;
+				let high = length - 1;
+				while (low < high) {
+					const mid = low + high >> 1;
+					const range = document.createRange();
+					range.setStart(run.node, run.domStart);
+					range.setEnd(run.node, Math.min(run.node.length, run.domStart + mid + 1));
+					if (range.getBoundingClientRect().bottom >= base.top) high = mid;
+					else low = mid + 1;
+				}
+				return run.start + low;
+			}
+			return map.text.length;
+		}
+		// src/client/highlights.ts
+		/**
+		* The registry names one `::highlight()` rule is written for.
+		*
+		* They are stable strings rather than generated ones: the stylesheet is a
+		* constant, so a name that changed per chapter would need a rule per chapter.
+		*/
+		const HIGHLIGHT_NAME = {
+			underline: "dsh-cr-underline",
+			wavy: "dsh-cr-wavy",
+			highlight: "dsh-cr-highlight"
+		};
+		/** The kinds, in the order the registry is written. */
+		const KINDS$1 = [
+			"underline",
+			"wavy",
+			"highlight"
+		];
+		/** Whether this browser can paint a range without wrapping it. */
+		function canHighlight() {
+			return typeof CSS !== "undefined" && CSS.highlights !== void 0 && typeof Highlight === "function";
+		}
+		/**
+		* Paint one chapter's notes.
+		*
+		* Every name is cleared first, including the ones no note of this chapter uses:
+		* the registry is document-wide, so a chapter that had marks and is replaced by
+		* one that does not would otherwise keep drawing the old shapes over the new
+		* text by whatever ranges survived.
+		*
+		* A note whose range cannot be rebuilt — its offset fell outside the chapter,
+		* which a re-import of different bytes would cause — is skipped rather than
+		* approximated. A line drawn over the wrong sentence is worse than no line, and
+		* the notes page still lists the note with its quote.
+		*
+		* @param map - the chapter's offset map.
+		* @param notes - the notes of this book; only the ones in this chapter are drawn.
+		* @param chapterIndex - the chapter on screen.
+		* @returns how many notes could not be placed, so the caller can say so once.
+		*/
+		function paintNotes(map, notes, chapterIndex) {
+			if (!canHighlight()) return 0;
+			clearNotes();
+			const byKind = {
+				underline: [],
+				wavy: [],
+				highlight: []
+			};
+			let missed = 0;
+			for (const note of notes) {
+				if (note.anchor.chapterIndex !== chapterIndex) continue;
+				const range = rangeOfOffsets(map, note.anchor.start, note.anchor.end);
+				if (range === null) {
+					missed += 1;
+					continue;
+				}
+				byKind[note.kind]?.push(range);
+			}
+			for (const kind of KINDS$1) {
+				const ranges = byKind[kind] ?? [];
+				if (ranges.length > 0) CSS.highlights.set(HIGHLIGHT_NAME[kind], new Highlight(...ranges));
+			}
+			return missed;
+		}
+		/** Remove every mark this module drew. */
+		function clearNotes() {
+			if (!canHighlight()) return;
+			for (const kind of KINDS$1) CSS.highlights.delete(HIGHLIGHT_NAME[kind]);
+		}
+		/**
+		* The note under one point of the page, if any.
+		*
+		* A highlight has no hit target of its own — it is a paint, not an element — so
+		* a click is turned back into an offset and looked up in the notes the chapter
+		* holds. That is why the caller passes the notes rather than the registry: the
+		* answer has to say *which* note, which the registry cannot.
+		*
+		* @param map - the chapter's offset map.
+		* @param notes - the notes of this book.
+		* @param chapterIndex - the chapter on screen.
+		* @param offset - the character offset the pointer landed on.
+		* @returns the note covering that character, or null.
+		*/
+		function noteAtOffset(map, notes, chapterIndex, offset) {
+			if (offset < 0 || offset >= map.text.length) return null;
+			let best = null;
+			for (const note of notes) {
+				if (note.anchor.chapterIndex !== chapterIndex) continue;
+				if (offset < note.anchor.start || offset >= note.anchor.end) continue;
+				if (best === null || note.anchor.end - note.anchor.start < best.anchor.end - best.anchor.start) best = note;
+			}
+			return best;
+		}
+		// src/client/selection.ts
+		/**
+		* Reading a text selection into the anchor a note stores.
+		*
+		* The selection is the reader's, but the record is the chapter's: what survives
+		* a re-render, a chapter change and a restart is a character range into
+		* `Chapter.text`, never a live `Range`. This module is that conversion, and it is
+		* the only place a selection is allowed to become one.
+		*
+		* Two details it has to get right:
+		*
+		* - The range may start or end in the whitespace between two blocks — a reader
+		*   drags across a paragraph break — and `offsetsOfRange` answers null for a
+		*   point it cannot place. A selection that cannot be placed is not offered at
+		*   all, rather than offered and silently dropped when it is saved.
+		* - The bar sits over the *first* line of the selection, not over its bounding
+		*   box: a selection that reaches the bottom of the window has a bounding box
+		*   whose bottom is off-screen, and a bar placed under it would be invisible.
+		*/
+		/**
+		* Read the current selection, if it is one the bar should offer for.
+		*
+		* A selection longer than {@link MAX_QUOTE_CHARS} is refused here rather than
+		* offered and rejected on save: the cap is the record's, and a reader who
+		* selected a whole chapter should learn that before they pick an action, not
+		* after they have typed a thought about it.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param map - the chapter's offset map.
+		* @param chapterIndex - the chapter on screen.
+		* @returns the anchor and where to draw the bar, or null when there is nothing
+		*   to offer: no selection, a selection outside the chapter, a selection of
+		*   whitespace only, or one longer than a note may quote.
+		*/
+		function readSelection(page, map, chapterIndex) {
+			const selection = window.getSelection();
+			if (selection === null || selection.isCollapsed || selection.rangeCount === 0) return null;
+			const range = selection.getRangeAt(0);
+			if (!page.contains(range.commonAncestorContainer)) return null;
+			const offsets = offsetsOfRange(map, range);
+			if (offsets === null) return null;
+			const { start, end } = offsets;
+			if (end - start > 4e3) return null;
+			const quote = collapseWhitespace(map.text.slice(start, end));
+			if (quote === "") return null;
+			const rects = range.getClientRects();
+			const rect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+			if (rect.width === 0 && rect.height === 0) return null;
+			return {
+				anchor: {
+					chapterIndex,
+					start,
+					end,
+					quote,
+					prefix: map.text.slice(Math.max(0, start - 48), start).replace(/\s+/gu, " "),
+					suffix: map.text.slice(end, end + 48).replace(/\s+/gu, " ")
+				},
+				rect
+			};
+		}
+		/**
+		* Drop whatever is selected.
+		*
+		* The bar's buttons act on the selection they were opened for, so the selection
+		* is cleared as part of acting: leaving it behind means a later click anywhere in
+		* the page would offer the same bar again for a passage already annotated, and
+		* keeps the browser's own blue wash over text this page now marks itself.
+		*/
+		function clearSelection() {
+			const selection = window.getSelection();
+			if (selection === null) return;
+			selection.removeAllRanges();
+		}
+		// src/client/selection-bar.tsx
+		/**
+		* The bar that appears over a selected passage.
+		*
+		* It is drawn by the reading view rather than by the page's dock because it
+		* belongs to the selection: it is raised where the reader's pointer finished,
+		* it goes away when the selection does, and it never exists without one.
+		*
+		* The buttons are words, not glyphs. Three icons for "underline", "wavy" and
+		* "highlighter" would each have to be learned, while the three phrases say what
+		* they do — and this bar is the first thing a reader meets in the feature, so it
+		* is the wrong place for a legend.
+		*
+		* Placement is computed against the reading view's own box rather than the
+		* window's, because the view is a panel that other chrome sits around: a bar
+		* positioned by viewport coordinates would drift by however much that chrome
+		* occupies, which on macOS is the title-bar clearance.
+		*/
+		/** Gap between the selection's first line and the bar, in CSS pixels. */
+		const BAR_GAP = 10;
+		/** Smallest distance the bar keeps from the reading view's edges. */
+		const BAR_MARGIN = 12;
+		/** The three marks the bar offers, in the order it draws them. */
+		const MARKS = [
+			{
+				kind: "underline",
+				label: "note.bar.underline"
+			},
+			{
+				kind: "wavy",
+				label: "note.bar.wavy"
+			},
+			{
+				kind: "highlight",
+				label: "note.bar.highlight"
+			}
+		];
+		/**
+		* Where to put the bar, in the container's coordinates.
+		*
+		* @param rect - the selection's first line.
+		* @param box - the container's box.
+		* @param width - the bar's measured width.
+		* @param height - the bar's measured height.
+		*/
+		function place$1(rect, box, width, height) {
+			const centred = rect.left - box.left + rect.width / 2 - width / 2;
+			const left = Math.min(Math.max(BAR_MARGIN, centred), Math.max(BAR_MARGIN, box.width - width - BAR_MARGIN));
+			const above = rect.top - box.top - height - BAR_GAP;
+			return {
+				top: above >= BAR_MARGIN ? above : rect.bottom - box.top + BAR_GAP,
+				left
+			};
+		}
+		/**
+		* Render the selection bar.
+		*
+		* @param props - the selection, the container, and the mark command.
+		*/
+		function SelectionBar({ t, rect, container, onMark, onDismiss }) {
+			const barRef = (0, react.useRef)(null);
+			const [position, setPosition] = (0, react.useState)(null);
+			(0, react.useLayoutEffect)(() => {
+				const bar = barRef.current;
+				if (bar === null || container === null) return;
+				const box = container.getBoundingClientRect();
+				const self = bar.getBoundingClientRect();
+				setPosition(place$1(rect, box, self.width, self.height));
+			}, [container, rect]);
+			(0, react.useLayoutEffect)(() => {
+				const onPointerDown = (event) => {
+					const bar = barRef.current;
+					if (bar !== null && event.target instanceof Node && bar.contains(event.target)) return;
+					onDismiss();
+				};
+				document.addEventListener("pointerdown", onPointerDown, true);
+				return () => document.removeEventListener("pointerdown", onPointerDown, true);
+			}, [onDismiss]);
+			(0, react.useLayoutEffect)(() => {
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					onDismiss();
+				};
+				document.addEventListener("keydown", onKeyDown);
+				return () => document.removeEventListener("keydown", onKeyDown);
+			}, [onDismiss]);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				ref: barRef,
+				className: "dsh-cr-selbar",
+				role: "toolbar",
+				"aria-label": t("note.bar.label"),
+				style: position === null ? { visibility: "hidden" } : {
+					top: position.top,
+					left: position.left
+				},
+				onPointerDown: (event) => event.stopPropagation(),
+				onMouseDown: (event) => event.preventDefault(),
+				children: MARKS.map(({ kind, label }, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react.Fragment, { children: [index === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: "dsh-cr-selbar-sep",
+					"aria-hidden": "true"
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "dsh-cr-selbar-btn",
+					"data-kind": kind,
+					onClick: () => onMark(kind),
+					children: t(label)
+				})] }, kind))
+			});
+		}
+		// src/client/note-sheet.tsx
+		/**
+		* The small sheet that holds the passage a mark was made on, what the reader
+		* wrote about it, and the three things that can be done to it.
+		*
+		* Clicking a marked passage opens it. The sheet reads top to bottom in the order
+		* a reader would: the quotation, then the label with the one action that changes
+		* the note, then the thought itself — either as text or as the field being
+		* edited — and finally the two ways out, deleting the mark or closing the card.
+		*
+		* Saving the field writes the words and keeps the mark; deleting the mark
+		* removes the record and the words with it. Those are the only two writes, and
+		* both belong to the reading view, which owns the notes this card is drawn from.
+		*
+		* It is deliberately not the shell's `Modal`. That dialog portals to the body,
+		* centres over the whole window and traps focus — all of which is right for
+		* "edit this book" and wrong here, where the sheet has to sit beside the passage
+		* being annotated so the reader can still see the words they are writing about.
+		* It does keep the two behaviours a dialog owes a keyboard user: Escape closes
+		* it, and closing returns focus to whatever opened it.
+		*/
+		/** How far the sheet keeps from the reading view's edges, in CSS pixels. */
+		const SHEET_MARGIN = 16;
+		/** The widest the sheet gets, in CSS pixels; it shrinks to the pane below this. */
+		const SHEET_WIDTH = 340;
+		/** Gap left between the sheet and the passage it belongs to. */
+		const SHEET_GAP = 12;
+		/**
+		* Render the note sheet.
+		*
+		* @param props - the note, the passage, and the two writes.
+		*/
+		function NoteSheet({ t, note, container, anchorRect, onClose, onSave, onRemove }) {
+			/** Whether the field is open, which is the state the header's action switches. */
+			const [writing, setWriting] = (0, react.useState)(false);
+			const [text, setText] = (0, react.useState)(note.text);
+			const [busy, setBusy] = (0, react.useState)(false);
+			const [problem, setProblem] = (0, react.useState)(null);
+			const sheetRef = (0, react.useRef)(null);
+			const fieldRef = (0, react.useRef)(null);
+			(0, react.useEffect)(() => {
+				if (writing) fieldRef.current?.focus();
+				else sheetRef.current?.focus();
+			}, [writing]);
+			(0, react.useEffect)(() => {
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					onClose();
+				};
+				document.addEventListener("keydown", onKeyDown);
+				return () => document.removeEventListener("keydown", onKeyDown);
+			}, [onClose]);
+			(0, react.useEffect)(() => {
+				const scroller = container?.querySelector(".dsh-cr-reading") ?? null;
+				if (scroller === null) return;
+				const previousX = scroller.style.overflowX;
+				const previousY = scroller.style.overflowY;
+				scroller.style.overflowX = "hidden";
+				scroller.style.overflowY = "hidden";
+				return () => {
+					scroller.style.overflowX = previousX;
+					scroller.style.overflowY = previousY;
+				};
+			}, [container]);
+			const submit = async () => {
+				if (busy || text.trim() === "") return;
+				setBusy(true);
+				setProblem(null);
+				const failure = await onSave(text);
+				setBusy(false);
+				if (failure !== null) {
+					setProblem(failure);
+					return;
+				}
+				setWriting(false);
+			};
+			const drop = async () => {
+				if (busy) return;
+				setBusy(true);
+				setProblem(null);
+				const failure = await onRemove();
+				setBusy(false);
+				if (failure === null) return;
+				setProblem(failure);
+			};
+			const box = container?.getBoundingClientRect() ?? null;
+			const style = box === null ? {
+				left: SHEET_MARGIN,
+				top: SHEET_MARGIN
+			} : place(box, anchorRect);
+			const written = note.text !== "";
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				ref: sheetRef,
+				className: "dsh-cr-note",
+				role: "dialog",
+				"aria-label": t("note.view.title"),
+				tabIndex: -1,
+				style,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("blockquote", {
+						className: "dsh-cr-note-quote",
+						children: note.anchor.quote
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cr-note-head",
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cr-note-label-name",
+								children: t("note.field.thought")
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { className: "dsh-cr-note-spacer" }),
+							writing ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "ghost",
+								size: "sm",
+								className: "dsh-cr-note-text",
+								"data-tone": "plain",
+								onClick: () => {
+									setText(note.text);
+									setWriting(false);
+								},
+								disabled: busy,
+								children: t("note.cancel")
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "ghost",
+								size: "sm",
+								className: "dsh-cr-note-text",
+								"data-tone": "brand",
+								onClick: () => void submit(),
+								disabled: busy || text.trim() === "",
+								children: busy ? t("note.saving") : t("note.save")
+							})] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "ghost",
+								size: "sm",
+								className: "dsh-cr-note-text",
+								"data-tone": "brand",
+								onClick: () => {
+									setText(note.text);
+									setWriting(true);
+								},
+								disabled: busy,
+								children: written ? t("note.editThought") : t("note.write")
+							})
+						]
+					}),
+					writing ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
+						ref: fieldRef,
+						className: "dsh-cr-note-field",
+						value: text,
+						placeholder: t("note.compose.placeholder"),
+						maxLength: MAX_NOTE_CHARS,
+						spellCheck: false,
+						onChange: (event) => setText(event.target.value),
+						onKeyDown: (event) => {
+							if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+								event.preventDefault();
+								submit();
+							}
+						}
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: written ? "dsh-cr-note-body" : "dsh-cr-note-empty",
+						children: written ? note.text : t("note.field.nothing")
+					}),
+					problem === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-cr-note-problem",
+						children: problem
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cr-note-actions",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+							variant: "ghost",
+							size: "sm",
+							className: "dsh-cr-note-text",
+							"data-tone": "danger",
+							onClick: () => void drop(),
+							disabled: busy,
+							children: t("note.removeMark")
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+							variant: "outline",
+							size: "sm",
+							onClick: onClose,
+							disabled: busy,
+							children: t("note.close")
+						})]
+					})
+				]
+			});
+		}
+		/**
+		* Where to put the sheet, in the container's coordinates.
+		*
+		* The card is clamped to the pane rather than allowed to leave it: the passage
+		* can sit near either edge, and a card positioned from it alone would hang off
+		* the reading view — half of it over the shell's chrome and half outside the
+		* window.
+		*
+		* @param box - the reading view's box.
+		* @param rect - the passage's first line.
+		*/
+		function place(box, rect) {
+			const width = Math.min(SHEET_WIDTH, Math.max(220, box.width - 32));
+			if (box.width >= 720) {
+				const beside = rect.left - box.left + rect.width + SHEET_GAP + width <= box.width - SHEET_MARGIN ? rect.left - box.left + rect.width + SHEET_GAP : Math.max(SHEET_MARGIN, rect.left - box.left - width - SHEET_GAP);
+				const top = Math.max(SHEET_MARGIN, rect.top - box.top);
+				return {
+					left: beside,
+					top: Math.min(top, box.height - SHEET_MARGIN - 120),
+					width
+				};
+			}
+			const below = rect.bottom - box.top + SHEET_GAP;
+			return {
+				left: Math.max(SHEET_MARGIN, Math.min(rect.left - box.left, box.width - width - SHEET_MARGIN)),
+				top: Math.min(below, Math.max(SHEET_MARGIN, box.height - 260)),
+				width
+			};
 		}
 		// src/client/reading.tsx
 		/**
@@ -1628,6 +3407,17 @@ window.__ModuleLoader__.load({
 		*/
 		const READING_BAR_OPACITY = .55;
 		/**
+		* How long a selection must be quiet before the bar is drawn for it, in
+		* milliseconds.
+		*
+		* A safety net only: the normal path is the gesture's own end event. This is for
+		* a selection that no end event can report — set programmatically, or made by a
+		* drag whose release landed outside the window. Long enough that a burst of
+		* `selectionchange` events reads once, short enough that the bar still feels
+		* like an answer to the gesture.
+		*/
+		const SELECTION_SETTLE_MS = 120;
+		/**
 		* Rewrite a stored image name to the address this package serves it on.
 		*
 		* The Host stored each image under its own content hash, so a chapter's markup
@@ -1645,20 +3435,62 @@ window.__ModuleLoader__.load({
 		* @param props - the book, its outline, and the reader's preferences.
 		*/
 		function ReadingView(props) {
-			const { t, book, outline, preferences, onPreferences, onBack } = props;
+			const { t, book, outline, preferences, onPreferences, onBack, focus } = props;
 			const [chapter, setChapter] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
 			const [loading, setLoading] = (0, react.useState)(true);
 			const [progress, setProgress] = (0, react.useState)(0);
 			const [tocOpen, setTocOpen] = (0, react.useState)(false);
+			/**
+			* Every note of this book.
+			*
+			* The whole book's notes rather than this chapter's, because a click anywhere
+			* in the prose has to answer "is this passage marked", and a chapter change
+			* then costs no request: the marks are painted from what is already here.
+			*
+			* It is loaded once on mount and kept current by the writes this view makes.
+			* A note made in the notes page while this view is open is the one case it
+			* cannot see, and that page is not reachable without leaving this one.
+			*/
+			const [notes, setNotes] = (0, react.useState)([]);
+			/** The passage the selection bar is drawn for, or null when nothing is selected. */
+			const [selection, setSelection] = (0, react.useState)(null);
+			/** The note whose sheet is open, and where the passage it marks sits. */
+			const [sheet, setSheet] = (0, react.useState)(null);
+			/** One line of feedback, shown as a toast. */
+			const [notice, setNotice] = (0, react.useState)(null);
 			const scrollerRef = (0, react.useRef)(null);
 			const pageRef = (0, react.useRef)(null);
 			const dockRef = (0, react.useRef)(null);
+			/**
+			* The reading view's own box.
+			*
+			* The bar and the sheet are positioned against it rather than against the
+			* window: this page is a panel with the shell's chrome around it, and a
+			* viewport coordinate would be off by however much that chrome occupies.
+			*/
+			const readerRef = (0, react.useRef)(null);
+			/**
+			* The offset map of the chapter on screen.
+			*
+			* Built once per rendered chapter rather than on every read: it walks every
+			* text node, and a selection fires on every keystroke of a shift-select. A
+			* ref rather than state because the map is read inside event handlers and
+			* effects that must see the current one without re-subscribing.
+			*/
+			const mapRef = (0, react.useRef)(null);
 			/** The chapter a restored offset still has to be applied to. */
 			const pendingRestore = (0, react.useRef)(book.progress === null ? null : {
 				index: book.progress.chapterIndex,
 				offset: book.progress.offset
 			});
+			/**
+			* The passage a jump from the notes page still has to scroll to.
+			*
+			* A `focus` outranks the stored progress: the reader asked for a particular
+			* note, not for where they left off.
+			*/
+			const pendingFocus = (0, react.useRef)(focus ?? null);
 			/**
 			* The element a link into another chapter still has to scroll to.
 			*
@@ -1705,8 +3537,74 @@ window.__ModuleLoader__.load({
 			}, [book.id]);
 			(0, react.useEffect)(() => {
 				const restore = pendingRestore.current;
-				load(firstChapter, restore !== null && restore.index === firstChapter ? restore.offset : void 0);
+				const target = focus !== null && focus !== void 0 ? focus.chapterIndex : firstChapter;
+				load(target, restore !== null && restore.index === target ? restore.offset : void 0);
 			}, [book.id, firstChapter]);
+			(0, react.useEffect)(() => {
+				let live = true;
+				fetchNotes(book.id).then((answer) => {
+					if (!live || answer.ok !== true) return;
+					setNotes(answer.notes);
+				});
+				return () => {
+					live = false;
+				};
+			}, [book.id]);
+			/**
+			* Rebuild the offset map for the chapter that was just rendered.
+			*
+			* The map is built from the page rather than from `chapter.text` because the
+			* page is what a selection is taken in; its text is then compared against the
+			* chapter's, and a mismatch means this version's folding rule has drifted from
+			* the Host's. That is not a reason to stop reading — it is a reason to fall
+			* back to raw offsets, which place by position rather than by meaning, and to
+			* say so once instead of misplacing every note silently.
+			*/
+			const mapWarning = (0, react.useRef)(false);
+			(0, react.useLayoutEffect)(() => {
+				const page = pageRef.current;
+				if (chapter === null || page === null) {
+					mapRef.current = null;
+					return;
+				}
+				const folded = buildTextMap(page);
+				if (folded.text === chapter.text) {
+					mapRef.current = folded;
+					return;
+				}
+				if (!mapWarning.current) {
+					mapWarning.current = true;
+					console.warn("[dsh-cool-reader] chapter projection mismatch; falling back to raw offsets", {
+						chapter: chapter.index,
+						expected: chapter.text.length,
+						built: folded.text.length
+					});
+				}
+				mapRef.current = buildRawTextMap(page);
+			}, [chapter]);
+			/**
+			* Repaint the chapter's marks.
+			*
+			* It runs after the map is rebuilt, so a note is drawn against the same
+			* offsets its selection was read in. A note that cannot be placed is counted
+			* rather than dropped quietly: a passage that no longer exists in the chapter
+			* means the book's stored text and its markup disagree, and the reader is the
+			* only one who can decide what to do about that.
+			*/
+			(0, react.useEffect)(() => {
+				const map = mapRef.current;
+				if (chapter === null || map === null) return;
+				const missed = paintNotes(map, notes, chapter.index);
+				if (missed > 0) setNotice({
+					id: Date.now(),
+					text: t("note.error.missed").replace("{count}", String(missed))
+				});
+				return () => clearNotes();
+			}, [
+				chapter,
+				notes,
+				t
+			]);
 			/**
 			* Read how far into the chapter the viewport currently sits.
 			*
@@ -1752,8 +3650,9 @@ window.__ModuleLoader__.load({
 				/** Put the remembered character back under the top edge. */
 				const settle = () => {
 					const target = pendingImageRestore.current;
-					if (target === null) return;
-					const rect = bandAtOffset(page, target.offset);
+					const map = mapRef.current;
+					if (target === null || map === null) return;
+					const rect = boxOfOffset(map, target.offset);
 					if (rect === null) return;
 					scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - 8;
 				};
@@ -1782,16 +3681,27 @@ window.__ModuleLoader__.load({
 			/**
 			* Restore the saved character offset, then report positions as they change.
 			*
-			* The offset is turned into a scroll position by walking the rendered text
-			* nodes with a `TreeWalker`, the same way an annotation will later be placed:
-			* offsets in, DOM ranges out.
+			* The offset is turned into a scroll position through the chapter's offset
+			* map, which is the same correspondence an annotation is placed with: offsets
+			* in, DOM ranges out.
 			*/
 			(0, react.useLayoutEffect)(() => {
 				if (chapter === null) return;
 				const scroller = scrollerRef.current;
 				const page = pageRef.current;
-				const fragment = pendingFragment.current;
-				if (fragment !== null && fragment.index === chapter.index) {
+				const map = mapRef.current;
+				const coming = pendingFocus.current;
+				if (coming !== null && coming.chapterIndex === chapter.index && scroller !== null && map !== null) {
+					pendingFocus.current = null;
+					pendingFragment.current = null;
+					pendingRestore.current = null;
+					const rect = boxOfOffset(map, coming.start);
+					if (rect !== null) {
+						const base = scroller.getBoundingClientRect();
+						scroller.scrollTop += rect.top - base.top - scroller.clientHeight / 3;
+					}
+				} else if (pendingFragment.current !== null && pendingFragment.current.index === chapter.index) {
+					const fragment = pendingFragment.current;
 					pendingFragment.current = null;
 					pendingRestore.current = null;
 					pendingImageRestore.current = null;
@@ -1800,8 +3710,8 @@ window.__ModuleLoader__.load({
 					const pending = pendingRestore.current;
 					if (pending !== null && pending.index === chapter.index) {
 						pendingRestore.current = null;
-						if (scroller !== null && page !== null && pending.offset > 0) {
-							const rect = bandAtOffset(page, pending.offset);
+						if (scroller !== null && map !== null && pending.offset > 0) {
+							const rect = boxOfOffset(map, pending.offset);
 							if (rect !== null) {
 								const base = scroller.getBoundingClientRect();
 								scroller.scrollTop += rect.top - base.top - 8;
@@ -1820,13 +3730,14 @@ window.__ModuleLoader__.load({
 			const reportPosition = (0, react.useCallback)(() => {
 				if (chapter === null) return;
 				const scroller = scrollerRef.current;
-				const page = pageRef.current;
-				if (scroller === null || page === null) return;
-				const offset = offsetAtViewportTop(scroller, page);
+				const map = mapRef.current;
+				if (scroller === null || map === null) return;
+				const offset = offsetAtViewportTop(map, scroller);
 				saveProgress(book.id, chapter.index, offset);
 			}, [book.id, chapter]);
 			const onScroll = (0, react.useCallback)(() => {
 				if (chapter === null) return;
+				setSelection(null);
 				scheduleMeasure();
 				if (progressTimer.current !== null) clearTimeout(progressTimer.current);
 				progressTimer.current = setTimeout(() => {
@@ -1864,9 +3775,9 @@ window.__ModuleLoader__.load({
 				anchorAfterReflow.current = null;
 				if (offset === null) return;
 				const scroller = scrollerRef.current;
-				const page = pageRef.current;
-				if (scroller === null || page === null) return;
-				const rect = bandAtOffset(page, offset);
+				const map = mapRef.current;
+				if (scroller === null || map === null) return;
+				const rect = boxOfOffset(map, offset);
 				if (rect === null) return;
 				scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top;
 			}, [preferences.fontSize, preferences.lineHeight]);
@@ -1960,13 +3871,263 @@ window.__ModuleLoader__.load({
 			*/
 			const stepFont = (0, react.useCallback)((nextSize) => {
 				const scroller = scrollerRef.current;
-				const page = pageRef.current;
-				if (scroller !== null && page !== null) anchorAfterReflow.current = offsetAtViewportTop(scroller, page);
+				const map = mapRef.current;
+				if (scroller !== null && map !== null) anchorAfterReflow.current = offsetAtViewportTop(map, scroller);
 				onPreferences({
 					...preferences,
 					fontSize: nextSize
 				});
 			}, [onPreferences, preferences]);
+			/**
+			* Show the bar over a fresh selection, once the gesture that made it is over.
+			*
+			* `selectionchange` fires *throughout* a drag, so reading it there drew the
+			* bar over a half-finished range and then moved it on every subsequent frame:
+			* the control appeared while the reader was still dragging, wobbled along the
+			* passage, and only settled at the end. The bar is a decision about a passage,
+			* and a passage is not decided until the pointer is released.
+			*
+			* So the read waits for the gesture's own end — `pointerup` for a mouse or a
+			* touch, `keyup` for shift-arrow — and `selectionchange` only records that
+			* something is selected. A range that never got a matching end event (a
+			* programmatic selection, a gesture that ended outside the window) is still
+			* picked up by the `selectionchange` fallback after a short quiet period,
+			* so no selection can leave the bar permanently unshown.
+			*
+			* The read is deferred by a frame in every path for the same reason as before:
+			* the range reported before the frame is the one from the previous layout, and
+			* measuring there puts the bar on the wrong line.
+			*/
+			const selectionFrame = (0, react.useRef)(null);
+			/** Trailing read for a selection whose end event never arrived. */
+			const selectionSettle = (0, react.useRef)(null);
+			/** Whether a gesture is under way: a drag, a shift-select, a long press. */
+			const gestureOpen = (0, react.useRef)(false);
+			(0, react.useEffect)(() => {
+				/**
+				* Whether a pointer press landed on the selection bar itself.
+				*
+				* The bar's buttons act on the passage the bar was drawn for, so a press
+				* there is not the start of a new selection and must not clear the one it is
+				* about to read. This listener is on the document in the capture phase, so it
+				* runs *before* the bar's own `stopPropagation` can help — measured, which is
+				* why the check is here rather than left to the bar. The class name is the
+				* one handle the two modules share; `SelectionBar` owns the markup.
+				*
+				* @param target - the event's target.
+				*/
+				const insideBar = (target) => target instanceof Element && target.closest(".dsh-cr-selbar") !== null;
+				/**
+				* Measure the current range and draw the bar for it.
+				*/
+				const measure = () => {
+					if (selectionFrame.current !== null) return;
+					selectionFrame.current = requestAnimationFrame(() => {
+						selectionFrame.current = null;
+						selectionSettle.current = null;
+						if (sheet !== null) return;
+						const page = pageRef.current;
+						const map = mapRef.current;
+						if (page === null || map === null || chapter === null) return;
+						setSelection(readSelection(page, map, chapter.index));
+					});
+				};
+				const clearSettle = () => {
+					if (selectionSettle.current === null) return;
+					clearTimeout(selectionSettle.current);
+					selectionSettle.current = null;
+				};
+				const onSelectionChange = () => {
+					if (gestureOpen.current) return;
+					clearSettle();
+					selectionSettle.current = setTimeout(measure, SELECTION_SETTLE_MS);
+				};
+				const onPointerDown = (event) => {
+					if (insideBar(event.target)) return;
+					gestureOpen.current = true;
+					clearSettle();
+					setSelection(null);
+				};
+				const onPointerEnd = (event) => {
+					if (insideBar(event.target)) return;
+					const wasOpen = gestureOpen.current;
+					gestureOpen.current = false;
+					clearSettle();
+					if (wasOpen) measure();
+				};
+				const onKeyDown = (event) => {
+					if (!event.shiftKey) return;
+					if (gestureOpen.current) return;
+					gestureOpen.current = true;
+					clearSettle();
+					setSelection(null);
+				};
+				const onKeyUp = () => {
+					if (!gestureOpen.current) return;
+					gestureOpen.current = false;
+					clearSettle();
+					measure();
+				};
+				document.addEventListener("selectionchange", onSelectionChange);
+				document.addEventListener("pointerdown", onPointerDown, true);
+				document.addEventListener("pointerup", onPointerEnd, true);
+				document.addEventListener("pointercancel", onPointerEnd, true);
+				document.addEventListener("keydown", onKeyDown, true);
+				document.addEventListener("keyup", onKeyUp, true);
+				return () => {
+					document.removeEventListener("selectionchange", onSelectionChange);
+					document.removeEventListener("pointerdown", onPointerDown, true);
+					document.removeEventListener("pointerup", onPointerEnd, true);
+					document.removeEventListener("pointercancel", onPointerEnd, true);
+					document.removeEventListener("keydown", onKeyDown, true);
+					document.removeEventListener("keyup", onKeyUp, true);
+					clearSettle();
+					gestureOpen.current = false;
+					if (selectionFrame.current !== null) {
+						cancelAnimationFrame(selectionFrame.current);
+						selectionFrame.current = null;
+					}
+				};
+			}, [chapter, sheet]);
+			const dismissSelection = (0, react.useCallback)(() => setSelection(null), []);
+			/**
+			* Mark the selected passage, without writing anything about it.
+			*
+			* The mark is the whole record for a reader who wants to mark a line and move
+			* on; a thought about it is added later from the sheet the mark opens.
+			*
+			* A passage carries one mark, so the Host folds this write into any note the
+			* passage already had: the answer names the records it absorbed, and they have
+			* to leave this page's list with it or a mark that is no longer in the store
+			* would still be drawn and still open a sheet.
+			*
+			* A successful write says nothing: the mark appearing under the words *is* the
+			* confirmation, and a toast over the passage the reader just marked covers the
+			* thing they were looking at. Only a refusal has no other way to be noticed.
+			*/
+			const markSelection = (0, react.useCallback)(async (kind) => {
+				const picked = selection;
+				if (picked === null) return;
+				setSelection(null);
+				clearSelection();
+				const answer = await saveNote({
+					bookId: book.id,
+					kind,
+					anchor: picked.anchor,
+					text: ""
+				});
+				if (answer.ok !== true) {
+					setNotice({
+						id: Date.now(),
+						text: answer.error
+					});
+					return;
+				}
+				setNotes((current) => replaceNote(withoutNotes(current, answer.dropped), answer.note));
+			}, [book.id, selection]);
+			/**
+			* Save what the sheet holds.
+			*
+			* A note keeps the mark it was made with: the words are what changed, so the
+			* rule under the passage or the wash behind it stays where the reader put it.
+			*
+			* The card itself reports the write — the field closes and the new body is
+			* drawn in its place — so nothing else announces it.
+			*
+			* @returns the failure to show in the card, or null when it was written.
+			*/
+			const saveSheet = (0, react.useCallback)(async (text) => {
+				if (sheet === null) return null;
+				const note = sheet.note;
+				const answer = await saveNote({
+					bookId: book.id,
+					kind: note.kind,
+					anchor: note.anchor,
+					text,
+					id: note.id
+				});
+				if (answer.ok !== true) return answer.error;
+				setNotes((current) => replaceNote(withoutNotes(current, answer.dropped), answer.note));
+				setSheet({
+					note: answer.note,
+					rect: sheet.rect
+				});
+				return null;
+			}, [book.id, sheet]);
+			/**
+			* Delete the note the sheet is showing.
+			*
+			* @returns the failure to show, or null when it was removed.
+			*/
+			const removeSheet = (0, react.useCallback)(async () => {
+				if (sheet === null) return null;
+				const answer = await removeNote(book.id, sheet.note.id);
+				if (answer.ok !== true) return answer.error;
+				setNotes((current) => current.filter((candidate) => candidate.id !== sheet.note.id));
+				setSheet(null);
+				clearSelection();
+				return null;
+			}, [book.id, sheet]);
+			/**
+			* The note under one point of the page, or null.
+			*
+			* A highlight is a paint rather than an element, so the pointer has nothing to
+			* land on: the character under it is worked out from its position and looked
+			* up in the notes this chapter holds. That answer is what both the click and
+			* the cursor use, which is why it is one function rather than two.
+			*
+			* @param x - the pointer's viewport x.
+			* @param y - the pointer's viewport y.
+			*/
+			const noteAtPoint = (0, react.useCallback)((x, y) => {
+				const page = pageRef.current;
+				const map = mapRef.current;
+				if (page === null || map === null || chapter === null) return null;
+				const point = caretPoint(map, page, x, y);
+				if (point === null) return null;
+				return noteAtOffset(map, notes, chapter.index, point);
+			}, [chapter, notes]);
+			/**
+			* Show that a lined passage is a control.
+			*
+			* A line that can be clicked and a line that cannot look identical, and the
+			* reader has no other way to find out which is which — the only affordance a
+			* highlight could offer is the cursor. Moving it onto the note's own text is
+			* also what tells the reader the line belongs to a note rather than to the
+			* book's own styling.
+			*/
+			const onPointerMove = (0, react.useCallback)((event) => {
+				if (event.buttons !== 0) return;
+				const over = noteAtPoint(event.clientX, event.clientY);
+				const target = pageRef.current;
+				if (target !== null) target.style.cursor = over === null ? "" : "pointer";
+			}, [noteAtPoint]);
+			const onPointerLeave = (0, react.useCallback)(() => {
+				const page = pageRef.current;
+				if (page !== null) page.style.cursor = "";
+			}, []);
+			/**
+			* Open the note under the pointer, if the click landed on one.
+			*
+			* A link is left alone — the handler that owns links runs first and calls
+			* `preventDefault` — and a press that the browser turned into a selection is
+			* the start of a drag rather than a request to read a note.
+			*/
+			const openNoteAt = (0, react.useCallback)((event) => {
+				if (event.defaultPrevented) return;
+				const selection = window.getSelection();
+				if (selection !== null && !selection.isCollapsed) return;
+				const map = mapRef.current;
+				if (map === null) return;
+				const hit = noteAtPoint(event.clientX, event.clientY);
+				if (hit === null) return;
+				const rect = boxOfOffset(map, hit.anchor.start);
+				if (rect === null) return;
+				setSheet({
+					note: hit,
+					rect
+				});
+			}, [noteAtPoint]);
 			const style = {
 				"--dsh-cr-font-size": `${preferences.fontSize}px`,
 				"--dsh-cr-line-height": String(preferences.lineHeight)
@@ -1975,130 +4136,171 @@ window.__ModuleLoader__.load({
 			const fontSizeIndex = fontIndex < 0 ? 2 : fontIndex;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: "dsh-cr-reader",
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
-					className: "dsh-cr-reading",
-					ref: scrollerRef,
-					axis: "y",
-					direction: "y",
-					shadeSize: 40,
-					barOpacity: READING_BAR_OPACITY,
-					onScroll,
-					children: loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-						className: PAGE_CLASS,
-						style,
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-							style: {
-								textIndent: 0,
-								opacity: .6
-							},
-							children: t("reader.loading")
+				ref: readerRef,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+						className: "dsh-cr-reading",
+						ref: scrollerRef,
+						axis: "y",
+						direction: "y",
+						shadeSize: 40,
+						barOpacity: READING_BAR_OPACITY,
+						onScroll,
+						children: loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: PAGE_CLASS,
+							style,
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								style: {
+									textIndent: 0,
+									opacity: .6
+								},
+								children: t("reader.loading")
+							})
+						}) : error !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: PAGE_CLASS,
+							style,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								style: { textIndent: 0 },
+								children: t("reader.error.chapter")
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+								style: {
+									textIndent: 0,
+									opacity: .7,
+									fontSize: ".86em"
+								},
+								children: error
+							})]
+						}) : chapter === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: PAGE_CLASS,
+							style,
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookHead, {
+									t,
+									book
+								}),
+								chapter.title === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
+									className: "dsh-cr-chapter-title",
+									children: chapter.title
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									ref: pageRef,
+									onClick: (event) => {
+										followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink);
+										openNoteAt(event);
+									},
+									onAuxClick: (event) => blockBookAuxClick(event, pageRef.current),
+									onPointerMove,
+									onPointerLeave,
+									dangerouslySetInnerHTML: { __html: html }
+								})
+							]
 						})
-					}) : error !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: PAGE_CLASS,
-						style,
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-							style: { textIndent: 0 },
-							children: t("reader.error.chapter")
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-							style: {
-								textIndent: 0,
-								opacity: .7,
-								fontSize: ".86em"
-							},
-							children: error
-						})]
-					}) : chapter === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: PAGE_CLASS,
-						style,
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookHead, {
-								t,
-								book
-							}),
-							chapter.title === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
-								className: "dsh-cr-chapter-title",
-								children: chapter.title
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-								ref: pageRef,
-								onClick: (event) => followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink),
-								onAuxClick: (event) => blockBookAuxClick(event, pageRef.current),
-								dangerouslySetInnerHTML: { __html: html }
-							})
-						]
-					})
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-cr-dock",
-					ref: dockRef,
-					children: [tocOpen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TocPanel, {
+					}),
+					selection === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(SelectionBar, {
 						t,
-						outline,
-						current: chapter === null ? null : chapter.index,
-						onSelect: selectChapter
-					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cr-bar",
-						role: "toolbar",
-						"aria-label": t("reader.toolbar"),
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("reader.back"),
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { size: 16 }),
-								onClick: onBack
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("reader.contents"),
-								buttonRef: contentsRef,
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconList, { size: 16 }),
-								expanded: tocOpen,
-								disabled: outline.filter((entry) => Number.isInteger(entry?.chapterIndex)).length <= 1,
-								onClick: () => setTocOpen((open) => !open)
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: "dsh-cr-progress-group",
-								children: [
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChapterProgress, {
-										t,
-										value: progress,
-										title: chapterTitle(t, chapter, progress),
-										onSeek: seekTo
-									}),
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {})
-								]
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("font.smaller"),
-								glyph: "A−",
-								disabled: fontSizeIndex <= 0,
-								onClick: () => stepFont(FONT_SIZES[Math.max(0, fontSizeIndex - 1)] ?? preferences.fontSize)
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("font.larger"),
-								glyph: "A+",
-								disabled: fontSizeIndex >= FONT_SIZES.length - 1,
-								onClick: () => stepFont(FONT_SIZES[Math.min(FONT_SIZES.length - 1, fontSizeIndex + 1)] ?? preferences.fontSize)
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("reader.previous"),
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 16 }),
-								disabled: chapter === null || chapter.index <= 0,
-								onClick: () => {
-									if (chapter !== null) goto(chapter.index - 1);
-								}
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-								label: t("reader.next"),
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowRight, { size: 16 }),
-								disabled: chapter === null || chapter.index + 1 >= chapter.count,
-								onClick: () => {
-									if (chapter !== null) goto(chapter.index + 1);
-								}
-							})
-						]
-					})]
-				})]
+						rect: selection.rect,
+						container: readerRef.current,
+						onMark: (kind) => void markSelection(kind),
+						onDismiss: dismissSelection
+					}),
+					sheet === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-cr-scrim",
+						"aria-hidden": "true",
+						onPointerDown: () => {
+							setSheet(null);
+							clearSelection();
+						}
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NoteSheet, {
+						t,
+						note: sheet.note,
+						container: readerRef.current,
+						anchorRect: sheet.rect,
+						onClose: () => {
+							setSheet(null);
+							clearSelection();
+						},
+						onSave: saveSheet,
+						onRemove: removeSheet
+					}, sheet.note.id)] }),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cr-dock",
+						ref: dockRef,
+						children: [tocOpen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TocPanel, {
+							t,
+							outline,
+							current: chapter === null ? null : chapter.index,
+							onSelect: selectChapter
+						}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-bar",
+							role: "toolbar",
+							"aria-label": t("reader.toolbar"),
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("reader.back"),
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { size: 16 }),
+									onClick: onBack
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("reader.contents"),
+									buttonRef: contentsRef,
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconList, { size: 16 }),
+									expanded: tocOpen,
+									disabled: outline.filter((entry) => Number.isInteger(entry?.chapterIndex)).length <= 1,
+									onClick: () => setTocOpen((open) => !open)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: "dsh-cr-progress-group",
+									children: [
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChapterProgress, {
+											t,
+											value: progress,
+											title: chapterTitle(t, chapter, progress),
+											onSeek: seekTo
+										}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {})
+									]
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("font.smaller"),
+									glyph: "A−",
+									disabled: fontSizeIndex <= 0,
+									onClick: () => stepFont(FONT_SIZES[Math.max(0, fontSizeIndex - 1)] ?? preferences.fontSize)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("font.larger"),
+									glyph: "A+",
+									disabled: fontSizeIndex >= FONT_SIZES.length - 1,
+									onClick: () => stepFont(FONT_SIZES[Math.min(FONT_SIZES.length - 1, fontSizeIndex + 1)] ?? preferences.fontSize)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("reader.previous"),
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 16 }),
+									disabled: chapter === null || chapter.index <= 0,
+									onClick: () => {
+										if (chapter !== null) goto(chapter.index - 1);
+									}
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+									label: t("reader.next"),
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowRight, { size: 16 }),
+									disabled: chapter === null || chapter.index + 1 >= chapter.count,
+									onClick: () => {
+										if (chapter !== null) goto(chapter.index + 1);
+									}
+								})
+							]
+						})]
+					}),
+					notice === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Toast, {
+						text: notice.text,
+						onDone: () => {
+							setNotice((current) => current?.id === notice.id ? null : current);
+						}
+					}, notice.id)
+				]
 			});
 		}
 		/**
@@ -2312,101 +4514,52 @@ window.__ModuleLoader__.load({
 			});
 		}
 		/**
-		* The element containing the character at `offset` in a chapter's text, and how
-		* far into that element's own text the offset falls.
+		* The character offset under a screen point, if it lands on chapter text.
 		*
-		* The chapter's text was projected from its markup on the Host by the same rule
-		* this walk applies, so counting text nodes here lands on the same character.
+		* `caretRangeFromPoint` answers for the viewport, so the point is used as given;
+		* a click on the page's padding reports a range whose container is the page
+		* element rather than a text node, which `offsetOfPoint` still places at the
+		* first character the element holds — which is what makes a click just left of
+		* the first word open the note on it rather than do nothing.
 		*
-		* The offset is carried to the character, not to the element: a whole chapter in
-		* one paragraph is ordinary, and an element-granular position would call every
-		* scroll inside it "the top".
+		* @param map - the chapter's offset map.
+		* @param page - the element holding the chapter's markup.
+		* @param x - the click's viewport x.
+		* @param y - the click's viewport y.
 		*/
-		function pointAtOffset(root, offset) {
-			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-			let seen = 0;
-			let node = walker.nextNode();
-			while (node !== null) {
-				const length = node.textContent?.length ?? 0;
-				if (seen + length >= offset) return {
-					node,
-					at: Math.min(length, Math.max(0, offset - seen))
-				};
-				seen += length;
-				node = walker.nextNode();
-			}
-			return null;
+		function caretPoint(map, page, x, y) {
+			const range = document.caretRangeFromPoint(x, y);
+			if (range === null) return null;
+			if (!page.contains(range.startContainer)) return null;
+			return offsetOfPoint(map, range.startContainer, range.startOffset);
 		}
 		/**
-		* The box of the single character at `offset`.
+		* Take the notes a write folded into another one out of a list.
 		*
-		* A range rather than an element's box, because the question is where one
-		* character sits — an element's box says where the paragraph starts.
+		* The Host merges a mark written over a passage that already carries one, and
+		* answers with the ids it absorbed. Those records are gone from the store, so a
+		* page that kept them would draw a mark nothing can open and offer a delete that
+		* cannot be performed.
 		*
-		* @param root - the rendered page.
-		* @param offset - a character offset into the chapter's text.
+		* @param notes - the notes on screen.
+		* @param dropped - the ids the write absorbed, if the answer named any.
 		*/
-		function bandAtOffset(root, offset) {
-			const point = pointAtOffset(root, offset);
-			if (point === null) return null;
-			const range = document.createRange();
-			range.setStart(point.node, point.at);
-			range.setEnd(point.node, Math.min(point.node.length, point.at + 1));
-			const rect = range.getBoundingClientRect();
-			if (rect.height === 0 && rect.width === 0) {
-				const element = point.node.parentElement;
-				return element === null ? null : element.getBoundingClientRect();
-			}
-			return rect;
+		function withoutNotes(notes, dropped) {
+			if (dropped === void 0 || dropped.length === 0) return notes;
+			return notes.filter((note) => !dropped.includes(note.id));
 		}
 		/**
-		* The character offset of the first character visible at the scroll port's top.
+		* Put one written note into a list, replacing the record it updates.
 		*
-		* This is the inverse of {@link pointAtOffset}, and it is exact rather than
-		* per-element: the text node crossing the top edge is found first, then the
-		* character inside it by bisection over ranges, because a paragraph can be the
-		* whole screen and its start is usually scrolled well out of sight.
-		*
-		* The predicate measures the line a character sits on, so the range it tests
-		* ends *after* that character: a range ending at `mid` covers the lines up to
-		* character `mid - 1` and answers for the previous line, which lands the reported
-		* position one line too far down — measured as a restore that jumped a line
-		* ahead on every return.
-		*
-		* A node whose own text has no box is skipped. An EPUB's markup arrives with the
-		* whitespace between its tags, so a chapter opens with a run of `\n` nodes that
-		* lay out at the origin with a zero-height rect: their `bottom` (0) satisfies
-		* `>= base.top` (0), and taking the first of them reported offset 0 no matter
-		* how far down the reader had scrolled — which is why a real book always resumed
-		* at the top of its chapter while a whitespace-free fixture resumed correctly.
+		* @param notes - the notes on screen.
+		* @param written - the note the Host just wrote.
 		*/
-		function offsetAtViewportTop(scroller, page) {
-			const base = scroller.getBoundingClientRect();
-			const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
-			let seen = 0;
-			let node = walker.nextNode();
-			while (node !== null) {
-				const length = node.textContent?.length ?? 0;
-				const whole = document.createRange();
-				whole.selectNodeContents(node);
-				const box = whole.getBoundingClientRect();
-				if (box.height > 0 && box.bottom >= base.top) {
-					let low = 0;
-					let high = length - 1;
-					while (low < high) {
-						const mid = low + high >> 1;
-						const range = document.createRange();
-						range.setStart(node, 0);
-						range.setEnd(node, mid + 1);
-						if (range.getBoundingClientRect().bottom >= base.top) high = mid;
-						else low = mid + 1;
-					}
-					return seen + low;
-				}
-				seen += length;
-				node = walker.nextNode();
-			}
-			return seen;
+		function replaceNote(notes, written) {
+			const at = notes.findIndex((note) => note.id === written.id);
+			if (at < 0) return [...notes, written];
+			const next = [...notes];
+			next[at] = written;
+			return next;
 		}
 		// src/client/cover.tsx
 		/**
@@ -2780,6 +4933,473 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// src/client/notes-page.tsx
+		/**
+		* The notes page: every passage the reader has marked or written down, across
+		* every book on the shelf.
+		*
+		* It is a view of the Reader panel rather than a panel of its own, because it is
+		* reached from the shelf and returns to it. A second sidebar row would put two
+		* entries for one plugin beside each other, and the page it opened would have to
+		* rebuild the same library read.
+		*
+		* Filtering happens here rather than on the Host. A personal library's notes are
+		* a few hundred rows at most, the page already holds them all after one request,
+		* and a filter that never waits on a round trip is what makes switching between
+		* "thoughts" and "all books" feel like a view rather than a query.
+		*/
+		/**
+		* The four pills, in drawing order.
+		*
+		* The order is the reading one, not the data's: "all" first, then the three
+		* marks, so the row itself explains what the page contains and the first pill is
+		* the way back to everything.
+		*/
+		const KINDS = [
+			{
+				value: "all",
+				label: "notes.kind.all"
+			},
+			{
+				value: "underline",
+				label: "note.kind.underline"
+			},
+			{
+				value: "wavy",
+				label: "note.kind.wavy"
+			},
+			{
+				value: "highlight",
+				label: "note.kind.highlight"
+			}
+		];
+		/**
+		* How far the list dissolves at an edge it continues past, in CSS pixels.
+		*
+		* A row's top padding plus its head line: deep enough that the card leaving the
+		* fold dissolves from its title down instead of being sliced, and shallow enough
+		* that a note in the middle of the pane is never hazy.
+		*/
+		const NOTES_SHADE_SIZE = 28;
+		/**
+		* Render the notes page.
+		*
+		* @param props - the translate seat and the two commands.
+		*/
+		function NotesView({ t, onBack, onLocate }) {
+			const [state, setState] = (0, react.useState)({
+				loading: true,
+				error: null,
+				notes: []
+			});
+			const [kind, setKind] = (0, react.useState)("all");
+			const [query, setQuery] = (0, react.useState)("");
+			const [bookId, setBookId] = (0, react.useState)("all");
+			const [bookMenuOpen, setBookMenuOpen] = (0, react.useState)(false);
+			/** The note waiting on a confirmation, held by id so the list can stay live. */
+			const [confirming, setConfirming] = (0, react.useState)(null);
+			const refresh = (0, react.useCallback)(async () => {
+				const answer = await fetchNotes();
+				if (answer.ok === true) setState({
+					loading: false,
+					error: null,
+					notes: answer.notes
+				});
+				else setState({
+					loading: false,
+					error: answer.error,
+					notes: []
+				});
+			}, []);
+			(0, react.useEffect)(() => {
+				refresh();
+			}, [refresh]);
+			/**
+			* The books these notes belong to, in the order the notes name them.
+			*
+			* Derived from the notes rather than from the shelf: a filter that offers a
+			* book with no notes in it is a row that can only come back empty.
+			*/
+			const books = (0, react.useMemo)(() => {
+				const seen = /* @__PURE__ */ new Map();
+				for (const note of state.notes) if (!seen.has(note.bookId)) seen.set(note.bookId, note.bookTitle);
+				return [...seen.entries()].map(([id, title]) => ({
+					id,
+					title
+				}));
+			}, [state.notes]);
+			const needle = query.trim().toLowerCase();
+			/**
+			* The notes the two menu filters admit, before the kind filter.
+			*
+			* The pills count this set rather than the whole library, so a count always
+			* answers "how many would I see if I picked this" — a pill that reads 3 while
+			* the current book holds none is a filter whose result is an empty page.
+			*/
+			const scoped = (0, react.useMemo)(() => state.notes.filter((note) => (bookId === "all" || note.bookId === bookId) && (needle === "" || note.anchor.quote.toLowerCase().includes(needle) || note.text.toLowerCase().includes(needle))), [
+				bookId,
+				needle,
+				state.notes
+			]);
+			const counts = (0, react.useMemo)(() => {
+				const total = {
+					all: scoped.length,
+					underline: 0,
+					wavy: 0,
+					highlight: 0
+				};
+				for (const note of scoped) total[note.kind] += 1;
+				return total;
+			}, [scoped]);
+			const shown = (0, react.useMemo)(() => kind === "all" ? scoped : scoped.filter((note) => note.kind === kind), [kind, scoped]);
+			(0, react.useEffect)(() => {
+				if (bookId !== "all" && !books.some((book) => book.id === bookId)) setBookId("all");
+			}, [bookId, books]);
+			const drop = (0, react.useCallback)(async (note) => {
+				const answer = await removeNote(note.bookId, note.id);
+				setConfirming(null);
+				if (answer.ok !== true) {
+					await refresh();
+					return;
+				}
+				setState((current) => ({
+					...current,
+					notes: current.notes.filter((entry) => entry.id !== note.id)
+				}));
+			}, [refresh]);
+			const currentBook = books.find((book) => book.id === bookId);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
+				className: state.notes.length === 0 ? "dsh-cr-header" : "dsh-cr-header dsh-cr-header-notes",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-column",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-notes-head",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "outline",
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 14 }),
+								onClick: onBack,
+								children: t("notes.back")
+							})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
+							className: "dsh-cr-page-title",
+							children: t("notes.title")
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+							className: "dsh-cr-page-sub",
+							children: t("notes.description")
+						}),
+						state.notes.length === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-toolbar",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								className: "dsh-cr-search",
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
+									className: "dsh-cr-search-field",
+									type: "search",
+									value: query,
+									placeholder: t("notes.search"),
+									"aria-label": t("notes.search"),
+									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconSearch, { size: 14 }),
+									spellCheck: false,
+									autoComplete: "off",
+									onChange: (event) => setQuery(event.target.value),
+									onKeyDown: (event) => {
+										if (event.key === "Escape" && query !== "") {
+											event.preventDefault();
+											setQuery("");
+										}
+									}
+								})
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+								open: bookMenuOpen,
+								className: "dsh-cr-notes-book-wrap",
+								anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									className: "dsh-cr-notes-book",
+									"aria-haspopup": "menu",
+									"aria-expanded": bookMenuOpen,
+									onClick: () => setBookMenuOpen((open) => !open),
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-notes-book-title",
+										children: currentBook === void 0 ? t("notes.book.all") : currentBook.title
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronDown, { size: 14 })]
+								}),
+								items: [{
+									id: "all",
+									label: t("notes.book.all")
+								}, ...books.map((book) => ({
+									id: book.id,
+									label: book.title
+								}))],
+								selectedId: bookId,
+								onSelect: (id) => {
+									setBookMenuOpen(false);
+									setBookId(id);
+								},
+								onClose: () => setBookMenuOpen(false),
+								align: "end",
+								side: "bottom"
+							})]
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-notes-kinds",
+							role: "group",
+							"aria-label": t("notes.filter.kind"),
+							children: KINDS.map((entry) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Pill, {
+								active: kind === entry.value,
+								"aria-pressed": kind === entry.value,
+								onClick: () => setKind(entry.value),
+								children: [t(entry.label), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-notes-kind-count",
+									children: counts[entry.value]
+								})]
+							}, entry.value))
+						})] })
+					]
+				})
+			}), state.loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cr-empty",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: t("notes.loading")
+				})
+			}) : state.error !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cr-empty",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: state.error
+				})
+			}) : state.notes.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-empty",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-title",
+					children: t("notes.empty.title")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: t("notes.empty.body")
+				})]
+			}) : shown.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-empty",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: t("notes.empty.filtered")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					variant: "outline",
+					onClick: () => {
+						setQuery("");
+						setKind("all");
+						setBookId("all");
+					},
+					children: t("notes.clear")
+				})]
+			}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+				className: "dsh-cr-notes-scroll",
+				axis: "y",
+				direction: "y",
+				shadeSize: NOTES_SHADE_SIZE,
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-column",
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("ul", {
+						className: "dsh-cr-notes-list",
+						children: shown.map((note) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NoteRow, {
+							t,
+							note,
+							confirming: confirming === note.id,
+							onLocate: () => onLocate(note),
+							onAskRemove: () => setConfirming(note.id),
+							onCancelRemove: () => setConfirming(null),
+							onConfirmRemove: () => void drop(note)
+						}, note.id))
+					})
+				})
+			})] });
+		}
+		/**
+		* One note in the list.
+		*
+		* The row reads top to bottom in the order a note is used: what was quoted,
+		* what was written about it, and then — in one quiet line at the foot — which
+		* mark it is, when it was made, where it lives, and the two things that can be
+		* done with it. The passage comes first because it is the anchor; an earlier
+		* layout put the metadata above it and every row began with three facts that
+		* only matter once you have decided to keep reading.
+		*
+		* @param props - the note, its confirm state, and the three actions.
+		*/
+		function NoteRow(props) {
+			const { t, note, confirming, onLocate, onAskRemove, onCancelRemove, onConfirmRemove } = props;
+			const chapter = note.chapterTitle === "" ? t("notes.chapter").replace("{index}", String(note.anchor.chapterIndex + 1)) : note.chapterTitle;
+			const [open, setOpen] = (0, react.useState)(false);
+			const text = (0, react.useRef)(null);
+			const more = (0, react.useRef)(null);
+			/** Whether the thought is taller than its two-line clamp. */
+			const [clipped, setClipped] = (0, react.useState)(false);
+			/**
+			* The width the clamped paragraph must keep clear for the control.
+			*
+			* Measured from the button itself rather than fixed in the stylesheet: the
+			* label is "点击展开" in one locale and "Show more" in the other, and a reserve
+			* wide enough for the English leaves a third of a Chinese line empty.
+			*/
+			const [reserve, setReserve] = (0, react.useState)(0);
+			(0, react.useEffect)(() => {
+				const element = text.current;
+				if (element === null || open) return;
+				const measure = () => {
+					const clamped = element.getBoundingClientRect().height;
+					element.style.display = "block";
+					element.style.webkitLineClamp = "unset";
+					const full = element.getBoundingClientRect().height;
+					element.style.display = "";
+					element.style.webkitLineClamp = "";
+					setClipped(full - clamped > 1);
+				};
+				measure();
+				if (typeof ResizeObserver === "undefined") return;
+				const observer = new ResizeObserver(measure);
+				observer.observe(element);
+				return () => observer.disconnect();
+			}, [note.text, open]);
+			(0, react.useEffect)(() => {
+				const element = more.current;
+				if (element === null) return;
+				const width = element.getBoundingClientRect().width;
+				if (width > 0) setReserve(Math.ceil(width + 8));
+			}, [
+				clipped,
+				open,
+				note.text
+			]);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("li", {
+				className: "dsh-cr-note-row",
+				"data-kind": note.kind,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("blockquote", {
+						className: "dsh-cr-note-row-quote",
+						title: note.anchor.quote,
+						children: note.anchor.quote
+					}),
+					note.text === "" ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-cr-note-text",
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("p", {
+							ref: text,
+							className: "dsh-cr-note-row-body",
+							"data-open": open ? "" : void 0,
+							"data-clipped": clipped && !open ? "" : void 0,
+							style: clipped && !open ? { "--dsh-cr-more-reserve": `${reserve}px` } : void 0,
+							title: open ? void 0 : note.text,
+							children: [note.text, clipped ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+								ref: more,
+								type: "button",
+								className: "dsh-cr-note-more",
+								"aria-expanded": open,
+								onClick: () => setOpen((value) => !value),
+								children: open ? t("notes.less") : t("notes.more")
+							}) : null]
+						})
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cr-note-row-foot",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-note-row-meta",
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tag, {
+									tone: toneOf(note.kind),
+									children: kindLabel(t, note.kind)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("time", {
+									className: "dsh-cr-note-row-time",
+									dateTime: note.createdAt,
+									children: formatDay(note.createdAt)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-note-row-book",
+									title: note.bookTitle,
+									children: t("notes.bookRef").replace("{title}", note.bookTitle)
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-note-row-sep",
+									"aria-hidden": "true",
+									children: "·"
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-note-row-chapter",
+									title: chapter,
+									children: chapter
+								})
+							]
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-note-row-actions",
+							children: confirming ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+									className: "dsh-cr-note-row-ask",
+									children: [t("notes.delete"), "?"]
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									size: "sm",
+									onClick: onCancelRemove,
+									children: t("note.cancel")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "primary",
+									size: "sm",
+									onClick: onConfirmRemove,
+									children: t("note.remove")
+								})
+							] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "ghost",
+								size: "sm",
+								onClick: onLocate,
+								children: [t("notes.locate"), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowRight, { size: 13 })]
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "ghost",
+								size: "sm",
+								className: "dsh-cr-note-row-delete",
+								onClick: onAskRemove,
+								children: t("notes.delete")
+							})] })
+						})]
+					})
+				]
+			});
+		}
+		/**
+		* One note's kind, in the active language.
+		*
+		* @param t - the translate seat.
+		* @param kind - the note's kind.
+		*/
+		function kindLabel(t, kind) {
+			if (kind === "underline") return t("note.kind.underline");
+			if (kind === "wavy") return t("note.kind.wavy");
+			return t("note.kind.highlight");
+		}
+		/**
+		* Which capsule tone a mark draws.
+		*
+		* The capsule names which of the three marks the row is; the marks are the same
+		* family, so the tones only differ enough to keep two rows apart in a list.
+		*
+		* @param kind - the note's kind.
+		*/
+		function toneOf(kind) {
+			if (kind === "underline") return "outline";
+			if (kind === "wavy") return "neutral";
+			return "info";
+		}
+		/**
+		* The day a note was written, in the reader's own time zone.
+		*
+		* @param iso - the stored instant.
+		*/
+		function formatDay(iso) {
+			const date = new Date(iso);
+			if (Number.isNaN(date.getTime())) return "";
+			const month = String(date.getMonth() + 1).padStart(2, "0");
+			const day = String(date.getDate()).padStart(2, "0");
+			return `${date.getFullYear()}-${month}-${day}`;
+		}
 		// src/client/library.tsx
 		/**
 		* The Reader panel.
@@ -2881,8 +5501,12 @@ window.__ModuleLoader__.load({
 			* The failure is announced only when the reader asked for this book. A restore
 			* is not a request: a remembered book that is gone by now drops the page back
 			* to the shelf, which is the answer they would have chosen anyway.
+			*
+			* @param bookId - the book to open.
+			* @param announceFailure - whether a refusal is worth a toast.
+			* @param jump - the passage to land on, and where the reader came from.
 			*/
-			const showBook = (0, react.useCallback)(async (bookId, announceFailure) => {
+			const showBook = (0, react.useCallback)(async (bookId, announceFailure, jump) => {
 				const answer = await openBook(bookId);
 				if (answer.ok !== true) {
 					if (announceFailure) setNotice({
@@ -2895,13 +5519,33 @@ window.__ModuleLoader__.load({
 				setView({
 					kind: "reading",
 					book: answer.book,
-					outline: answer.outline
+					outline: answer.outline,
+					focus: jump?.focus ?? null,
+					from: jump?.from ?? "library"
 				});
-				writeOpenBookId(bookId);
+				if (jump === void 0) writeOpenBookId(bookId);
 				return true;
 			}, []);
 			const openBookById = (0, react.useCallback)((book) => {
 				showBook(book.id, true);
+			}, [showBook]);
+			/** Open the notes page from the shelf. */
+			const openNotes = (0, react.useCallback)(() => {
+				writeOpenBookId(null);
+				setView({ kind: "notes" });
+			}, []);
+			/**
+			* Follow one note back to the passage it was written on.
+			*
+			* The book is opened through the same route the shelf uses, so its notes and
+			* its progress arrive with it; the passage then decides the chapter and the
+			* scroll, which is the one thing the shelf cannot express.
+			*/
+			const locateNote = (0, react.useCallback)((note) => {
+				showBook(note.bookId, true, {
+					focus: note.anchor,
+					from: "notes"
+				});
 			}, [showBook]);
 			const removeBookById = (0, react.useCallback)(async (book) => {
 				const answer = await deleteBook(book.id);
@@ -2918,10 +5562,11 @@ window.__ModuleLoader__.load({
 				if (readOpenBookId() === book.id) writeOpenBookId(null);
 			}, []);
 			const backToLibrary = (0, react.useCallback)(() => {
+				const cameFrom = view.kind === "reading" ? view.from : "library";
 				writeOpenBookId(null);
-				setView({ kind: "library" });
+				setView(cameFrom === "notes" ? { kind: "notes" } : { kind: "library" });
 				refresh();
-			}, [refresh]);
+			}, [refresh, view]);
 			/**
 			* Reopen the book that was open when this page was last left.
 			*
@@ -2982,13 +5627,18 @@ window.__ModuleLoader__.load({
 						outline: view.outline,
 						preferences,
 						onPreferences: setPreferences,
-						onBack: backToLibrary
+						onBack: backToLibrary,
+						focus: view.focus
 					}) : restoring ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: "dsh-cr-empty",
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 							className: "dsh-cr-empty-body",
 							children: t("reader.loading")
 						})
+					}) : view.kind === "notes" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NotesView, {
+						t,
+						onBack: () => setView({ kind: "library" }),
+						onLocate: locateNote
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LibraryView, {
 						t,
 						books,
@@ -2998,6 +5648,7 @@ window.__ModuleLoader__.load({
 						query,
 						onQuery: setQuery,
 						onImport: () => inputRef.current?.click(),
+						onNotes: openNotes,
 						onOpen: openBookById,
 						onEdit: (book) => setEditing(book),
 						onRemove: (book) => setConfirming(book)
@@ -3045,7 +5696,7 @@ window.__ModuleLoader__.load({
 		}
 		/** The library grid: every book, the import action, and the empty state. */
 		function LibraryView(props) {
-			const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onEdit, onRemove } = props;
+			const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onOpen, onEdit, onRemove } = props;
 			const needle = query.trim().toLowerCase();
 			const shown = needle === "" ? books : books.filter((book) => book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle));
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
@@ -3082,11 +5733,18 @@ window.__ModuleLoader__.load({
 										}
 									}
 								})
-							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-								variant: "primary",
-								onClick: onImport,
-								disabled: importing,
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconDownload, { size: 14 }), importing ? t("library.importing") : t("library.import")]
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-toolbar-actions",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "primary",
+									onClick: onImport,
+									disabled: importing,
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconDownload, { size: 14 }), importing ? t("library.importing") : t("library.import")]
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+									variant: "outline",
+									onClick: onNotes,
+									children: t("notes.open")
+								})]
 							})]
 						})
 					]
@@ -3384,10 +6042,7 @@ window.__ModuleLoader__.load({
 			if (slots === void 0) return;
 			const locale = ctx.get("locale");
 			ctx.effect(() => insertReaderStyles(), "dsh-cool-reader: styles");
-			ctx.effect(() => locale.register(NS, {
-				zh,
-				en
-			}), "dsh-cool-reader: dictionaries");
+			ctx.effect(() => locale.register(NS, DICTIONARIES), "dsh-cool-reader: dictionaries");
 			const t = locale.bind(NS);
 			slots.inject("main", () => slots.register({
 				name: "main",

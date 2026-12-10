@@ -29,12 +29,28 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconList, IconUndo2 } from '@dsh-cool/icons'
-import { PanelShadow, Tooltip, useDismissOnOutsidePointer } from '@dsh-cool/ui'
-import { readChapter, saveProgress, type BookSummary, type OutlineEntry } from './api.js'
+import { PanelShadow, Toast, Tooltip, useDismissOnOutsidePointer } from '@dsh-cool/ui'
+import {
+  fetchNotes,
+  readChapter,
+  removeNote as deleteNote,
+  saveNote,
+  saveProgress,
+  type BookSummary,
+  type NoteAnchor,
+  type NoteKind,
+  type NoteView,
+  type OutlineEntry,
+} from './api.js'
 import { blockBookAuxClick, followBookLink, scrollToFragment } from './links.js'
 import { FONT_SIZES, type Preferences } from './preferences.js'
 import type { Translate } from './locales.js'
 import { PAGE_CLASS, READING_SHADE_SIZE } from './styles.js'
+import { boxOfOffset, buildRawTextMap, buildTextMap, offsetAtViewportTop, offsetOfPoint, type TextMap } from './text-map.js'
+import { clearNotes, noteAtOffset, paintNotes } from './highlights.js'
+import { clearSelection, readSelection, type SelectionRead } from './selection.js'
+import { SelectionBar } from './selection-bar.js'
+import { NoteSheet } from './note-sheet.js'
 
 /** Props the reading view takes from the page that owns it. */
 export interface ReadingViewProps {
@@ -44,6 +60,14 @@ export interface ReadingViewProps {
   preferences: Preferences
   onPreferences: (next: Preferences) => void
   onBack: () => void
+  /**
+   * The note to open on arrival, from the notes page.
+   *
+   * It is an anchor rather than a note id because the arrival has to scroll to a
+   * character, and the note may have been deleted between the click and the
+   * load — in which case the reader still lands on the passage they asked for.
+   */
+  focus?: NoteAnchor | null
 }
 
 /** The chapter currently on screen. */
@@ -91,6 +115,18 @@ const TOC_BAR_OPACITY = 0.5
 const READING_BAR_OPACITY = 0.55
 
 /**
+ * How long a selection must be quiet before the bar is drawn for it, in
+ * milliseconds.
+ *
+ * A safety net only: the normal path is the gesture's own end event. This is for
+ * a selection that no end event can report — set programmatically, or made by a
+ * drag whose release landed outside the window. Long enough that a burst of
+ * `selectionchange` events reads once, short enough that the bar still feels
+ * like an answer to the gesture.
+ */
+const SELECTION_SETTLE_MS = 120
+
+/**
  * Rewrite a stored image name to the address this package serves it on.
  *
  * The Host stored each image under its own content hash, so a chapter's markup
@@ -115,7 +151,7 @@ function resolveImages(html: string, bookId: string): string {
  * @param props - the book, its outline, and the reader's preferences.
  */
 export function ReadingView(props: ReadingViewProps): JSX.Element {
-  const { t, book, outline, preferences, onPreferences, onBack } = props
+  const { t, book, outline, preferences, onPreferences, onBack, focus } = props
 
   const [chapter, setChapter] = useState<LoadedChapter | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -125,13 +161,55 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   // property of this window at this font size.
   const [progress, setProgress] = useState(0)
   const [tocOpen, setTocOpen] = useState(false)
+  /**
+   * Every note of this book.
+   *
+   * The whole book's notes rather than this chapter's, because a click anywhere
+   * in the prose has to answer "is this passage marked", and a chapter change
+   * then costs no request: the marks are painted from what is already here.
+   *
+   * It is loaded once on mount and kept current by the writes this view makes.
+   * A note made in the notes page while this view is open is the one case it
+   * cannot see, and that page is not reachable without leaving this one.
+   */
+  const [notes, setNotes] = useState<NoteView[]>([])
+  /** The passage the selection bar is drawn for, or null when nothing is selected. */
+  const [selection, setSelection] = useState<SelectionRead | null>(null)
+  /** The note whose sheet is open, and where the passage it marks sits. */
+  const [sheet, setSheet] = useState<{ note: NoteView; rect: DOMRect } | null>(null)
+  /** One line of feedback, shown as a toast. */
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null)
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const pageRef = useRef<HTMLDivElement | null>(null)
   const dockRef = useRef<HTMLDivElement | null>(null)
+  /**
+   * The reading view's own box.
+   *
+   * The bar and the sheet are positioned against it rather than against the
+   * window: this page is a panel with the shell's chrome around it, and a
+   * viewport coordinate would be off by however much that chrome occupies.
+   */
+  const readerRef = useRef<HTMLDivElement | null>(null)
+  /**
+   * The offset map of the chapter on screen.
+   *
+   * Built once per rendered chapter rather than on every read: it walks every
+   * text node, and a selection fires on every keystroke of a shift-select. A
+   * ref rather than state because the map is read inside event handlers and
+   * effects that must see the current one without re-subscribing.
+   */
+  const mapRef = useRef<TextMap | null>(null)
   /** The chapter a restored offset still has to be applied to. */
   const pendingRestore = useRef<{ index: number; offset: number } | null>(
     book.progress === null ? null : { index: book.progress.chapterIndex, offset: book.progress.offset },
   )
+  /**
+   * The passage a jump from the notes page still has to scroll to.
+   *
+   * A `focus` outranks the stored progress: the reader asked for a particular
+   * note, not for where they left off.
+   */
+  const pendingFocus = useRef<NoteAnchor | null>(focus ?? null)
   /**
    * The element a link into another chapter still has to scroll to.
    *
@@ -187,10 +265,78 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
 
   useEffect(() => {
     const restore = pendingRestore.current
-    void load(firstChapter, restore !== null && restore.index === firstChapter ? restore.offset : undefined)
+    // A jump from the notes page decides which chapter opens, not the stored
+    // position: the reader asked for a passage, and the passage names a chapter.
+    // Where to land inside that chapter is `pendingFocus`'s job, not this one's.
+    const target = focus !== null && focus !== undefined ? focus.chapterIndex : firstChapter
+    void load(target, restore !== null && restore.index === target ? restore.offset : undefined)
     // The first load is tied to the book, not to every later change of position.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id, firstChapter])
+
+  // The book's notes are read once, for the whole visit: the lines follow the
+  // chapter, but the set they are drawn from does not change between chapters,
+  // and every write goes through the handlers below, which keep this in step.
+  useEffect(() => {
+    let live = true
+    void fetchNotes(book.id).then((answer) => {
+      if (!live || answer.ok !== true) return
+      setNotes(answer.notes)
+    })
+    return () => {
+      live = false
+    }
+  }, [book.id])
+
+  /**
+   * Rebuild the offset map for the chapter that was just rendered.
+   *
+   * The map is built from the page rather than from `chapter.text` because the
+   * page is what a selection is taken in; its text is then compared against the
+   * chapter's, and a mismatch means this version's folding rule has drifted from
+   * the Host's. That is not a reason to stop reading — it is a reason to fall
+   * back to raw offsets, which place by position rather than by meaning, and to
+   * say so once instead of misplacing every note silently.
+   */
+  const mapWarning = useRef(false)
+  useLayoutEffect(() => {
+    const page = pageRef.current
+    if (chapter === null || page === null) {
+      mapRef.current = null
+      return
+    }
+    const folded = buildTextMap(page)
+    if (folded.text === chapter.text) {
+      mapRef.current = folded
+      return
+    }
+    if (!mapWarning.current) {
+      mapWarning.current = true
+      // eslint-disable-next-line no-console
+      console.warn(
+        '[dsh-cool-reader] chapter projection mismatch; falling back to raw offsets',
+        { chapter: chapter.index, expected: chapter.text.length, built: folded.text.length },
+      )
+    }
+    mapRef.current = buildRawTextMap(page)
+  }, [chapter])
+
+  /**
+   * Repaint the chapter's marks.
+   *
+   * It runs after the map is rebuilt, so a note is drawn against the same
+   * offsets its selection was read in. A note that cannot be placed is counted
+   * rather than dropped quietly: a passage that no longer exists in the chapter
+   * means the book's stored text and its markup disagree, and the reader is the
+   * only one who can decide what to do about that.
+   */
+  useEffect(() => {
+    const map = mapRef.current
+    if (chapter === null || map === null) return
+    const missed = paintNotes(map, notes, chapter.index)
+    if (missed > 0) setNotice({ id: Date.now(), text: t('note.error.missed').replace('{count}', String(missed)) })
+    return () => clearNotes()
+  }, [chapter, notes, t])
 
   /**
    * Read how far into the chapter the viewport currently sits.
@@ -240,8 +386,9 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
     /** Put the remembered character back under the top edge. */
     const settle = (): void => {
       const target = pendingImageRestore.current
-      if (target === null) return
-      const rect = bandAtOffset(page, target.offset)
+      const map = mapRef.current
+      if (target === null || map === null) return
+      const rect = boxOfOffset(map, target.offset)
       if (rect === null) return
       scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top - 8
     }
@@ -275,16 +422,31 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   /**
    * Restore the saved character offset, then report positions as they change.
    *
-   * The offset is turned into a scroll position by walking the rendered text
-   * nodes with a `TreeWalker`, the same way an annotation will later be placed:
-   * offsets in, DOM ranges out.
+   * The offset is turned into a scroll position through the chapter's offset
+   * map, which is the same correspondence an annotation is placed with: offsets
+   * in, DOM ranges out.
    */
   useLayoutEffect(() => {
     if (chapter === null) return
     const scroller = scrollerRef.current
     const page = pageRef.current
-    const fragment = pendingFragment.current
-    if (fragment !== null && fragment.index === chapter.index) {
+    const map = mapRef.current
+    const coming = pendingFocus.current
+    if (coming !== null && coming.chapterIndex === chapter.index && scroller !== null && map !== null) {
+      // A note the reader asked to see outranks both a link's fragment and the
+      // stored position: they came here for this passage.
+      pendingFocus.current = null
+      pendingFragment.current = null
+      pendingRestore.current = null
+      const rect = boxOfOffset(map, coming.start)
+      if (rect !== null) {
+        const base = scroller.getBoundingClientRect()
+        // A third of the way down rather than at the very top: a passage with no
+        // line above it gives no sense of where in the chapter it sits.
+        scroller.scrollTop += rect.top - base.top - scroller.clientHeight / 3
+      }
+    } else if (pendingFragment.current !== null && pendingFragment.current.index === chapter.index) {
+      const fragment = pendingFragment.current
       // A link's fragment wins over any stored offset: the reader clicked a
       // specific anchor, not the position they last left this chapter at.
       pendingFragment.current = null
@@ -295,8 +457,8 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
       const pending = pendingRestore.current
       if (pending !== null && pending.index === chapter.index) {
         pendingRestore.current = null
-        if (scroller !== null && page !== null && pending.offset > 0) {
-          const rect = bandAtOffset(page, pending.offset)
+        if (scroller !== null && map !== null && pending.offset > 0) {
+          const rect = boxOfOffset(map, pending.offset)
           if (rect !== null) {
             const base = scroller.getBoundingClientRect()
             scroller.scrollTop += rect.top - base.top - 8
@@ -319,14 +481,18 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   const reportPosition = useCallback((): void => {
     if (chapter === null) return
     const scroller = scrollerRef.current
-    const page = pageRef.current
-    if (scroller === null || page === null) return
-    const offset = offsetAtViewportTop(scroller, page)
+    const map = mapRef.current
+    if (scroller === null || map === null) return
+    const offset = offsetAtViewportTop(map, scroller)
     void saveProgress(book.id, chapter.index, offset)
   }, [book.id, chapter])
 
   const onScroll = useCallback((): void => {
     if (chapter === null) return
+    // The bar is anchored to words that are leaving the screen, so a scroll ends
+    // it. The sheet stays: it holds what the reader may be typing, and the words
+    // it quotes are carried in its own blockquote.
+    setSelection(null)
     scheduleMeasure()
     if (progressTimer.current !== null) clearTimeout(progressTimer.current)
     progressTimer.current = setTimeout(() => {
@@ -375,9 +541,9 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
     anchorAfterReflow.current = null
     if (offset === null) return
     const scroller = scrollerRef.current
-    const page = pageRef.current
-    if (scroller === null || page === null) return
-    const rect = bandAtOffset(page, offset)
+    const map = mapRef.current
+    if (scroller === null || map === null) return
+    const rect = boxOfOffset(map, offset)
     if (rect === null) return
     scroller.scrollTop += rect.top - scroller.getBoundingClientRect().top
   }, [preferences.fontSize, preferences.lineHeight])
@@ -503,12 +669,301 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
    */
   const stepFont = useCallback((nextSize: number): void => {
     const scroller = scrollerRef.current
-    const page = pageRef.current
-    if (scroller !== null && page !== null) {
-      anchorAfterReflow.current = offsetAtViewportTop(scroller, page)
+    const map = mapRef.current
+    if (scroller !== null && map !== null) {
+      anchorAfterReflow.current = offsetAtViewportTop(map, scroller)
     }
     onPreferences({ ...preferences, fontSize: nextSize })
   }, [onPreferences, preferences])
+
+  /**
+   * Show the bar over a fresh selection, once the gesture that made it is over.
+   *
+   * `selectionchange` fires *throughout* a drag, so reading it there drew the
+   * bar over a half-finished range and then moved it on every subsequent frame:
+   * the control appeared while the reader was still dragging, wobbled along the
+   * passage, and only settled at the end. The bar is a decision about a passage,
+   * and a passage is not decided until the pointer is released.
+   *
+   * So the read waits for the gesture's own end — `pointerup` for a mouse or a
+   * touch, `keyup` for shift-arrow — and `selectionchange` only records that
+   * something is selected. A range that never got a matching end event (a
+   * programmatic selection, a gesture that ended outside the window) is still
+   * picked up by the `selectionchange` fallback after a short quiet period,
+   * so no selection can leave the bar permanently unshown.
+   *
+   * The read is deferred by a frame in every path for the same reason as before:
+   * the range reported before the frame is the one from the previous layout, and
+   * measuring there puts the bar on the wrong line.
+   */
+  const selectionFrame = useRef<number | null>(null)
+  /** Trailing read for a selection whose end event never arrived. */
+  const selectionSettle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Whether a gesture is under way: a drag, a shift-select, a long press. */
+  const gestureOpen = useRef(false)
+
+  useEffect(() => {
+    /**
+     * Whether a pointer press landed on the selection bar itself.
+     *
+     * The bar's buttons act on the passage the bar was drawn for, so a press
+     * there is not the start of a new selection and must not clear the one it is
+     * about to read. This listener is on the document in the capture phase, so it
+     * runs *before* the bar's own `stopPropagation` can help — measured, which is
+     * why the check is here rather than left to the bar. The class name is the
+     * one handle the two modules share; `SelectionBar` owns the markup.
+     *
+     * @param target - the event's target.
+     */
+    const insideBar = (target: EventTarget | null): boolean =>
+      target instanceof Element && target.closest('.dsh-cr-selbar') !== null
+
+    /**
+     * Measure the current range and draw the bar for it.
+     */
+    const measure = (): void => {
+      if (selectionFrame.current !== null) return
+      selectionFrame.current = requestAnimationFrame(() => {
+        selectionFrame.current = null
+        selectionSettle.current = null
+        // A sheet is already asking about a passage; a new selection under it is
+        // not a second question to ask at the same time.
+        if (sheet !== null) return
+        const page = pageRef.current
+        const map = mapRef.current
+        if (page === null || map === null || chapter === null) return
+        setSelection(readSelection(page, map, chapter.index))
+      })
+    }
+
+    const clearSettle = (): void => {
+      if (selectionSettle.current === null) return
+      clearTimeout(selectionSettle.current)
+      selectionSettle.current = null
+    }
+
+    const onSelectionChange = (): void => {
+      // Mid-drag this fires on every frame; the bar is drawn by the end event
+      // below, and drawing it here as well is the wobble this listener no longer
+      // causes. `gestureOpen` is the only guard that can tell the two apart —
+      // the selection itself looks the same either way.
+      if (gestureOpen.current) return
+      // No gesture is open, so this is a selection nothing will end: a
+      // programmatic one, or a drag whose `pointerup` landed outside the window.
+      // The timer is the safety net, and it is reset rather than added to, so a
+      // burst of changes reads once at the end of the burst.
+      clearSettle()
+      selectionSettle.current = setTimeout(measure, SELECTION_SETTLE_MS)
+    }
+
+    const onPointerDown = (event: PointerEvent): void => {
+      if (insideBar(event.target)) return
+      gestureOpen.current = true
+      clearSettle()
+      // The previous passage's bar goes as soon as a new gesture begins: left up,
+      // it would hover over text the reader is in the middle of re-selecting.
+      setSelection(null)
+    }
+    const onPointerEnd = (event: PointerEvent): void => {
+      if (insideBar(event.target)) return
+      const wasOpen = gestureOpen.current
+      gestureOpen.current = false
+      clearSettle()
+      // Only a gesture that this listener saw begin is worth measuring: a
+      // `pointerup` with no press before it (a synthetic one) has no range the
+      // reader just finished making.
+      if (wasOpen) measure()
+    }
+
+    // A shift-select is a keyboard gesture with no pointer events at all, and
+    // only a key held *with* shift extends a selection — an unrelated keystroke
+    // must not tear down the bar that is already up.
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!event.shiftKey) return
+      if (gestureOpen.current) return
+      gestureOpen.current = true
+      clearSettle()
+      setSelection(null)
+    }
+    const onKeyUp = (): void => {
+      if (!gestureOpen.current) return
+      gestureOpen.current = false
+      clearSettle()
+      measure()
+    }
+
+    document.addEventListener('selectionchange', onSelectionChange)
+    // Capture on the document so a drag that began on the page and ended over
+    // the dock still reports its end: `pointerup` does not bubble from a target
+    // the pointer left, but capture phase sees it on the way to whatever it hit.
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('pointerup', onPointerEnd, true)
+    document.addEventListener('pointercancel', onPointerEnd, true)
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('keyup', onKeyUp, true)
+    return () => {
+      document.removeEventListener('selectionchange', onSelectionChange)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('pointerup', onPointerEnd, true)
+      document.removeEventListener('pointercancel', onPointerEnd, true)
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('keyup', onKeyUp, true)
+      clearSettle()
+      // A gesture is not "still open" once this view is gone; leaving the flag
+      // set would make the next chapter's first selection wait for an end event
+      // that already happened.
+      gestureOpen.current = false
+      // The ref is cleared with the frame. A cancelled frame never runs its own
+      // reset, so a ref left holding its id makes every later selection look
+      // like one that is already being measured — and the bar never returns.
+      if (selectionFrame.current !== null) {
+        cancelAnimationFrame(selectionFrame.current)
+        selectionFrame.current = null
+      }
+    }
+  }, [chapter, sheet])
+
+  // Any movement of the page ends the bar: it is anchored to words that are
+  // leaving the screen, and a control floating over different prose is a control
+  // for something that is no longer selected. It is kept as a callback because
+  // the bar's dismiss path is not the only one (see `onScroll`).
+  const dismissSelection = useCallback((): void => setSelection(null), [])
+
+  /**
+   * Mark the selected passage, without writing anything about it.
+   *
+   * The mark is the whole record for a reader who wants to mark a line and move
+   * on; a thought about it is added later from the sheet the mark opens.
+   *
+   * A passage carries one mark, so the Host folds this write into any note the
+   * passage already had: the answer names the records it absorbed, and they have
+   * to leave this page's list with it or a mark that is no longer in the store
+   * would still be drawn and still open a sheet.
+   *
+   * A successful write says nothing: the mark appearing under the words *is* the
+   * confirmation, and a toast over the passage the reader just marked covers the
+   * thing they were looking at. Only a refusal has no other way to be noticed.
+   */
+  const markSelection = useCallback(async (kind: NoteKind): Promise<void> => {
+    const picked = selection
+    if (picked === null) return
+    setSelection(null)
+    clearSelection()
+    const answer = await saveNote({ bookId: book.id, kind, anchor: picked.anchor, text: '' })
+    if (answer.ok !== true) {
+      setNotice({ id: Date.now(), text: answer.error })
+      return
+    }
+    setNotes((current) => replaceNote(withoutNotes(current, answer.dropped), answer.note))
+  }, [book.id, selection])
+
+  /**
+   * Save what the sheet holds.
+   *
+   * A note keeps the mark it was made with: the words are what changed, so the
+   * rule under the passage or the wash behind it stays where the reader put it.
+   *
+   * The card itself reports the write — the field closes and the new body is
+   * drawn in its place — so nothing else announces it.
+   *
+   * @returns the failure to show in the card, or null when it was written.
+   */
+  const saveSheet = useCallback(async (text: string): Promise<string | null> => {
+    if (sheet === null) return null
+    const note = sheet.note
+    const answer = await saveNote({
+      bookId: book.id,
+      kind: note.kind,
+      anchor: note.anchor,
+      text,
+      id: note.id,
+    })
+    if (answer.ok !== true) return answer.error
+    setNotes((current) => replaceNote(withoutNotes(current, answer.dropped), answer.note))
+    setSheet({ note: answer.note, rect: sheet.rect })
+    return null
+  }, [book.id, sheet])
+
+  /**
+   * Delete the note the sheet is showing.
+   *
+   * @returns the failure to show, or null when it was removed.
+   */
+  const removeSheet = useCallback(async (): Promise<string | null> => {
+    if (sheet === null) return null
+    const answer = await deleteNote(book.id, sheet.note.id)
+    if (answer.ok !== true) return answer.error
+    setNotes((current) => current.filter((candidate) => candidate.id !== sheet.note.id))
+    setSheet(null)
+    clearSelection()
+    return null
+  }, [book.id, sheet])
+
+  /**
+   * The note under one point of the page, or null.
+   *
+   * A highlight is a paint rather than an element, so the pointer has nothing to
+   * land on: the character under it is worked out from its position and looked
+   * up in the notes this chapter holds. That answer is what both the click and
+   * the cursor use, which is why it is one function rather than two.
+   *
+   * @param x - the pointer's viewport x.
+   * @param y - the pointer's viewport y.
+   */
+  const noteAtPoint = useCallback((x: number, y: number): NoteView | null => {
+    const page = pageRef.current
+    const map = mapRef.current
+    if (page === null || map === null || chapter === null) return null
+    const point = caretPoint(map, page, x, y)
+    if (point === null) return null
+    return noteAtOffset(map, notes, chapter.index, point)
+  }, [chapter, notes])
+
+  /**
+   * Show that a lined passage is a control.
+   *
+   * A line that can be clicked and a line that cannot look identical, and the
+   * reader has no other way to find out which is which — the only affordance a
+   * highlight could offer is the cursor. Moving it onto the note's own text is
+   * also what tells the reader the line belongs to a note rather than to the
+   * book's own styling.
+   */
+  const onPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>): void => {
+    // A drag is a selection in progress; a pointer cursor over it would suggest
+    // the press is about to click something.
+    if (event.buttons !== 0) return
+    const over = noteAtPoint(event.clientX, event.clientY)
+    const target = pageRef.current
+    if (target !== null) target.style.cursor = over === null ? '' : 'pointer'
+  }, [noteAtPoint])
+
+  // The cursor is set on the page element rather than through React state: it
+  // changes on every pointer move, and a re-render per pixel would fight the
+  // text selection that is usually happening at the same moment.
+  const onPointerLeave = useCallback((): void => {
+    const page = pageRef.current
+    if (page !== null) page.style.cursor = ''
+  }, [])
+
+  /**
+   * Open the note under the pointer, if the click landed on one.
+   *
+   * A link is left alone — the handler that owns links runs first and calls
+   * `preventDefault` — and a press that the browser turned into a selection is
+   * the start of a drag rather than a request to read a note.
+   */
+  const openNoteAt = useCallback((event: React.MouseEvent<HTMLDivElement>): void => {
+    if (event.defaultPrevented) return
+    const selection = window.getSelection()
+    if (selection !== null && !selection.isCollapsed) return
+    const map = mapRef.current
+    if (map === null) return
+    const hit = noteAtPoint(event.clientX, event.clientY)
+    if (hit === null) return
+    const rect = boxOfOffset(map, hit.anchor.start)
+    if (rect === null) return
+    setSheet({ note: hit, rect })
+  }, [noteAtPoint])
 
   const style = {
     '--dsh-cr-font-size': `${preferences.fontSize}px`,
@@ -519,7 +974,7 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   const fontSizeIndex = fontIndex < 0 ? 2 : fontIndex
 
   return (
-    <div className="dsh-cr-reader">
+    <div className="dsh-cr-reader" ref={readerRef}>
       <PanelShadow
         className="dsh-cr-reading"
         ref={scrollerRef}
@@ -552,10 +1007,19 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
               // same-origin navigation, and nothing is served at that address.
               // The handler is on the container rather than on the links because
               // the markup is assigned, not rendered.
-              onClick={(event) => followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink)}
+              onClick={(event) => {
+                followBookLink(event, pageRef.current, scrollerRef.current, followChapterLink)
+                // A link was just handled or swallowed; a note underneath it must
+                // not open on the same click.
+                openNoteAt(event)
+              }}
               // A middle click never fires `click`, so it would open the
               // publisher's unserved address in a new tab instead.
               onAuxClick={(event) => blockBookAuxClick(event, pageRef.current)}
+              // The only affordance a painted line can offer is the cursor: a
+              // passage that opens a note and one that does not look identical.
+              onPointerMove={onPointerMove}
+              onPointerLeave={onPointerLeave}
               // The chapter was sanitized on the Host against this plugin's
               // allowlist: no script, style, event handler or foreign scheme
               // survives that pass, which is what makes this assignment safe.
@@ -564,6 +1028,54 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
           </div>
         )}
       </PanelShadow>
+
+      {/* The bar and the sheet live beside the scroller rather than inside it:
+          the scroll pane clips its own content, and a control anchored to a line
+          of prose has to be able to overhang the pane's edge instead of being
+          cut off at it. */}
+      {selection === null ? null : (
+        <SelectionBar
+          t={t}
+          rect={selection.rect}
+          container={readerRef.current}
+          onMark={(kind) => void markSelection(kind)}
+          onDismiss={dismissSelection}
+        />
+      )}
+
+      {sheet === null ? null : (
+        <>
+          {/* The scrim covers the prose and the dock while the card is up: the
+              card is a modal, and both what sits behind it and what the wheel
+              does while it is open have to say so. A press on it is the
+              reader's way out — the same dismissal a tap outside a dialog
+              means everywhere else — and it is drawn over the pane rather than
+              inside it, so nothing scrolls the words the quotation is about. */}
+          <div
+            className="dsh-cr-scrim"
+            aria-hidden="true"
+            onPointerDown={() => {
+              setSheet(null)
+              clearSelection()
+            }}
+          />
+          <NoteSheet
+            // Remounting per note is what resets the draft: the same card is used
+            // for the next passage, and a stale body would be written to it.
+            key={sheet.note.id}
+            t={t}
+            note={sheet.note}
+            container={readerRef.current}
+            anchorRect={sheet.rect}
+            onClose={() => {
+              setSheet(null)
+              clearSelection()
+            }}
+            onSave={saveSheet}
+            onRemove={removeSheet}
+          />
+        </>
+      )}
 
       <div className="dsh-cr-dock" ref={dockRef}>
         {tocOpen ? (
@@ -627,6 +1139,18 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
           />
         </div>
       </div>
+
+      {notice === null ? null : (
+        <Toast
+          key={notice.id}
+          text={notice.text}
+          onDone={() => {
+            // A later notice may have replaced this one while it was showing, so
+            // only the one still on screen is cleared.
+            setNotice((current) => (current?.id === notice.id ? null : current))
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -902,108 +1426,52 @@ function TocPanel(props: {
 }
 
 /**
- * The element containing the character at `offset` in a chapter's text, and how
- * far into that element's own text the offset falls.
+ * The character offset under a screen point, if it lands on chapter text.
  *
- * The chapter's text was projected from its markup on the Host by the same rule
- * this walk applies, so counting text nodes here lands on the same character.
+ * `caretRangeFromPoint` answers for the viewport, so the point is used as given;
+ * a click on the page's padding reports a range whose container is the page
+ * element rather than a text node, which `offsetOfPoint` still places at the
+ * first character the element holds — which is what makes a click just left of
+ * the first word open the note on it rather than do nothing.
  *
- * The offset is carried to the character, not to the element: a whole chapter in
- * one paragraph is ordinary, and an element-granular position would call every
- * scroll inside it "the top".
+ * @param map - the chapter's offset map.
+ * @param page - the element holding the chapter's markup.
+ * @param x - the click's viewport x.
+ * @param y - the click's viewport y.
  */
-function pointAtOffset(root: HTMLElement, offset: number): { node: Text; at: number } | null {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let seen = 0
-  let node = walker.nextNode()
-  while (node !== null) {
-    const length = node.textContent?.length ?? 0
-    if (seen + length >= offset) {
-      return { node: node as Text, at: Math.min(length, Math.max(0, offset - seen)) }
-    }
-    seen += length
-    node = walker.nextNode()
-  }
-  return null
+function caretPoint(map: TextMap, page: HTMLElement, x: number, y: number): number | null {
+  const range = document.caretRangeFromPoint(x, y)
+  if (range === null) return null
+  if (!page.contains(range.startContainer)) return null
+  return offsetOfPoint(map, range.startContainer, range.startOffset)
 }
 
 /**
- * The box of the single character at `offset`.
+ * Take the notes a write folded into another one out of a list.
  *
- * A range rather than an element's box, because the question is where one
- * character sits — an element's box says where the paragraph starts.
+ * The Host merges a mark written over a passage that already carries one, and
+ * answers with the ids it absorbed. Those records are gone from the store, so a
+ * page that kept them would draw a mark nothing can open and offer a delete that
+ * cannot be performed.
  *
- * @param root - the rendered page.
- * @param offset - a character offset into the chapter's text.
+ * @param notes - the notes on screen.
+ * @param dropped - the ids the write absorbed, if the answer named any.
  */
-function bandAtOffset(root: HTMLElement, offset: number): DOMRect | null {
-  const point = pointAtOffset(root, offset)
-  if (point === null) return null
-  const range = document.createRange()
-  range.setStart(point.node, point.at)
-  // A range covering no characters has no box of its own, so the end is taken
-  // one character past the start — except at the very end of a text node, where
-  // there is no such character and the start alone is the box.
-  range.setEnd(point.node, Math.min(point.node.length, point.at + 1))
-  const rect = range.getBoundingClientRect()
-  if (rect.height === 0 && rect.width === 0) {
-    const element = point.node.parentElement
-    return element === null ? null : element.getBoundingClientRect()
-  }
-  return rect
+function withoutNotes(notes: NoteView[], dropped: readonly string[] | undefined): NoteView[] {
+  if (dropped === undefined || dropped.length === 0) return notes
+  return notes.filter((note) => !dropped.includes(note.id))
 }
 
 /**
- * The character offset of the first character visible at the scroll port's top.
+ * Put one written note into a list, replacing the record it updates.
  *
- * This is the inverse of {@link pointAtOffset}, and it is exact rather than
- * per-element: the text node crossing the top edge is found first, then the
- * character inside it by bisection over ranges, because a paragraph can be the
- * whole screen and its start is usually scrolled well out of sight.
- *
- * The predicate measures the line a character sits on, so the range it tests
- * ends *after* that character: a range ending at `mid` covers the lines up to
- * character `mid - 1` and answers for the previous line, which lands the reported
- * position one line too far down — measured as a restore that jumped a line
- * ahead on every return.
- *
- * A node whose own text has no box is skipped. An EPUB's markup arrives with the
- * whitespace between its tags, so a chapter opens with a run of `\n` nodes that
- * lay out at the origin with a zero-height rect: their `bottom` (0) satisfies
- * `>= base.top` (0), and taking the first of them reported offset 0 no matter
- * how far down the reader had scrolled — which is why a real book always resumed
- * at the top of its chapter while a whitespace-free fixture resumed correctly.
+ * @param notes - the notes on screen.
+ * @param written - the note the Host just wrote.
  */
-function offsetAtViewportTop(scroller: HTMLElement, page: HTMLElement): number {
-  const base = scroller.getBoundingClientRect()
-  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT)
-  let seen = 0
-  let node = walker.nextNode()
-  while (node !== null) {
-    const length = node.textContent?.length ?? 0
-    // A whole-node range is enough to know whether this node is above the fold:
-    // its bottom edge is the bottom of its last line. A zero-height box means
-    // the node drew nothing, so it can neither hold nor hide a character.
-    const whole = document.createRange()
-    whole.selectNodeContents(node)
-    const box = whole.getBoundingClientRect()
-    if (box.height > 0 && box.bottom >= base.top) {
-      // "The line containing character `i` has reached the top edge" is monotone
-      // in `i`, so the first such `i` is a lower bound over `[0, length - 1]`.
-      let low = 0
-      let high = length - 1
-      while (low < high) {
-        const mid = (low + high) >> 1
-        const range = document.createRange()
-        range.setStart(node, 0)
-        range.setEnd(node, mid + 1)
-        if (range.getBoundingClientRect().bottom >= base.top) high = mid
-        else low = mid + 1
-      }
-      return seen + low
-    }
-    seen += length
-    node = walker.nextNode()
-  }
-  return seen
+function replaceNote(notes: NoteView[], written: NoteView): NoteView[] {
+  const at = notes.findIndex((note) => note.id === written.id)
+  if (at < 0) return [...notes, written]
+  const next = [...notes]
+  next[at] = written
+  return next
 }

@@ -96,6 +96,102 @@ export interface ReadingProgress {
     /** Character offset into that chapter's `text`. */
     offset: number;
 }
+/**
+ * The mark a note paints on its passage.
+ *
+ * These are the three gestures the selection bar offers, and each one is drawn
+ * differently on the page (see `highlights.ts`). A mark is the record: any of
+ * the three may carry a thought, and writing one does not change the mark.
+ */
+export type NoteKind = 
+/** A straight rule under the passage. */
+'underline'
+/** A wavy rule under it. */
+ | 'wavy'
+/** A translucent wash behind it. */
+ | 'highlight';
+/**
+ * Where in a book one note sits.
+ *
+ * The offsets index `Chapter.text` — the reading-order projection the Host
+ * stored at import — and not the rendered DOM, which carries the whitespace
+ * between an EPUB's tags. `quote` is kept beside them because it is what the
+ * reader actually saw: when a chapter is re-read after an upgrade, it is the one
+ * thing that can re-place a note whose offset no longer lands on the same words.
+ */
+export interface NoteAnchor {
+    /** Index into the book's outline. */
+    chapterIndex: number;
+    /** Character offset of the first selected character in `Chapter.text`. */
+    start: number;
+    /** Character offset just past the last selected character. */
+    end: number;
+    /** The selected words, folded to one line. */
+    quote: string;
+    /** A little text before the selection, so a repeated phrase can be told apart. */
+    prefix: string;
+    /** A little text after it, for the same reason. */
+    suffix: string;
+}
+/** One note as the Host stores it. */
+export interface Note {
+    /** Opaque id, unique within its book. */
+    id: string;
+    /** The book this note belongs to. */
+    bookId: string;
+    kind: NoteKind;
+    anchor: NoteAnchor;
+    /** What the reader wrote about the passage; empty for a bare mark. */
+    text: string;
+    /** ISO instant the note was made. */
+    createdAt: string;
+    /** ISO instant the note or its words were last changed. */
+    updatedAt: string;
+}
+/**
+ * One note as a list draws it: the record, plus what the page would otherwise
+ * have to fetch a book to find out.
+ *
+ * A notes page lists every book at once, so the title and chapter name travel
+ * with the record rather than a second request per row.
+ */
+export interface NoteView extends Note {
+    /** The book's current title, as the shelf draws it. */
+    bookTitle: string;
+    /** The chapter's title at the time of reading, or the record's own fallback. */
+    chapterTitle: string;
+}
+/** What one note write carries. An absent `id` is a new note. */
+export interface NoteDraft {
+    id?: string;
+    bookId: string;
+    kind: NoteKind;
+    anchor: NoteAnchor;
+    text: string;
+}
+/** The notes answer. */
+export interface NotesPayload {
+    ok: true;
+    notes: NoteView[];
+}
+/**
+ * The answer to one note write: the note as it now reads.
+ *
+ * `dropped` names the notes this write folded into `note` — a passage carries
+ * one mark, so re-marking it restates the record rather than stacking a second
+ * one. The page needs the ids to take those rows out of the notes it holds; it
+ * is optional because it is empty for the ordinary write, not because a Host
+ * may omit it.
+ */
+export interface NotePayload {
+    ok: true;
+    note: NoteView;
+    dropped?: string[];
+}
+/** The note delete answer. */
+export interface NoteDeletePayload {
+    ok: true;
+}
 /** One entry in the table of contents. */
 export interface OutlineEntry {
     /** Index of the chapter this entry points at. */
@@ -214,6 +310,9 @@ export declare const API_PATHS: {
     readonly remove: "/dsh-cool-reader/api/delete";
     readonly cover: "/dsh-cool-reader/api/cover";
     readonly asset: "/dsh-cool-reader/api/asset";
+    readonly notes: "/dsh-cool-reader/api/notes";
+    readonly note: "/dsh-cool-reader/api/note";
+    readonly noteRemove: "/dsh-cool-reader/api/note/delete";
 };
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 export declare const FORMAT_OF_SUFFIX: Readonly<Record<string, BookFormat>>;
@@ -278,4 +377,38 @@ export declare function normalizeTitle(raw: string): string;
  * @returns the byline to store; empty is a book whose author is unknown.
  */
 export declare function normalizeAuthor(raw: string): string;
+/**
+ * Strip control characters and fold every run of whitespace into one space.
+ *
+ * Exported because a note's `quote` is folded by the same rule before it is
+ * stored: the reader selects across a line break that the chapter's projection
+ * turned into a single space, and the two have to agree for the quote to be
+ * findable in `Chapter.text` later.
+ */
+export declare function collapseWhitespace(raw: string): string;
+/**
+ * Longest note body the Host stores, in characters.
+ *
+ * A thought is a reaction to a passage, not an essay; 20 000 characters is a
+ * long review and still small enough that one note cannot bloat the book's
+ * record on disk.
+ */
+export declare const MAX_NOTE_CHARS = 20000;
+/**
+ * Longest passage a note may quote, in characters.
+ *
+ * It is bounded here rather than at the call: a selection the size of a chapter
+ * is a different gesture from the one the bar offers, and the note store would
+ * carry it forever.
+ */
+export declare const MAX_QUOTE_CHARS = 4000;
+/**
+ * How much surrounding text a note keeps on either side of its quote.
+ *
+ * Enough to tell two identical sentences apart in one chapter, and little
+ * enough that a hundred notes do not accumulate a copy of the book.
+ */
+export declare const NOTE_CONTEXT_CHARS = 48;
+/** Whether a value is one of the note kinds this version understands. */
+export declare function isNoteKind(value: unknown): value is NoteKind;
 //# sourceMappingURL=contract.d.ts.map

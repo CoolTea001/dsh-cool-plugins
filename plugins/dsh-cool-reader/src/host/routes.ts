@@ -21,6 +21,8 @@ import {
   API_PATHS,
   MAX_AUTHOR_CHARS,
   MAX_COVER_BYTES,
+  MAX_NOTE_CHARS,
+  MAX_QUOTE_CHARS,
   MAX_SOURCE_BYTES,
   MAX_TITLE_CHARS,
   type BookSummary,
@@ -28,11 +30,15 @@ import {
   type DeletePayload,
   type EditPayload,
   type ImportPayload,
-  type ImportResult,
   type LibraryPayload,
+  type NoteDeletePayload,
+  type NoteDraft,
+  type NotePayload,
+  type NotesPayload,
   type OpenPayload,
   type ProgressPayload,
   type ReadChapterPayload,
+  isNoteKind,
 } from '../shared/contract.js'
 import {
   bookExists,
@@ -50,14 +56,22 @@ import {
   scheduleProgress,
   flushProgressFor,
   toSummary,
-  writeProgress,
 } from './library.js'
 import { importBook } from './import.js'
+import { isNoteId, listNotes, removeNote, saveNote, viewNotesOfBook } from './notes.js'
 import { mediaTypeOf, sniffImage } from './parsers/types.js'
 import { readAsset } from './library.js'
 
-/** Longest JSON body any route here accepts; each carries ids and numbers. */
-const MAX_JSON_BODY_BYTES = 16 * 1024
+/**
+ * Longest JSON body any route here accepts.
+ *
+ * Sized for the largest body one of them may carry, which is a note: its quote
+ * is bounded by {@link MAX_QUOTE_CHARS} and its text by {@link MAX_NOTE_CHARS},
+ * and both travel as UTF-8 rather than as one byte per character. A Chinese
+ * thought of that length is three bytes a character, so the cap has to cover the
+ * text and its quote together with room for the anchor around them.
+ */
+const MAX_JSON_BODY_BYTES = Math.round((MAX_NOTE_CHARS + MAX_QUOTE_CHARS) * 3) + 16 * 1024
 
 /** Send one JSON answer. */
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -326,6 +340,85 @@ function fieldOf(value: unknown, limit: number, required: boolean): string | nul
 }
 
 /**
+ * Answer the notes list, for one book or for the whole library.
+ *
+ * One route for both because they differ only by a filter the Host applies: a
+ * second path would have to repeat the same aggregation and would let the two
+ * answers drift about ordering.
+ */
+async function handleNotes(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const bookId = body.bookId
+  // An absent book is the whole library. A present one that is not an id is a
+  // caller that meant to filter and got the shape wrong, which is a refusal
+  // rather than a list of everything.
+  if (bookId !== undefined && bookId !== null && !isBookId(bookId)) {
+    sendJson(res, 400, { ok: false, error: 'unknown book' })
+    return
+  }
+  const notes = typeof bookId === 'string' ? await viewNotesOfBook(bookId) : await listNotes()
+  const payload: NotesPayload = { ok: true, notes }
+  sendJson(res, 200, payload)
+}
+
+/**
+ * Create or update one note.
+ *
+ * The body is passed to the store as a draft rather than field by field here:
+ * every check it needs — the kind, the lengths, the anchor's own consistency —
+ * belongs with the format that has to honour it, and a second copy of those
+ * rules in this file is a second place to keep in step.
+ */
+async function handleNoteSave(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const bookId = body.bookId
+  const kind = body.kind
+  if (!isBookId(bookId)) {
+    sendJson(res, 400, { ok: false, error: 'unknown book' })
+    return
+  }
+  if (!isNoteKind(kind)) {
+    sendJson(res, 400, { ok: false, error: 'unknown note kind' })
+    return
+  }
+  if (body.id !== undefined && body.id !== null && !isNoteId(body.id)) {
+    sendJson(res, 400, { ok: false, error: 'unknown note' })
+    return
+  }
+
+  const draft: NoteDraft = {
+    bookId,
+    kind,
+    anchor: body.anchor as NoteDraft['anchor'],
+    text: typeof body.text === 'string' ? body.text : '',
+    ...(typeof body.id === 'string' ? { id: body.id } : {}),
+  }
+  const written = await saveNote(draft)
+  if (written.ok !== true) {
+    // The store's refusals are about the request rather than about the server:
+    // a note the page offered that cannot be stored is that page's error.
+    sendJson(res, 400, { ok: false, error: written.error })
+    return
+  }
+  const payload: NotePayload = { ok: true, note: written.note, dropped: written.dropped }
+  sendJson(res, 200, payload)
+}
+
+/** Remove one note from one book. */
+async function handleNoteRemove(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const bookId = body.bookId
+  const noteId = body.noteId
+  if (!isBookId(bookId) || !isNoteId(noteId)) {
+    sendJson(res, 400, { ok: false, error: 'unknown note' })
+    return
+  }
+  if (!(await removeNote(bookId, noteId))) {
+    sendJson(res, 404, { ok: false, error: 'this note is no longer there' })
+    return
+  }
+  const payload: NoteDeletePayload = { ok: true }
+  sendJson(res, 200, payload)
+}
+
+/**
  * Store a new cover for one book.
  *
  * The bytes arrive as the body with the book id in the query, the same shape
@@ -471,6 +564,9 @@ export function registerRoutes(ctx: any): () => void {
     route(API_PATHS.progress, (req: any, res: any) => handle(req, res, (body) => handleProgress(body, res))),
     route(API_PATHS.edit, (req: any, res: any) => handle(req, res, (body) => handleEdit(body, res))),
     route(API_PATHS.remove, (req: any, res: any) => handle(req, res, (body) => handleDelete(body, res))),
+    route(API_PATHS.notes, (req: any, res: any) => handle(req, res, (body) => handleNotes(body, res))),
+    route(API_PATHS.note, (req: any, res: any) => handle(req, res, (body) => handleNoteSave(body, res))),
+    route(API_PATHS.noteRemove, (req: any, res: any) => handle(req, res, (body) => handleNoteRemove(body, res))),
     // The cover answers the two shapes the page sends it: a GET from an `<img>`,
     // which cannot carry a body, and a POST when the reader replaces it.
     route(API_PATHS.cover, (req: any, res: any) => {

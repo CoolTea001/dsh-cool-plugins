@@ -35,6 +35,8 @@ import {
   openBook,
   type BookSummary,
   type ImportResult,
+  type NoteAnchor,
+  type NoteView,
   type OutlineEntry,
 } from './api.js'
 // The suffixes the empty state advertises are the ones the importer accepts,
@@ -50,12 +52,24 @@ import { readOpenBookId, writeOpenBookId } from './resume.js'
 import { ReadingView } from './reading.js'
 import { BookCover } from './cover.js'
 import { BookEditor } from './editor.js'
+import { NotesView } from './notes-page.js'
 import { READER_ROOT_CLASS } from './styles.js'
+
+/** Where a reading view was opened from, so going back returns there. */
+type Origin = 'library' | 'notes'
 
 /** What the grid is showing when it is not a book. */
 type View =
   | { kind: 'library' }
-  | { kind: 'reading'; book: BookSummary; outline: OutlineEntry[] }
+  | { kind: 'notes' }
+  | {
+    kind: 'reading'
+    book: BookSummary
+    outline: OutlineEntry[]
+    /** The passage to open on, when the reader arrived from the notes page. */
+    focus: NoteAnchor | null
+    from: Origin
+  }
 
 /**
  * The suffixes the empty state lists, in a fixed order.
@@ -158,21 +172,63 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
    * The failure is announced only when the reader asked for this book. A restore
    * is not a request: a remembered book that is gone by now drops the page back
    * to the shelf, which is the answer they would have chosen anyway.
+   *
+   * @param bookId - the book to open.
+   * @param announceFailure - whether a refusal is worth a toast.
+   * @param jump - the passage to land on, and where the reader came from.
    */
-  const showBook = useCallback(async (bookId: string, announceFailure: boolean): Promise<boolean> => {
-    const answer = await openBook(bookId)
-    if (answer.ok !== true) {
-      if (announceFailure) setNotice({ id: Date.now(), text: answer.error, tone: undefined })
-      return false
-    }
-    setView({ kind: 'reading', book: answer.book, outline: answer.outline })
-    writeOpenBookId(bookId)
-    return true
-  }, [])
+  const showBook = useCallback(
+    async (
+      bookId: string,
+      announceFailure: boolean,
+      jump?: { focus: NoteAnchor; from: Origin },
+    ): Promise<boolean> => {
+      const answer = await openBook(bookId)
+      if (answer.ok !== true) {
+        if (announceFailure) setNotice({ id: Date.now(), text: answer.error, tone: undefined })
+        return false
+      }
+      setView({
+        kind: 'reading',
+        book: answer.book,
+        outline: answer.outline,
+        focus: jump?.focus ?? null,
+        from: jump?.from ?? 'library',
+      })
+      // A book opened to show one note is not "the book I am reading": writing
+      // its id would reopen it on the next visit, at a passage the reader had
+      // only come to look at.
+      if (jump === undefined) writeOpenBookId(bookId)
+      return true
+    },
+    [],
+  )
 
   const openBookById = useCallback(
     (book: BookSummary): void => {
       void showBook(book.id, true)
+    },
+    [showBook],
+  )
+
+  /** Open the notes page from the shelf. */
+  const openNotes = useCallback((): void => {
+    // The notes page is a place the reader navigated to, so a later visit to
+    // this panel opens there rather than in a book this page had open.
+    writeOpenBookId(null)
+    setView({ kind: 'notes' })
+  }, [])
+
+  /**
+   * Follow one note back to the passage it was written on.
+   *
+   * The book is opened through the same route the shelf uses, so its notes and
+   * its progress arrive with it; the passage then decides the chapter and the
+   * scroll, which is the one thing the shelf cannot express.
+   */
+  const locateNote = useCallback(
+    (note: NoteView): void => {
+      void showBook(note.bookId, true, { focus: note.anchor, from: 'notes' })
     },
     [showBook],
   )
@@ -194,12 +250,15 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
   )
 
   // Leaving the reading view is the reader deciding they are done with this
-  // book for now, so the shelf is what a later visit returns to.
+  // book for now, so the shelf is what a later visit returns to. A book opened
+  // from the notes page goes back there instead: the reader was reading a list
+  // and only stepped aside to see one passage.
   const backToLibrary = useCallback((): void => {
+    const cameFrom = view.kind === 'reading' ? view.from : 'library'
     writeOpenBookId(null)
-    setView({ kind: 'library' })
+    setView(cameFrom === 'notes' ? { kind: 'notes' } : { kind: 'library' })
     void refresh()
-  }, [refresh])
+  }, [refresh, view])
 
   /**
    * Reopen the book that was open when this page was last left.
@@ -274,6 +333,7 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           preferences={preferences}
           onPreferences={setPreferences}
           onBack={backToLibrary}
+          focus={view.focus}
         />
       ) : restoring ? (
         // The same centred line the shelf uses while it first loads: the reader
@@ -282,6 +342,12 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
         <div className="dsh-cr-empty">
           <div className="dsh-cr-empty-body">{t('reader.loading')}</div>
         </div>
+      ) : view.kind === 'notes' ? (
+        <NotesView
+          t={t}
+          onBack={() => setView({ kind: 'library' })}
+          onLocate={locateNote}
+        />
       ) : (
         <LibraryView
           t={t}
@@ -292,6 +358,7 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           query={query}
           onQuery={setQuery}
           onImport={() => inputRef.current?.click()}
+          onNotes={openNotes}
           onOpen={openBookById}
           onEdit={(book) => setEditing(book)}
           onRemove={(book) => setConfirming(book)}
@@ -364,11 +431,12 @@ function LibraryView(props: {
   query: string
   onQuery: (next: string) => void
   onImport: () => void
+  onNotes: () => void
   onOpen: (book: BookSummary) => void
   onEdit: (book: BookSummary) => void
   onRemove: (book: BookSummary) => void
 }): JSX.Element {
-  const { t, books, loading, error, importing, query, onQuery, onImport, onOpen, onEdit, onRemove } = props
+  const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onOpen, onEdit, onRemove } = props
 
   // Title and author both count as a match: a reader looking for a book may
   // remember either, and matching both costs nothing on a library this size.
@@ -405,10 +473,21 @@ function LibraryView(props: {
               />
 
             </div>
-            <Button variant="primary" onClick={onImport} disabled={importing}>
-              <IconDownload size={14} />
-              {importing ? t('library.importing') : t('library.import')}
-            </Button>
+            {/* The notes page is a destination, not an action on the shelf, so
+                it is the outline weight beside the filled Import button rather
+                than a second primary — and it carries no glyph: the word is
+                what a reader scans for, and a pen mark beside it was decoration
+                on the one control whose label is already unambiguous.
+
+                The pair is one box so the toolbar has exactly two ends to spread
+                apart: the field on the left, both actions on the right. */}
+            <div className="dsh-cr-toolbar-actions">
+              <Button variant="primary" onClick={onImport} disabled={importing}>
+                <IconDownload size={14} />
+                {importing ? t('library.importing') : t('library.import')}
+              </Button>
+              <Button variant="outline" onClick={onNotes}>{t('notes.open')}</Button>
+            </div>
           </div>
         </div>
       </header>

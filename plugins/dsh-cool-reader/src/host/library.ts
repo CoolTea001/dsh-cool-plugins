@@ -16,7 +16,7 @@
  */
 
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { normalizeAuthor, normalizeTitle } from '../shared/contract.js'
 import type {
   BookFormat,
@@ -27,6 +27,7 @@ import type {
   OutlineEntry,
   ReadingProgress,
 } from '../shared/contract.js'
+import { readJson, writeFileAtomic } from './files.js'
 import {
   assetsDir,
   bookDir,
@@ -74,31 +75,6 @@ export interface BookMeta {
 /** Whether a value is a book id this plugin would have written. */
 export function isBookId(value: unknown): value is string {
   return typeof value === 'string' && ID_PATTERN.test(value)
-}
-
-/**
- * Write a file through a temporary sibling and a rename.
- *
- * A rename inside one directory is atomic on every platform this runs on, so a
- * reader that opens the book mid-write sees the previous complete file rather
- * than a truncated one.
- */
-async function writeFileAtomic(path: string, data: string): Promise<void> {
-  const directory = dirname(path)
-  await mkdir(directory, { recursive: true })
-  const temporary = join(directory, `.${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.tmp`)
-  await writeFile(temporary, data, 'utf8')
-  await rename(temporary, path)
-}
-
-/** Read and parse one JSON document, or null when it is absent or unreadable. */
-async function readJson<T>(path: string): Promise<T | null> {
-  try {
-    const text = await readFile(path, 'utf8')
-    return JSON.parse(text) as T
-  } catch {
-    return null
-  }
 }
 
 /** Build the value the library grid consumes from stored metadata. */

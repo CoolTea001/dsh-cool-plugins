@@ -20,8 +20,11 @@ import {
   type ImportPayload,
   type ImportResult,
   type LibraryPayload,
+  type NoteDeletePayload,
+  type NoteDraft,
+  type NotePayload,
+  type NotesPayload,
   type OpenPayload,
-  type OutlineEntry,
   type ProgressPayload,
 } from '../shared/contract.js'
 
@@ -175,6 +178,29 @@ export function deleteBook(bookId: string): Promise<Answer<{ ok: true }>> {
 }
 
 /**
+ * Read the notes of one book, or of the whole library.
+ *
+ * @param bookId - the book to limit the answer to; omitted reads every note.
+ */
+export function fetchNotes(bookId?: string): Promise<Answer<NotesPayload>> {
+  return postJson<NotesPayload>(API_PATHS.notes, bookId === undefined ? {} : { bookId })
+}
+
+/**
+ * Create or update one note.
+ *
+ * @param draft - the note to write; an absent `id` creates.
+ */
+export function saveNote(draft: NoteDraft): Promise<Answer<NotePayload>> {
+  return postJson<NotePayload>(API_PATHS.note, draft)
+}
+
+/** Remove one note from one book. */
+export function removeNote(bookId: string, noteId: string): Promise<Answer<NoteDeletePayload>> {
+  return postJson<NoteDeletePayload>(API_PATHS.noteRemove, { bookId, noteId })
+}
+
+/**
  * The address of a book's cover image.
  *
  * Both the slot and its version are required, not defaulted: a summary from a
@@ -222,4 +248,14 @@ export function assetUrl(bookId: string, name: string): string {
 }
 
 /** Re-export the types the views read, so a view imports from one module. */
-export type { BookSummary, Chapter, ImportResult, OutlineEntry }
+export type {
+  BookSummary,
+  Chapter,
+  ImportResult,
+  Note,
+  NoteAnchor,
+  NoteDraft,
+  NoteKind,
+  NoteView,
+  OutlineEntry,
+} from '../shared/contract.js'
