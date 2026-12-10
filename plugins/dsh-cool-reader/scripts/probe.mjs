@@ -997,6 +997,89 @@ const healedAfter = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ 
 check('the healed mark really deletes', healedDelete.json?.ok === true && healedAfter.json?.notes?.length === 0, `${healedDelete.status} → ${healedAfter.json?.notes?.length}`)
 
 
+// 15. Reading sessions become per-day totals, and consecutive reports fold into
+//     one row. The fold is what keeps a long sitting from becoming a row per
+//     minute, so it is checked on the row count as well as on the total.
+const statsBook = wholeBook?.id ?? ''
+const session = (day, startHour, minutes) => JSON.stringify({
+  bookId: statsBook,
+  day,
+  startedAt: `2026-03-0${day.slice(-1)}T${String(startHour).padStart(2, '0')}:00:00.000Z`,
+  endedAt: `2026-03-0${day.slice(-1)}T${String(startHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00.000Z`,
+  activeMs: minutes * 60_000,
+  chapterIndex: 1,
+})
+
+const firstReport = await call(plugin.API_PATHS.session, { body: session('2026-03-01', 9, 10) })
+check('a session is accepted', firstReport.json?.ok === true, JSON.stringify(firstReport.json))
+
+// A continuation: starts where the last one ended, on the same day.
+const continuation = await call(plugin.API_PATHS.session, {
+  body: JSON.stringify({
+    bookId: statsBook,
+    day: '2026-03-01',
+    startedAt: '2026-03-01T09:10:00.000Z',
+    endedAt: '2026-03-01T09:20:00.000Z',
+    activeMs: 10 * 60_000,
+    chapterIndex: 2,
+  }),
+})
+check('a continuation is accepted', continuation.json?.ok === true, JSON.stringify(continuation.json))
+
+const separateDay = await call(plugin.API_PATHS.session, { body: session('2026-03-02', 9, 5) })
+check('a session on another day is accepted', separateDay.json?.ok === true, JSON.stringify(separateDay.json))
+
+// A gap past the merge window begins a new row rather than extending one.
+await call(plugin.API_PATHS.session, {
+  body: JSON.stringify({
+    bookId: statsBook,
+    day: '2026-03-02',
+    startedAt: '2026-03-02T18:00:00.000Z',
+    endedAt: '2026-03-02T18:05:00.000Z',
+    activeMs: 5 * 60_000,
+    chapterIndex: 2,
+  }),
+})
+
+const stats = await call(plugin.API_PATHS.stats, { method: 'GET' })
+const day01 = stats.json?.days?.find((entry) => entry.day === '2026-03-01')
+const day02 = stats.json?.days?.find((entry) => entry.day === '2026-03-02')
+check('stats answers per-day totals', stats.json?.ok === true, JSON.stringify(stats.json).slice(0, 200))
+check('a continuation folds into the day it continues', day01?.ms === 20 * 60_000, JSON.stringify(day01))
+check('a separate sitting adds to the same day', day02?.ms === 10 * 60_000, JSON.stringify(day02))
+check('the days are sorted oldest first', JSON.stringify(stats.json?.days?.map((entry) => entry.day)) === '["2026-03-01","2026-03-02"]', JSON.stringify(stats.json?.days?.map((entry) => entry.day)))
+
+const stored_sessions = JSON.parse(readFileSync(join(home, 'cool-reader', 'books', statsBook, 'reading.json'), 'utf8'))
+check('consecutive reports are one row', stored_sessions.sessions.length === 3, String(stored_sessions.sessions.length))
+
+// The answer carries days and nothing else: the note count it used to report is
+// gone, and with it a walk over every book's notes on each visit.
+check('the answer carries no note count', stats.json?.noteCount === undefined, JSON.stringify(Object.keys(stats.json ?? {})))
+
+// A report that cannot be stored is refused instead of being taken silently.
+const badSession = await call(plugin.API_PATHS.session, {
+  body: JSON.stringify({ bookId: 'not-a-book-id', day: '2026-03-01', startedAt: '2026-03-01T09:00:00.000Z', endedAt: '2026-03-01T09:10:00.000Z', activeMs: 600_000, chapterIndex: 0 }),
+})
+check('a session for an unknown book is refused', badSession.status === 400, String(badSession.status))
+const badDay = await call(plugin.API_PATHS.session, {
+  body: JSON.stringify({ bookId: statsBook, day: '2026/03/01', startedAt: '2026-03-01T09:00:00.000Z', endedAt: '2026-03-01T09:10:00.000Z', activeMs: 600_000, chapterIndex: 0 }),
+})
+check('a malformed day is refused', badDay.status === 400, String(badDay.status))
+const zeroSession = await call(plugin.API_PATHS.session, {
+  body: JSON.stringify({ bookId: statsBook, day: '2026-03-03', startedAt: '2026-03-03T09:00:00.000Z', endedAt: '2026-03-03T09:00:00.000Z', activeMs: 0, chapterIndex: 0 }),
+})
+check('an empty session is refused', zeroSession.status === 400, String(zeroSession.status))
+
+// Deleting a book takes its reading time with it.
+await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: statsBook }) })
+const statsAfterDelete = await call(plugin.API_PATHS.stats, { method: 'GET' })
+check(
+  'deleting a book removes its sessions',
+  statsAfterDelete.json?.days?.some((entry) => entry.day === '2026-03-01') !== true,
+  JSON.stringify(statsAfterDelete.json?.days),
+)
+
+
 // Report.
 let failed = 0
 for (const entry of checks) {

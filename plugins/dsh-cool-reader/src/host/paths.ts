@@ -52,6 +52,17 @@ export function notesPath(id: string): string {
   return join(bookDir(id), 'notes.json')
 }
 
+/**
+ * One book's reading sessions.
+ *
+ * Beside `notes.json` in the book's own directory for the same reason: removing
+ * a book removes the time spent in it, and a book directory copied to another
+ * machine carries its history with it.
+ */
+export function readingPath(id: string): string {
+  return join(bookDir(id), 'reading.json')
+}
+
 /** The directory holding a book's stored images. */
 export function assetsDir(id: string): string {
   return join(bookDir(id), 'assets')

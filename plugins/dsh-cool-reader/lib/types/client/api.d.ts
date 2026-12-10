@@ -9,7 +9,7 @@
  * sent as its own body, so a 30 MB EPUB is not base64-inflated on the page
  * thread before it reaches the Host.
  */
-import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload } from '../shared/contract.js';
+import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload, type SessionDraft, type SessionPayload, type StatsPayload } from '../shared/contract.js';
 /** Any answer: the success payload, or the one failure shape. */
 type Answer<T> = T | {
     ok: false;
@@ -80,6 +80,16 @@ export declare function saveNote(draft: NoteDraft): Promise<Answer<NotePayload>>
 /** Remove one note from one book. */
 export declare function removeNote(bookId: string, noteId: string): Promise<Answer<NoteDeletePayload>>;
 /**
+ * Record one reading session.
+ *
+ * @param draft - the session as the reading view measured it.
+ * @param keepalive - whether the page is going away and the request must outlive
+ *   it; see {@link postJson}.
+ */
+export declare function saveSession(draft: SessionDraft, keepalive?: boolean): Promise<Answer<SessionPayload>>;
+/** Read the reading statistics. */
+export declare function fetchStats(): Promise<Answer<StatsPayload>>;
+/**
  * The address of a book's cover image.
  *
  * Both the slot and its version are required, not defaulted: a summary from a
@@ -103,5 +113,5 @@ export declare function coverUrl(book: BookSummary, prefer?: 'source'): string |
 /** The address of one stored image inside a book. */
 export declare function assetUrl(bookId: string, name: string): string;
 /** Re-export the types the views read, so a view imports from one module. */
-export type { BookSummary, Chapter, ImportResult, Note, NoteAnchor, NoteDraft, NoteKind, NoteView, OutlineEntry, } from '../shared/contract.js';
+export type { BookSummary, Chapter, ImportResult, Note, NoteAnchor, NoteDraft, NoteKind, NoteView, OutlineEntry, ReadingDay, } from '../shared/contract.js';
 //# sourceMappingURL=api.d.ts.map

@@ -38,6 +38,10 @@ import {
   type OpenPayload,
   type ProgressPayload,
   type ReadChapterPayload,
+  type SessionDraft,
+  type SessionPayload,
+  type StatsPayload,
+  isDayKey,
   isNoteKind,
 } from '../shared/contract.js'
 import {
@@ -59,6 +63,7 @@ import {
 } from './library.js'
 import { importBook } from './import.js'
 import { isNoteId, listNotes, removeNote, saveNote, viewNotesOfBook } from './notes.js'
+import { readStats, recordSession } from './stats.js'
 import { mediaTypeOf, sniffImage } from './parsers/types.js'
 import { readAsset } from './library.js'
 
@@ -419,6 +424,50 @@ async function handleNoteRemove(body: Record<string, unknown>, res: ServerRespon
 }
 
 /**
+ * Store one reading session.
+ *
+ * The day arrives with the report rather than being derived here: it is the
+ * reader's own calendar date, and a Host in another time zone that bucketed by
+ * its own clock would file an evening's reading under the wrong day for every
+ * reader east of it. See `stats.ts`.
+ *
+ * A session that cannot be stored is refused rather than accepted silently: the
+ * page reports only what it measured, so a malformed one is a page that is out
+ * of step with this Host, and a zero-length one is a page reporting an idle tab.
+ */
+async function handleSession(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const bookId = body.bookId
+  if (!isBookId(bookId)) {
+    sendJson(res, 400, { ok: false, error: 'unknown book' })
+    return
+  }
+  if (!isDayKey(body.day) || typeof body.startedAt !== 'string' || typeof body.endedAt !== 'string') {
+    sendJson(res, 400, { ok: false, error: 'unknown session' })
+    return
+  }
+  const draft: SessionDraft = {
+    bookId,
+    day: body.day,
+    startedAt: body.startedAt,
+    endedAt: body.endedAt,
+    activeMs: typeof body.activeMs === 'number' ? body.activeMs : 0,
+    chapterIndex: typeof body.chapterIndex === 'number' ? body.chapterIndex : 0,
+  }
+  if (!(await recordSession(draft))) {
+    sendJson(res, 400, { ok: false, error: 'unknown session' })
+    return
+  }
+  const payload: SessionPayload = { ok: true }
+  sendJson(res, 200, payload)
+}
+
+/** Answer the statistics: per-day reading time and the library's note count. */
+async function handleStats(res: ServerResponse): Promise<void> {
+  const payload: StatsPayload = await readStats()
+  sendJson(res, 200, payload)
+}
+
+/**
  * Store a new cover for one book.
  *
  * The bytes arrive as the body with the book id in the query, the same shape
@@ -567,6 +616,11 @@ export function registerRoutes(ctx: any): () => void {
     route(API_PATHS.notes, (req: any, res: any) => handle(req, res, (body) => handleNotes(body, res))),
     route(API_PATHS.note, (req: any, res: any) => handle(req, res, (body) => handleNoteSave(body, res))),
     route(API_PATHS.noteRemove, (req: any, res: any) => handle(req, res, (body) => handleNoteRemove(body, res))),
+    route(API_PATHS.session, (req: any, res: any) => handle(req, res, (body) => handleSession(body, res))),
+    route(API_PATHS.stats, (req: any, res: any) => {
+      if (!methodAllowed(req, res, ['GET', 'HEAD'])) return
+      return handleStats(res)
+    }),
     // The cover answers the two shapes the page sends it: a GET from an `<img>`,
     // which cannot carry a body, and a POST when the reader replaces it.
     route(API_PATHS.cover, (req: any, res: any) => {

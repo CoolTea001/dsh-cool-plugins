@@ -53,6 +53,7 @@ import { ReadingView } from './reading.js'
 import { BookCover } from './cover.js'
 import { BookEditor } from './editor.js'
 import { NotesView } from './notes-page.js'
+import { StatsView } from './stats-page.js'
 import { READER_ROOT_CLASS } from './styles.js'
 
 /** Where a reading view was opened from, so going back returns there. */
@@ -62,6 +63,7 @@ type Origin = 'library' | 'notes'
 type View =
   | { kind: 'library' }
   | { kind: 'notes' }
+  | { kind: 'stats' }
   | {
     kind: 'reading'
     book: BookSummary
@@ -219,6 +221,12 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
     setView({ kind: 'notes' })
   }, [])
 
+  /** Open the statistics page from the shelf, for the same reason. */
+  const openStats = useCallback((): void => {
+    writeOpenBookId(null)
+    setView({ kind: 'stats' })
+  }, [])
+
   /**
    * Follow one note back to the passage it was written on.
    *
@@ -348,6 +356,8 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           onBack={() => setView({ kind: 'library' })}
           onLocate={locateNote}
         />
+      ) : view.kind === 'stats' ? (
+        <StatsView t={t} onBack={() => setView({ kind: 'library' })} />
       ) : (
         <LibraryView
           t={t}
@@ -359,6 +369,7 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           onQuery={setQuery}
           onImport={() => inputRef.current?.click()}
           onNotes={openNotes}
+          onStats={openStats}
           onOpen={openBookById}
           onEdit={(book) => setEditing(book)}
           onRemove={(book) => setConfirming(book)}
@@ -432,11 +443,14 @@ function LibraryView(props: {
   onQuery: (next: string) => void
   onImport: () => void
   onNotes: () => void
+  onStats: () => void
   onOpen: (book: BookSummary) => void
   onEdit: (book: BookSummary) => void
   onRemove: (book: BookSummary) => void
 }): JSX.Element {
-  const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onOpen, onEdit, onRemove } = props
+  const {
+    t, books, loading, error, importing, query, onQuery, onImport, onNotes, onStats, onOpen, onEdit, onRemove,
+  } = props
 
   // Title and author both count as a match: a reader looking for a book may
   // remember either, and matching both costs nothing on a library this size.
@@ -473,20 +487,22 @@ function LibraryView(props: {
               />
 
             </div>
-            {/* The notes page is a destination, not an action on the shelf, so
-                it is the outline weight beside the filled Import button rather
-                than a second primary — and it carries no glyph: the word is
-                what a reader scans for, and a pen mark beside it was decoration
-                on the one control whose label is already unambiguous.
+            {/* The notes and statistics pages are destinations, not actions on
+                the shelf, so they are the outline weight beside the filled
+                Import button rather than two more primaries — and neither
+                carries a glyph: the word is what a reader scans for, and a pen
+                or a chart mark beside it was decoration on the controls whose
+                labels are already unambiguous.
 
-                The pair is one box so the toolbar has exactly two ends to spread
-                apart: the field on the left, both actions on the right. */}
+                The three are one box so the toolbar has exactly two ends to
+                spread apart: the field on the left, the actions on the right. */}
             <div className="dsh-cr-toolbar-actions">
               <Button variant="primary" onClick={onImport} disabled={importing}>
                 <IconDownload size={14} />
                 {importing ? t('library.importing') : t('library.import')}
               </Button>
               <Button variant="outline" onClick={onNotes}>{t('notes.open')}</Button>
+              <Button variant="outline" onClick={onStats}>{t('stats.open')}</Button>
             </div>
           </div>
         </div>

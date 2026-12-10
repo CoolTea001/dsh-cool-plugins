@@ -134,6 +134,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "《{title}》",
 			"notes.more": "展开",
 			"notes.less": "收起",
+			"stats.open": "数据统计",
+			"stats.back": "返回书架",
+			"stats.title": "数据统计",
+			"stats.description": "记录你每天在阅读上花的时间。",
+			"stats.loading": "加载中…",
+			"stats.empty.title": "还没有阅读记录",
+			"stats.empty.body": "打开一本书读一会儿，这里就会出现你的阅读时长。",
+			"stats.period.today": "今日",
+			"stats.period.week": "本周",
+			"stats.period.month": "本月",
+			"stats.period.year": "本年",
+			"stats.duration.none": "不足 1 分钟",
+			"stats.duration.minutes": "{count} 分钟",
+			"stats.duration.hours": "{hours} 小时 {minutes} 分",
+			"stats.duration.hoursExact": "{hours} 小时",
+			"stats.heatmap.title": "阅读日历",
+			"stats.heatmap.less": "少",
+			"stats.heatmap.more": "多",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "缩小字号",
 			"font.larger": "放大字号",
 			"mode.scroll": "滚动",
@@ -244,6 +263,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "“{title}”",
 			"notes.more": "Show more",
 			"notes.less": "Show less",
+			"stats.open": "Reading stats",
+			"stats.back": "Back to shelf",
+			"stats.title": "Reading stats",
+			"stats.description": "How much time you have spent reading, day by day.",
+			"stats.loading": "Loading…",
+			"stats.empty.title": "Nothing read yet",
+			"stats.empty.body": "Open a book and read for a little while; your time will show up here.",
+			"stats.period.today": "Today",
+			"stats.period.week": "This week",
+			"stats.period.month": "This month",
+			"stats.period.year": "This year",
+			"stats.duration.none": "Under a minute",
+			"stats.duration.minutes": "{count} min",
+			"stats.duration.hours": "{hours} h {minutes} min",
+			"stats.duration.hoursExact": "{hours} h",
+			"stats.heatmap.title": "Reading calendar",
+			"stats.heatmap.less": "Less",
+			"stats.heatmap.more": "More",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Decrease font size",
 			"font.larger": "Increase font size",
 			"mode.scroll": "Scroll",
@@ -354,6 +392,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "『{title}』",
 			"notes.more": "展開",
 			"notes.less": "折りたたむ",
+			"stats.open": "読書統計",
+			"stats.back": "本棚に戻る",
+			"stats.title": "読書統計",
+			"stats.description": "毎日の読書時間を記録します。",
+			"stats.loading": "読み込み中…",
+			"stats.empty.title": "まだ記録がありません",
+			"stats.empty.body": "本を開いてしばらく読むと、ここに読書時間が表示されます。",
+			"stats.period.today": "今日",
+			"stats.period.week": "今週",
+			"stats.period.month": "今月",
+			"stats.period.year": "今年",
+			"stats.duration.none": "1 分未満",
+			"stats.duration.minutes": "{count} 分",
+			"stats.duration.hours": "{hours} 時間 {minutes} 分",
+			"stats.duration.hoursExact": "{hours} 時間",
+			"stats.heatmap.title": "読書カレンダー",
+			"stats.heatmap.less": "少",
+			"stats.heatmap.more": "多",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "文字を小さく",
 			"font.larger": "文字を大きく",
 			"mode.scroll": "スクロール",
@@ -464,6 +521,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "«{title}»",
 			"notes.more": "Expandir",
 			"notes.less": "Contraer",
+			"stats.open": "Estadísticas",
+			"stats.back": "Volver a la estantería",
+			"stats.title": "Estadísticas de lectura",
+			"stats.description": "Cuánto tiempo has dedicado a leer, día a día.",
+			"stats.loading": "Cargando…",
+			"stats.empty.title": "Aún no has leído nada",
+			"stats.empty.body": "Abre un libro y lee un rato; tu tiempo aparecerá aquí.",
+			"stats.period.today": "Hoy",
+			"stats.period.week": "Esta semana",
+			"stats.period.month": "Este mes",
+			"stats.period.year": "Este año",
+			"stats.duration.none": "Menos de un minuto",
+			"stats.duration.minutes": "{count} min",
+			"stats.duration.hours": "{hours} h {minutes} min",
+			"stats.duration.hoursExact": "{hours} h",
+			"stats.heatmap.title": "Calendario de lectura",
+			"stats.heatmap.less": "Menos",
+			"stats.heatmap.more": "Más",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Reducir el tamaño del texto",
 			"font.larger": "Aumentar el tamaño del texto",
 			"mode.scroll": "Desplazar",
@@ -574,6 +650,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "« {title} »",
 			"notes.more": "Développer",
 			"notes.less": "Réduire",
+			"stats.open": "Statistiques",
+			"stats.back": "Retour à l’étagère",
+			"stats.title": "Statistiques de lecture",
+			"stats.description": "Le temps que vous avez consacré à lire, jour après jour.",
+			"stats.loading": "Chargement…",
+			"stats.empty.title": "Aucune lecture pour l’instant",
+			"stats.empty.body": "Ouvrez un livre et lisez un moment ; votre temps apparaîtra ici.",
+			"stats.period.today": "Aujourd’hui",
+			"stats.period.week": "Cette semaine",
+			"stats.period.month": "Ce mois-ci",
+			"stats.period.year": "Cette année",
+			"stats.duration.none": "Moins d’une minute",
+			"stats.duration.minutes": "{count} min",
+			"stats.duration.hours": "{hours} h {minutes} min",
+			"stats.duration.hoursExact": "{hours} h",
+			"stats.heatmap.title": "Calendrier de lecture",
+			"stats.heatmap.less": "Moins",
+			"stats.heatmap.more": "Plus",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Réduire la taille du texte",
 			"font.larger": "Augmenter la taille du texte",
 			"mode.scroll": "Défilement",
@@ -684,6 +779,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "„{title}“",
 			"notes.more": "Ausklappen",
 			"notes.less": "Einklappen",
+			"stats.open": "Lese-Statistik",
+			"stats.back": "Zurück zum Regal",
+			"stats.title": "Lese-Statistik",
+			"stats.description": "Wie viel Zeit du mit Lesen verbracht hast, Tag für Tag.",
+			"stats.loading": "Wird geladen…",
+			"stats.empty.title": "Noch nichts gelesen",
+			"stats.empty.body": "Öffne ein Buch und lies ein wenig; deine Zeit erscheint dann hier.",
+			"stats.period.today": "Heute",
+			"stats.period.week": "Diese Woche",
+			"stats.period.month": "Dieser Monat",
+			"stats.period.year": "Dieses Jahr",
+			"stats.duration.none": "Unter einer Minute",
+			"stats.duration.minutes": "{count} Min.",
+			"stats.duration.hours": "{hours} Std. {minutes} Min.",
+			"stats.duration.hoursExact": "{hours} Std.",
+			"stats.heatmap.title": "Lesekalender",
+			"stats.heatmap.less": "Weniger",
+			"stats.heatmap.more": "Mehr",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Schrift verkleinern",
 			"font.larger": "Schrift vergrößern",
 			"mode.scroll": "Scrollen",
@@ -794,6 +908,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "«{title}»",
 			"notes.more": "Развернуть",
 			"notes.less": "Свернуть",
+			"stats.open": "Статистика",
+			"stats.back": "Назад к полке",
+			"stats.title": "Статистика чтения",
+			"stats.description": "Сколько времени вы читали, день за днём.",
+			"stats.loading": "Загрузка…",
+			"stats.empty.title": "Пока ничего не прочитано",
+			"stats.empty.body": "Откройте книгу и почитайте немного — время появится здесь.",
+			"stats.period.today": "Сегодня",
+			"stats.period.week": "Эта неделя",
+			"stats.period.month": "Этот месяц",
+			"stats.period.year": "Этот год",
+			"stats.duration.none": "Меньше минуты",
+			"stats.duration.minutes": "{count} мин",
+			"stats.duration.hours": "{hours} ч {minutes} мин",
+			"stats.duration.hoursExact": "{hours} ч",
+			"stats.heatmap.title": "Календарь чтения",
+			"stats.heatmap.less": "Меньше",
+			"stats.heatmap.more": "Больше",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Уменьшить шрифт",
 			"font.larger": "Увеличить шрифт",
 			"mode.scroll": "Прокрутка",
@@ -904,6 +1037,25 @@ window.__ModuleLoader__.load({
 			"notes.bookRef": "“{title}”",
 			"notes.more": "Expandir",
 			"notes.less": "Recolher",
+			"stats.open": "Estatísticas",
+			"stats.back": "Voltar à estante",
+			"stats.title": "Estatísticas de leitura",
+			"stats.description": "Quanto tempo você dedicou à leitura, dia a dia.",
+			"stats.loading": "Carregando…",
+			"stats.empty.title": "Nada lido ainda",
+			"stats.empty.body": "Abra um livro e leia um pouco; seu tempo aparecerá aqui.",
+			"stats.period.today": "Hoje",
+			"stats.period.week": "Esta semana",
+			"stats.period.month": "Este mês",
+			"stats.period.year": "Este ano",
+			"stats.duration.none": "Menos de um minuto",
+			"stats.duration.minutes": "{count} min",
+			"stats.duration.hours": "{hours} h {minutes} min",
+			"stats.duration.hoursExact": "{hours} h",
+			"stats.heatmap.title": "Calendário de leitura",
+			"stats.heatmap.less": "Menos",
+			"stats.heatmap.more": "Mais",
+			"stats.day": "{day} · {duration}",
 			"font.smaller": "Diminuir o tamanho do texto",
 			"font.larger": "Aumentar o tamanho do texto",
 			"mode.scroll": "Rolagem",
@@ -1214,7 +1366,9 @@ window.__ModuleLoader__.load({
 			asset: `${API_PREFIX}/asset`,
 			notes: `${API_PREFIX}/notes`,
 			note: `${API_PREFIX}/note`,
-			noteRemove: `${API_PREFIX}/note/delete`
+			noteRemove: `${API_PREFIX}/note/delete`,
+			session: `${API_PREFIX}/session`,
+			stats: `${API_PREFIX}/stats`
 		};
 		/** Suffixes this version accepts, mapped to the parser each one uses. */
 		const FORMAT_OF_SUFFIX = {
@@ -1310,13 +1464,14 @@ window.__ModuleLoader__.load({
 			}
 		}
 		/** POST one JSON body and read a JSON answer. */
-		async function postJson(url, body) {
+		async function postJson(url, body, keepalive = false) {
 			try {
 				const response = await fetch(url, {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(body),
-					credentials: "same-origin"
+					credentials: "same-origin",
+					...keepalive ? { keepalive: true } : {}
 				});
 				const payload = await response.json().catch(() => null);
 				if (payload === null || typeof payload !== "object") return {
@@ -1476,6 +1631,20 @@ window.__ModuleLoader__.load({
 				bookId,
 				noteId
 			});
+		}
+		/**
+		* Record one reading session.
+		*
+		* @param draft - the session as the reading view measured it.
+		* @param keepalive - whether the page is going away and the request must outlive
+		*   it; see {@link postJson}.
+		*/
+		function saveSession(draft, keepalive = false) {
+			return postJson(API_PATHS.session, draft, keepalive);
+		}
+		/** Read the reading statistics. */
+		function fetchStats() {
+			return getJson(API_PATHS.stats);
 		}
 		/**
 		* The address of a book's cover image.
@@ -2439,6 +2608,31 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete{color:var(--dsw-alias-label-tertiary)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:hover{color:var(--dsw-alias-state-error-primary)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-scroll{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:4px 0 0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-period{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-period-label{font-size:12px;line-height:1.4;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-period-value{font-size:22px;line-height:1.25;font-weight:620;letter-spacing:-.01em;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-chart{box-sizing:border-box;margin-top:10px;padding:14px 16px 16px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-chart-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-width:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-heading{margin:0;font-size:13px;line-height:1.4;font-weight:600;color:var(--dsw-alias-label-secondary);min-width:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-heatmap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;width:100%}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-week{display:grid;grid-template-rows:repeat(7,1fr);gap:3px;min-width:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell{position:relative;display:block;box-sizing:border-box;aspect-ratio:1;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--dsw-alias-bg-layer-1))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='1']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='2']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,var(--dsw-alias-bg-layer-1))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='3']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 66%,var(--dsw-alias-bg-layer-1))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='4']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 92%,var(--dsw-alias-bg-layer-1))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='blank']{background:transparent}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-chart-body{width:100%}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-calendar{width:100%}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:12px;font-size:11px;line-height:1;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-legend .dsh-cr-stats-cell{width:11px;height:11px;aspect-ratio:auto;flex:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-legend > span:first-child{margin-right:4px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-legend > span:last-child{margin-left:4px}`,
+			"@media (max-width:760px){",
+			`.${READER_ROOT_CLASS} .dsh-cr-stats-periods{grid-template-columns:repeat(2,minmax(0,1fr))}`,
+			"}",
 			"@container (max-width:600px){",
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-group{display:none}`,
 			"}",
@@ -3350,6 +3544,218 @@ window.__ModuleLoader__.load({
 				width
 			};
 		}
+		// src/client/session.ts
+		/**
+		* The reading timer: how long a reader actually spent in a book.
+		*
+		* The Host stores the reading position, and a position cannot answer "how long
+		* did I read this week" — it is overwritten on every page turn and says nothing
+		* about the time between two of them. So time is measured here, where the page
+		* is, and appended to the book's history as a session.
+		*
+		* What counts as reading is the whole design question, and three rules answer
+		* it:
+		*
+		* 1. **Visible.** A book left open in a background tab is not being read. The
+		*    timer stops the moment the document is hidden and resumes on the way back,
+		*    so switching tabs mid-chapter is not counted as time with the book.
+		* 2. **Active.** A reader who walks away leaves a page that still reports
+		*    `visible`, and a timer that trusted visibility alone would credit a whole
+		*    afternoon of housework to a chapter. The timer only counts intervals that
+		*    follow an interaction within {@link IDLE_MS}, and a gap longer than that is
+		*    dropped rather than capped: the reader was not there.
+		* 3. **Reported as its own session.** A stretch is flushed every
+		*    {@link FLUSH_MS} and on every hide or page close, so a crash or a killed tab
+		*    loses at most the last minute. The Host folds consecutive reports into one
+		*    row, which is what keeps the store a record of reading rather than a log of
+		*    the reporting interval.
+		*
+		* The day a session belongs to is computed from this machine's clock, never from
+		* the Host's: "what did I read on Tuesday" is a question about the reader's own
+		* calendar, and a reader east of the Host would otherwise lose their evenings to
+		* the previous day.
+		*/
+		/**
+		* How often a running session is written, in milliseconds.
+		*
+		* One minute: the most a crash or a killed tab can lose, and few enough reports
+		* that a long reading session is a handful of writes rather than a stream.
+		*/
+		const FLUSH_MS = 6e4;
+		/**
+		* How long after the last interaction the reader is still assumed to be reading,
+		* in milliseconds.
+		*
+		* Measured against a page of prose: a reader on a long paragraph may touch
+		* nothing for a couple of minutes while their eyes move, so the window cannot be
+		* seconds. Past this the likeliest explanation is that they left, and crediting
+		* the interval would inflate every statistic the page draws.
+		*/
+		const IDLE_MS = 12e4;
+		/**
+		* How often the accumulated time is sampled, in milliseconds.
+		*
+		* The interval is not the precision of the measurement; it is how often the
+		* active window is checked. A tick that lands inside an idle gap contributes
+		* nothing, so the sampling only has to be frequent enough that a reader who
+		* leaves mid-interval is noticed within a few seconds.
+		*/
+		const TICK_MS = 5e3;
+		/**
+		* The most time one tick may credit, in milliseconds.
+		*
+		* Twice {@link TICK_MS}: an ordinary tick covers one interval, and one that was
+		* late by another interval is still the same reading. Anything longer is a clock
+		* that stopped, and crediting that gap would invent reading that never happened.
+		*/
+		const MAX_TICK_CREDIT_MS = TICK_MS * 2;
+		/** The events that mean the reader is present and interacting. */
+		const ACTIVITY_EVENTS = [
+			"pointerdown",
+			"pointermove",
+			"keydown",
+			"wheel",
+			"touchstart"
+		];
+		/**
+		* The reader's own calendar day, `YYYY-MM-DD`.
+		*
+		* Not `toISOString().slice(0, 10)`: that is the UTC date, and a reader in
+		* Asia/Shanghai reading at 01:00 would have the session filed under the previous
+		* day — the one error a calendar view cannot recover from, since the reading
+		* itself was correctly recorded, only against the wrong square.
+		*
+		* @param at - the instant to name the day of.
+		*/
+		function localDay(at) {
+			return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+		}
+		/**
+		* Time one visit to a book.
+		*
+		* The returned function stops the timer and reports what it has not yet
+		* reported. It is idempotent: the reading view calls it from a cleanup and the
+		* page calls it again on `pagehide`, and the second call must not send a session
+		* made of nothing.
+		*
+		* @param bookId - the book being read.
+		* @param chapterOf - the chapter on screen at the moment of a report.
+		* @returns the stop function.
+		*/
+		function trackReading(bookId, chapterOf) {
+			/** Milliseconds counted since the session currently being reported began. */
+			let activeMs = 0;
+			/** When the session currently being reported began. */
+			let startedAt = /* @__PURE__ */ new Date();
+			/** The last moment the reader did something, in epoch milliseconds. */
+			let lastActivity = Date.now();
+			/** The last tick, or the last time the timer was resumed. */
+			let lastTick = Date.now();
+			let running = true;
+			const markActive = () => {
+				lastActivity = Date.now();
+			};
+			/** Whether the interval that just ended is one the reader was there for. */
+			const counting = () => document.visibilityState === "visible" && Date.now() - lastActivity <= IDLE_MS;
+			/**
+			* Account for the time since the last tick.
+			*
+			* `lastTick` advances whether or not the interval counted, which is what makes
+			* an idle gap cost nothing: a reader coming back is credited from the tick that
+			* saw them, never from the moment they left.
+			*
+			* @returns whether the tick arrived at the cadence it was scheduled at.
+			*/
+			const tick = () => {
+				const now = Date.now();
+				const elapsed = now - lastTick;
+				if (elapsed > IDLE_MS) {
+					lastTick = now;
+					return false;
+				}
+				if (counting()) activeMs += Math.min(elapsed, MAX_TICK_CREDIT_MS);
+				lastTick = now;
+				return true;
+			};
+			/**
+			* Report the time counted so far, and begin a new session.
+			*
+			* A session with no counted time is not sent at all: the page reports what it
+			* measured, and an empty report is a request whose only possible answer is a
+			* no-op.
+			*
+			* @param beacon - whether to send it in a form that survives the page going
+			*   away, which `fetch` only does when asked to keep the request alive.
+			* @param until - when the session ended, for a flush that is closing a stretch
+			*   the clock can no longer measure. Defaults to now.
+			*/
+			const flush = (beacon, until) => {
+				const endedAt = until ?? /* @__PURE__ */ new Date();
+				if (activeMs <= 0) {
+					startedAt = endedAt;
+					return;
+				}
+				const draft = {
+					bookId,
+					day: localDay(startedAt),
+					startedAt: startedAt.toISOString(),
+					endedAt: endedAt.toISOString(),
+					activeMs: Math.round(activeMs),
+					chapterIndex: chapterOf()
+				};
+				activeMs = 0;
+				startedAt = endedAt;
+				saveSession(draft, beacon);
+			};
+			const interval = setInterval(() => {
+				const trustedUntil = new Date(lastTick);
+				if (!tick()) {
+					flush(false, trustedUntil);
+					startedAt = /* @__PURE__ */ new Date();
+					lastActivity = Date.now();
+					return;
+				}
+				if (Date.now() - startedAt.getTime() >= FLUSH_MS) flush(false);
+			}, TICK_MS);
+			for (const name of ACTIVITY_EVENTS) window.addEventListener(name, markActive, { passive: true });
+			/**
+			* A hidden page stops being read, but its time so far is real and is reported
+			* before the clock stops. Restarting on the way back begins a new session
+			* rather than a continuation: the gap while away is not reading.
+			*/
+			const onVisibility = () => {
+				if (document.visibilityState === "hidden") {
+					tick();
+					flush(true);
+					running = false;
+					return;
+				}
+				lastTick = Date.now();
+				lastActivity = Date.now();
+				running = true;
+			};
+			/** The page is going away; report the tail in a request the browser keeps. */
+			const onPageHide = () => {
+				flush(true);
+			};
+			document.addEventListener("visibilitychange", onVisibility);
+			window.addEventListener("pagehide", onPageHide);
+			return () => {
+				if (!running) {
+					document.removeEventListener("visibilitychange", onVisibility);
+					window.removeEventListener("pagehide", onPageHide);
+					clearInterval(interval);
+					for (const name of ACTIVITY_EVENTS) window.removeEventListener(name, markActive);
+					return;
+				}
+				flush(false);
+				running = false;
+				clearInterval(interval);
+				document.removeEventListener("visibilitychange", onVisibility);
+				window.removeEventListener("pagehide", onPageHide);
+				for (const name of ACTIVITY_EVENTS) window.removeEventListener(name, markActive);
+			};
+		}
 		// src/client/reading.tsx
 		/**
 		* The reading view: one book, one chapter at a time.
@@ -3770,6 +4176,11 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => () => {
 				if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current);
 			}, []);
+			const chapterIndexRef = (0, react.useRef)(0);
+			(0, react.useLayoutEffect)(() => {
+				if (chapter !== null) chapterIndexRef.current = chapter.index;
+			});
+			(0, react.useEffect)(() => trackReading(book.id, () => chapterIndexRef.current), [book.id]);
 			(0, react.useLayoutEffect)(() => {
 				const offset = anchorAfterReflow.current;
 				anchorAfterReflow.current = null;
@@ -5400,6 +5811,444 @@ window.__ModuleLoader__.load({
 			const day = String(date.getDate()).padStart(2, "0");
 			return `${date.getFullYear()}-${month}-${day}`;
 		}
+		// src/client/stats-page.tsx
+		/**
+		* The statistics page: how much this reader has actually read, and when.
+		*
+		* It is a view of the Reader panel rather than a panel of its own, for the same
+		* reason the notes page is: it is reached from the shelf and returns to it, and
+		* a second sidebar row would put two entries for one plugin beside each other.
+		*
+		* Everything here is derived from one answer — the per-day totals — rather than
+		* from a second question per block. The Host has already summed the sessions per
+		* day, so the four period cards and the calendar are the same array read twice,
+		* and a card can never disagree with the calendar about what happened on a day.
+		*
+		* The arithmetic is done in the reader's own calendar. A day key is `YYYY-MM-DD`
+		* as the page wrote it at the time of reading, so "today" is a string comparison
+		* against the local date and week boundaries are local midnights; a period built
+		* from UTC would put a reader's Monday evening into the previous week.
+		*/
+		/**
+		* The windows the calendar may show, widest first, ending with the current week.
+		*
+		* A year is the shape this chart is read in, and it is also what the card row
+		* above asks about. A narrow pane cannot hold 52 columns at a readable size — at
+		* 460px each cell came out 5px — so the window steps down to whole quarters
+		* rather than squeezing the year into squares nobody can read or hover.
+		*/
+		const HEATMAP_WINDOWS = [
+			52,
+			26,
+			13
+		];
+		/**
+		* The smallest a calendar cell may be, in CSS pixels.
+		*
+		* Below about 11px a cell stops being a day: it cannot be pointed at, and a
+		* four-step shade scale is not distinguishable in it. Measured on the page: a
+		* 26-week window in a 382px card gives 11.8px cells and still reads as a grid,
+		* which is why the bound sits just under that rather than at a round 12 — at 12
+		* the same pane dropped to 13 weeks and the calendar grew to 26px cells, a
+		* month of blocks where a week of days belongs.
+		*/
+		const MIN_CELL_PX = 11;
+		/** The gap between cells and between columns, which the width has to absorb. */
+		const CELL_GAP_PX = 3;
+		/** How many steps the calendar's shade scale has above "nothing read". */
+		const SHADE_LEVELS = 4;
+		/** How far the list dissolves at an edge it continues past, in CSS pixels. */
+		const STATS_SHADE_SIZE = 28;
+		/** The four periods the cards report, in reading order. */
+		const PERIODS = [
+			{
+				key: "today",
+				label: "stats.period.today"
+			},
+			{
+				key: "week",
+				label: "stats.period.week"
+			},
+			{
+				key: "month",
+				label: "stats.period.month"
+			},
+			{
+				key: "year",
+				label: "stats.period.year"
+			}
+		];
+		/**
+		* Render the statistics page.
+		*
+		* @param props - the translate seat and the way back.
+		*/
+		function StatsView({ t, onBack }) {
+			const [state, setState] = (0, react.useState)({
+				loading: true,
+				error: null,
+				days: []
+			});
+			const refresh = (0, react.useCallback)(async () => {
+				const answer = await fetchStats();
+				if (answer.ok === true) setState({
+					loading: false,
+					error: null,
+					days: answer.days
+				});
+				else setState({
+					loading: false,
+					error: answer.error,
+					days: []
+				});
+			}, []);
+			(0, react.useEffect)(() => {
+				refresh();
+			}, [refresh]);
+			/**
+			* The day keys to the time read in them.
+			*
+			* A day with no time in it is left out rather than stored as zero. The Host
+			* already omits those — a day only exists once a session has been written
+			* against it — but a zero that did reach here would paint a cell at the
+			* lightest shade, which says "some reading" about a day that had none.
+			*/
+			const byDay = (0, react.useMemo)(() => {
+				const map = /* @__PURE__ */ new Map();
+				for (const entry of state.days) map.set(entry.day, (map.get(entry.day) ?? 0) + entry.ms);
+				for (const [day, ms] of map) if (ms <= 0) map.delete(day);
+				return map;
+			}, [state.days]);
+			/**
+			* The time read since each period began.
+			*
+			* A period is a calendar boundary rather than a count of days back: "this
+			* month" means the first of the month, and a reader on the 2nd who compares it
+			* with a rolling 30 days would be reading two different questions.
+			*/
+			const totals = (0, react.useMemo)(() => {
+				const now = /* @__PURE__ */ new Date();
+				const bounds = {
+					today: localDay(startOfDay(now)),
+					week: localDay(startOfWeek(now)),
+					month: localDay(new Date(now.getFullYear(), now.getMonth(), 1)),
+					year: localDay(new Date(now.getFullYear(), 0, 1))
+				};
+				const sums = {
+					today: 0,
+					week: 0,
+					month: 0,
+					year: 0
+				};
+				for (const [day, ms] of byDay) for (const period of PERIODS) if (day >= bounds[period.key]) sums[period.key] += ms;
+				return sums;
+			}, [byDay]);
+			const [calendarWidth, setCalendarWidth] = (0, react.useState)(0);
+			const calendarRef = (0, react.useRef)(null);
+			(0, react.useEffect)(() => {
+				const element = calendarRef.current;
+				if (element === null) return;
+				const read = () => setCalendarWidth(element.clientWidth);
+				read();
+				if (typeof ResizeObserver === "undefined") return;
+				const observer = new ResizeObserver(read);
+				observer.observe(element);
+				return () => observer.disconnect();
+			}, [state.loading]);
+			const weeks = (0, react.useMemo)(() => heatmapWeeks(weeksThatFit(calendarWidth)), [calendarWidth]);
+			/**
+			* The tallest day inside the window, which is what the shade scale is relative
+			* to. Read from the window rather than from the whole history: a year whose
+			* busiest day has scrolled out of it would otherwise leave the calendar almost
+			* white for the months still being drawn.
+			*
+			* A day after today is `null` in the grid — it has to keep its shape — and is
+			* skipped here because it has no reading to scale against.
+			*/
+			const peak = (0, react.useMemo)(() => {
+				let tallest = 0;
+				for (const week of weeks) for (const day of week.days) if (day !== null) tallest = Math.max(tallest, byDay.get(day) ?? 0);
+				return Math.max(1, tallest);
+			}, [weeks, byDay]);
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
+				className: "dsh-cr-header dsh-cr-header-notes",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-column",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-notes-head",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+								variant: "outline",
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 14 }),
+								onClick: onBack,
+								children: t("stats.back")
+							})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
+							className: "dsh-cr-page-title",
+							children: t("stats.title")
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+							className: "dsh-cr-page-sub",
+							children: t("stats.description")
+						})
+					]
+				})
+			}), state.loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cr-empty",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: t("stats.loading")
+				})
+			}) : state.error !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cr-empty",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: state.error
+				})
+			}) : byDay.size === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-empty",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-title",
+					children: t("stats.empty.title")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cr-empty-body",
+					children: t("stats.empty.body")
+				})]
+			}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+				className: "dsh-cr-stats-scroll",
+				axis: "y",
+				direction: "y",
+				shadeSize: STATS_SHADE_SIZE,
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-column",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
+						className: "dsh-cr-stats-periods",
+						"aria-label": t("stats.title"),
+						children: PERIODS.map((period) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cr-stats-period",
+							"data-period": period.key,
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cr-stats-period-label",
+								children: t(period.label)
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cr-stats-period-value",
+								children: formatDuration(t, totals[period.key])
+							})]
+						}, period.key))
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+						className: "dsh-cr-stats-chart",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-stats-chart-head",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
+								className: "dsh-cr-stats-heading",
+								children: t("stats.heatmap.title")
+							})
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-stats-chart-body",
+							ref: calendarRef,
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-stats-calendar",
+								style: { maxWidth: `${calendarMaxWidth(weeks.length)}px` },
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "dsh-cr-stats-heatmap",
+									role: "img",
+									"aria-label": t("stats.heatmap.title"),
+									children: weeks.map((week, column) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: "dsh-cr-stats-week",
+										children: week.days.map((cell, row) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "dsh-cr-stats-cell",
+											"data-level": cell === null ? "blank" : shadeOf(byDay.get(cell) ?? 0, peak),
+											title: cell === null ? void 0 : dayTitle(t, cell, byDay.get(cell) ?? 0)
+										}, `${column}-${row}`))
+									}, week.start))
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: "dsh-cr-stats-legend",
+									children: [
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("stats.heatmap.less") }),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "dsh-cr-stats-cell",
+											"data-level": "0"
+										}),
+										Array.from({ length: SHADE_LEVELS }, (_, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: "dsh-cr-stats-cell",
+											"data-level": String(index + 1)
+										}, index)),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("stats.heatmap.more") })
+									]
+								})]
+							})
+						})]
+					})]
+				})
+			})] });
+		}
+		/**
+		* The locale the page is reading in, as a BCP 47 tag.
+		*
+		* Read off `<html lang>` rather than held here: the shell's locale service writes
+		* the active language onto the document element (`zh` becomes `zh-CN`), and that
+		* is the one signal already maintained for a page that has no other access to it.
+		* A `t` seat only answers translated strings, so it cannot say which language it
+		* answered in.
+		*/
+		function documentLocale() {
+			const tag = typeof document === "undefined" ? "" : document.documentElement.lang;
+			return tag === "" ? "en" : tag;
+		}
+		/**
+		* One duration formatter per locale, built once.
+		*
+		* `Intl.DurationFormat` is CLDR's own answer to "how does this language write a
+		* duration", which is why it is used instead of a table of unit words: Chinese
+		* writes `1小时30分钟`, German `1 Std., 30 Min.`, Russian `1 ч 30 мин`, and each
+		* is the form a reader of that language expects. A single `1 h 30 min` for every
+		* language is only right for the several locales that happen to abbreviate to
+		* exactly that, and reads as English to the ones that do not.
+		*/
+		const formatters = /* @__PURE__ */ new Map();
+		/**
+		* The formatter for one locale, or null when this engine has none.
+		*
+		* `Intl.DurationFormat` reached the standard recently (Chromium 147, Safari 16.4)
+		* and older engines have no `Intl.DurationFormat` at all, so the absence is
+		* recorded rather than retried: this page draws a duration per day cell and per
+		* bar, and a capability probe on every one of them would be pure overhead.
+		*
+		* @param locale - the BCP 47 tag to format for.
+		*/
+		function formatterFor(locale) {
+			const cached = formatters.get(locale);
+			if (cached !== void 0) return cached;
+			let built = null;
+			if (typeof Intl.DurationFormat === "function") try {
+				built = new Intl.DurationFormat(locale, { style: "narrow" });
+			} catch {
+				built = null;
+			}
+			formatters.set(locale, built);
+			return built;
+		}
+		/**
+		* A duration as the reader's own language writes it.
+		*
+		* Minutes are the unit because that is the resolution a session has: the timer
+		* flushes once a minute, so a figure in seconds would be an average of sampling
+		* noise rather than a measurement of reading.
+		*
+		* A duration under a minute has no number in it worth printing, and CLDR would
+		* write `0 min`; that case is the one sentence the dictionaries still own.
+		*
+		* @param t - the translate seat, for the sub-minute wording and the fallback.
+		* @param ms - the duration.
+		*/
+		function formatDuration(t, ms) {
+			const minutes = Math.round(ms / 6e4);
+			if (minutes <= 0) return t("stats.duration.none");
+			const hours = Math.floor(minutes / 60);
+			const rest = minutes % 60;
+			const formatter = formatterFor(documentLocale());
+			if (formatter !== null) {
+				const parts = rest === 0 ? { hours } : hours === 0 ? { minutes } : {
+					hours,
+					minutes: rest
+				};
+				try {
+					return formatter.format(parts);
+				} catch {}
+			}
+			if (minutes < 60) return t("stats.duration.minutes").replace("{count}", String(minutes));
+			if (rest === 0) return t("stats.duration.hoursExact").replace("{hours}", String(hours));
+			return t("stats.duration.hours").replace("{hours}", String(hours)).replace("{minutes}", String(rest));
+		}
+		/**
+		* One cell's title: the day and what was read on it.
+		*
+		* @param t - the translate seat.
+		* @param day - the calendar day.
+		* @param ms - the time read.
+		*/
+		function dayTitle(t, day, ms) {
+			return t("stats.day").replace("{day}", day).replace("{duration}", formatDuration(t, ms));
+		}
+		/**
+		* Which shade a day's reading draws.
+		*
+		* The scale is the square root of the day against the window's peak rather than
+		* the plain share. Reading time is heavily skewed — one long Sunday beside a week
+		* of ten-minute evenings — so a linear scale paints every ordinary day at level
+		* one and the calendar reads as "one good day and the rest empty".
+		*
+		* @param ms - the time read that day.
+		* @param peak - the largest day in the window.
+		*/
+		function shadeOf(ms, peak) {
+			if (ms <= 0) return "0";
+			const share = Math.sqrt(Math.min(1, ms / peak));
+			return String(Math.min(SHADE_LEVELS, Math.max(1, Math.ceil(share * SHADE_LEVELS))));
+		}
+		/** A local midnight. */
+		function startOfDay(date) {
+			return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+		}
+		/** The Monday of the week a date falls in. */
+		function startOfWeek(date) {
+			const day = startOfDay(date);
+			return shiftDays(day, -((day.getDay() + 6) % 7));
+		}
+		/** A date moved by whole days, across month and year boundaries. */
+		function shiftDays(date, days) {
+			return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+		}
+		/**
+		* The widest window that still gives a readable cell at a measured width.
+		*
+		* @param width - the calendar's own width in CSS pixels, or 0 before it is
+		*   measured, in which case the narrowest window is used so the first paint is
+		*   never wider than the box.
+		*/
+		function weeksThatFit(width) {
+			for (const weeks of HEATMAP_WINDOWS) if ((width - CELL_GAP_PX * (weeks - 1)) / weeks >= MIN_CELL_PX) return weeks;
+			return HEATMAP_WINDOWS[HEATMAP_WINDOWS.length - 1];
+		}
+		/**
+		* The widest the calendar may be drawn, in CSS pixels.
+		*
+		* Its cells are `1fr` columns, so an uncapped box keeps stretching them on a
+		* wide pane. This is the width at which they reach {@link MAX_CELL_PX}.
+		*
+		* @param weeks - the window currently drawn.
+		*/
+		function calendarMaxWidth(weeks) {
+			return weeks * 23 - CELL_GAP_PX;
+		}
+		/**
+		* The calendar's columns: one per week, seven day keys each.
+		*
+		* The window ends with the current week, so the last column is the one being
+		* read. Days after today are null rather than absent: the grid has to keep its
+		* shape, and a cell that draws nothing is what tells the reader the column is
+		* this week rather than a week that was never read.
+		*
+		* @param weeks - how many columns to draw, chosen by {@link weeksThatFit}.
+		*/
+		function heatmapWeeks(weeks) {
+			const today = startOfDay(/* @__PURE__ */ new Date());
+			const first = shiftDays(startOfWeek(today), -(weeks - 1) * 7);
+			const columns = [];
+			for (let column = 0; column < weeks; column += 1) {
+				const start = shiftDays(first, column * 7);
+				const days = Array.from({ length: 7 }, (_, row) => {
+					const day = shiftDays(start, row);
+					return day.getTime() > today.getTime() ? null : localDay(day);
+				});
+				columns.push({
+					start: localDay(start),
+					days
+				});
+			}
+			return columns;
+		}
 		// src/client/library.tsx
 		/**
 		* The Reader panel.
@@ -5534,6 +6383,11 @@ window.__ModuleLoader__.load({
 				writeOpenBookId(null);
 				setView({ kind: "notes" });
 			}, []);
+			/** Open the statistics page from the shelf, for the same reason. */
+			const openStats = (0, react.useCallback)(() => {
+				writeOpenBookId(null);
+				setView({ kind: "stats" });
+			}, []);
 			/**
 			* Follow one note back to the passage it was written on.
 			*
@@ -5639,6 +6493,9 @@ window.__ModuleLoader__.load({
 						t,
 						onBack: () => setView({ kind: "library" }),
 						onLocate: locateNote
+					}) : view.kind === "stats" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatsView, {
+						t,
+						onBack: () => setView({ kind: "library" })
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LibraryView, {
 						t,
 						books,
@@ -5649,6 +6506,7 @@ window.__ModuleLoader__.load({
 						onQuery: setQuery,
 						onImport: () => inputRef.current?.click(),
 						onNotes: openNotes,
+						onStats: openStats,
 						onOpen: openBookById,
 						onEdit: (book) => setEditing(book),
 						onRemove: (book) => setConfirming(book)
@@ -5696,7 +6554,7 @@ window.__ModuleLoader__.load({
 		}
 		/** The library grid: every book, the import action, and the empty state. */
 		function LibraryView(props) {
-			const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onOpen, onEdit, onRemove } = props;
+			const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onStats, onOpen, onEdit, onRemove } = props;
 			const needle = query.trim().toLowerCase();
 			const shown = needle === "" ? books : books.filter((book) => book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle));
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
@@ -5735,16 +6593,24 @@ window.__ModuleLoader__.load({
 								})
 							}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 								className: "dsh-cr-toolbar-actions",
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-									variant: "primary",
-									onClick: onImport,
-									disabled: importing,
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconDownload, { size: 14 }), importing ? t("library.importing") : t("library.import")]
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-									variant: "outline",
-									onClick: onNotes,
-									children: t("notes.open")
-								})]
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "primary",
+										onClick: onImport,
+										disabled: importing,
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconDownload, { size: 14 }), importing ? t("library.importing") : t("library.import")]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "outline",
+										onClick: onNotes,
+										children: t("notes.open")
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "outline",
+										onClick: onStats,
+										children: t("stats.open")
+									})
+								]
 							})]
 						})
 					]

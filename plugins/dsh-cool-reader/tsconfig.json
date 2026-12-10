@@ -5,7 +5,15 @@
     "outDir": "lib/types",
     "declaration": true,
     "declarationMap": true,
-    "emitDeclarationOnly": true
+    "emitDeclarationOnly": true,
+    "lib": [
+      "ES2024",
+      "ES2025.Intl",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }

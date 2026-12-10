@@ -26,6 +26,14 @@ export declare function chapterPath(id: string, index: number): string;
  * longer exists is a row that can only report its own uselessness.
  */
 export declare function notesPath(id: string): string;
+/**
+ * One book's reading sessions.
+ *
+ * Beside `notes.json` in the book's own directory for the same reason: removing
+ * a book removes the time spent in it, and a book directory copied to another
+ * machine carries its history with it.
+ */
+export declare function readingPath(id: string): string;
 /** The directory holding a book's stored images. */
 export declare function assetsDir(id: string): string;
 /**

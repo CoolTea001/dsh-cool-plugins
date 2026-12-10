@@ -26,6 +26,9 @@ import {
   type NotesPayload,
   type OpenPayload,
   type ProgressPayload,
+  type SessionDraft,
+  type SessionPayload,
+  type StatsPayload,
 } from '../shared/contract.js'
 
 /** Any answer: the success payload, or the one failure shape. */
@@ -46,13 +49,16 @@ async function getJson<T>(url: string): Promise<Answer<T>> {
 }
 
 /** POST one JSON body and read a JSON answer. */
-async function postJson<T>(url: string, body: unknown): Promise<Answer<T>> {
+async function postJson<T>(url: string, body: unknown, keepalive = false): Promise<Answer<T>> {
   try {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       credentials: 'same-origin',
+      // A report sent while the page is being torn down is dropped unless the
+      // browser is told to finish it after the document is gone.
+      ...(keepalive ? { keepalive: true } : {}),
     })
     const payload: unknown = await response.json().catch(() => null)
     if (payload === null || typeof payload !== 'object') {
@@ -201,6 +207,22 @@ export function removeNote(bookId: string, noteId: string): Promise<Answer<NoteD
 }
 
 /**
+ * Record one reading session.
+ *
+ * @param draft - the session as the reading view measured it.
+ * @param keepalive - whether the page is going away and the request must outlive
+ *   it; see {@link postJson}.
+ */
+export function saveSession(draft: SessionDraft, keepalive = false): Promise<Answer<SessionPayload>> {
+  return postJson<SessionPayload>(API_PATHS.session, draft, keepalive)
+}
+
+/** Read the reading statistics. */
+export function fetchStats(): Promise<Answer<StatsPayload>> {
+  return getJson<StatsPayload>(API_PATHS.stats)
+}
+
+/**
  * The address of a book's cover image.
  *
  * Both the slot and its version are required, not defaulted: a summary from a
@@ -258,4 +280,5 @@ export type {
   NoteKind,
   NoteView,
   OutlineEntry,
+  ReadingDay,
 } from '../shared/contract.js'

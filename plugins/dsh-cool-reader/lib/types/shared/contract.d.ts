@@ -268,6 +268,60 @@ export interface ImportPayload {
     ok: true;
     results: ImportResult[];
 }
+/**
+ * One stretch of reading: a book open, visible and being read.
+ *
+ * It exists because `meta.json` keeps only the latest position. A progress
+ * record answers where the reader is and never how long it took to get there, so
+ * "how long did I read this week" has no source unless the time is recorded as
+ * it passes. Sessions are appended, so the history outlives the position that is
+ * rewritten on every page turn.
+ */
+export interface ReadingSession {
+    /**
+     * The reader's own calendar day, `YYYY-MM-DD`.
+     *
+     * The page computes it rather than the Host: "today" is the browser's local
+     * date, and a Host bucketing by its own clock would file an evening's reading
+     * under the wrong day for a reader whose machine is in another zone.
+     */
+    day: string;
+    /** ISO instant the session began. */
+    startedAt: string;
+    /** ISO instant it ended. */
+    endedAt: string;
+    /**
+     * Milliseconds the page was visible, focused and being read.
+     *
+     * Not the span between {@link startedAt} and {@link endedAt}: a book left open
+     * in front of an idle reader is not reading, so the page stops counting once
+     * the last interaction is older than its idle cap.
+     */
+    activeMs: number;
+    /** The chapter on screen when the session ended. */
+    chapterIndex: number;
+}
+/** One session as the page reports it, with the book it belongs to. */
+export interface SessionDraft extends ReadingSession {
+    bookId: string;
+}
+/** One calendar day's reading time, as the statistics page draws it. */
+export interface ReadingDay {
+    /** `YYYY-MM-DD` in the reader's own calendar. */
+    day: string;
+    /** Active milliseconds across every book read that day. */
+    ms: number;
+}
+/** The statistics answer. */
+export interface StatsPayload {
+    ok: true;
+    /** Per-day totals, oldest first. A day with no reading is absent. */
+    days: ReadingDay[];
+}
+/** The session write answer. */
+export interface SessionPayload {
+    ok: true;
+}
 /** The progress write answer. */
 export interface ProgressPayload {
     ok: true;
@@ -313,6 +367,8 @@ export declare const API_PATHS: {
     readonly notes: "/dsh-cool-reader/api/notes";
     readonly note: "/dsh-cool-reader/api/note";
     readonly noteRemove: "/dsh-cool-reader/api/note/delete";
+    readonly session: "/dsh-cool-reader/api/session";
+    readonly stats: "/dsh-cool-reader/api/stats";
 };
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 export declare const FORMAT_OF_SUFFIX: Readonly<Record<string, BookFormat>>;
@@ -411,4 +467,23 @@ export declare const MAX_QUOTE_CHARS = 4000;
 export declare const NOTE_CONTEXT_CHARS = 48;
 /** Whether a value is one of the note kinds this version understands. */
 export declare function isNoteKind(value: unknown): value is NoteKind;
+/**
+ * Whether a value is a `YYYY-MM-DD` calendar day.
+ *
+ * The day is a string rather than a timestamp because it is a *calendar*
+ * question: "how long did I read on the 9th" has no instant as its answer, and
+ * a bucket keyed by an instant would split one evening across two days for a
+ * reader in a zone whose midnight is not the Host's.
+ */
+export declare function isDayKey(value: unknown): value is string;
+/**
+ * Longest single reading session the Host records, in milliseconds.
+ *
+ * A session is flushed by the page every minute and on every hide, so nothing
+ * legitimate reaches this bound. It is here because the value arrives over HTTP
+ * and one malformed report of a year of reading would poison the totals the
+ * statistics page draws: past this the figure is a clock or a client fault rather
+ * than time spent reading.
+ */
+export declare const MAX_SESSION_MS: number;
 //# sourceMappingURL=contract.d.ts.map

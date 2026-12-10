@@ -51,6 +51,7 @@ import { clearNotes, noteAtOffset, paintNotes } from './highlights.js'
 import { clearSelection, readSelection, type SelectionRead } from './selection.js'
 import { SelectionBar } from './selection-bar.js'
 import { NoteSheet } from './note-sheet.js'
+import { trackReading } from './session.js'
 
 /** Props the reading view takes from the page that owns it. */
 export interface ReadingViewProps {
@@ -532,6 +533,22 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   useEffect(() => () => {
     if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current)
   }, [])
+
+  // The reading timer. It starts with the book and stops with the view, and the
+  // chapter it reports is read live rather than captured, so a session is filed
+  // against the chapter the reader was actually in when it ended.
+  //
+  // The timer is keyed on the book, not the chapter: changing chapters inside one
+  // visit is the same stretch of reading, and restarting it there would split a
+  // single sitting into a row per chapter.
+  const chapterIndexRef = useRef(0)
+  useLayoutEffect(() => {
+    if (chapter !== null) chapterIndexRef.current = chapter.index
+  })
+  useEffect(
+    () => trackReading(book.id, () => chapterIndexRef.current),
+    [book.id],
+  )
 
   // A new font size or line height rewrites the page's height, so a scroll
   // position in pixels is not the same place any more. The offset is captured

@@ -22,7 +22,9 @@ const API_PATHS = {
 	asset: `${API_PREFIX}/asset`,
 	notes: `${API_PREFIX}/notes`,
 	note: `${API_PREFIX}/note`,
-	noteRemove: `${API_PREFIX}/note/delete`
+	noteRemove: `${API_PREFIX}/note/delete`,
+	session: `${API_PREFIX}/session`,
+	stats: `${API_PREFIX}/stats`
 };
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 const FORMAT_OF_SUFFIX = {
@@ -104,6 +106,29 @@ const MAX_QUOTE_CHARS = 4e3;
 function isNoteKind(value) {
 	return value === "underline" || value === "wavy" || value === "highlight";
 }
+/** A calendar day key, as the page writes it. */
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+/**
+* Whether a value is a `YYYY-MM-DD` calendar day.
+*
+* The day is a string rather than a timestamp because it is a *calendar*
+* question: "how long did I read on the 9th" has no instant as its answer, and
+* a bucket keyed by an instant would split one evening across two days for a
+* reader in a zone whose midnight is not the Host's.
+*/
+function isDayKey(value) {
+	return typeof value === "string" && DAY_PATTERN.test(value);
+}
+/**
+* Longest single reading session the Host records, in milliseconds.
+*
+* A session is flushed by the page every minute and on every hide, so nothing
+* legitimate reaches this bound. It is here because the value arrives over HTTP
+* and one malformed report of a year of reading would poison the totals the
+* statistics page draws: past this the figure is a clock or a client fault rather
+* than time spent reading.
+*/
+const MAX_SESSION_MS = 432e5;
 // src/host/files.ts
 /**
 * The two file primitives the book store and the note store share.
@@ -196,6 +221,16 @@ function chapterPath(id, index) {
 */
 function notesPath(id) {
 	return join(bookDir(id), "notes.json");
+}
+/**
+* One book's reading sessions.
+*
+* Beside `notes.json` in the book's own directory for the same reason: removing
+* a book removes the time spent in it, and a book directory copied to another
+* machine carries its history with it.
+*/
+function readingPath(id) {
+	return join(bookDir(id), "reading.json");
 }
 /** The directory holding a book's stored images. */
 function assetsDir(id) {
@@ -2471,6 +2506,217 @@ async function removeNote(bookId, noteId) {
 		return true;
 	}) === true;
 }
+// src/host/stats.ts
+/**
+* The reading-time store: one `reading.json` inside each book's directory.
+*
+* A session is a stretch of time the reader actually had a book in front of
+* them, and it is the one thing `meta.json` cannot answer. The position in it is
+* rewritten on every page turn, so the record says where the reader is and never
+* how long they took to get there; time has to be accumulated as it passes.
+*
+* Sessions are appended and never rewritten except to be folded into the one
+* before them, which is what keeps a day of reading from becoming a hundred rows
+* of one minute each. The store lives beside `notes.json` for the reason that
+* file gives: removing a book removes the time spent in it, and a book directory
+* copied to another machine carries its history with it.
+*
+* Two things this module deliberately does not do:
+*
+* 1. It does not parse instants into local days. The day a session belongs to
+*    arrives with the report, computed by the page from the reader's own clock:
+*    the Host may be in another time zone, and filing an evening's reading under
+*    the previous day is the one error a calendar view cannot recover from.
+* 2. It does not keep a cross-book index. The statistics are aggregated by
+*    walking the book directories, exactly as the shelf and the notes page do,
+*    so nothing on disk can disagree with what the page draws.
+*/
+/** The version this module writes. */
+const READING_FILE_VERSION = 1;
+/**
+* How close two reports have to be to count as one session, in milliseconds.
+*
+* The page flushes every minute while a reader keeps reading, so the ordinary
+* case is a report that begins where the last one ended. A gap longer than this
+* is a reader who put the book down, and beginning a new row there is what makes
+* the history readable rather than one span per day.
+*/
+const MERGE_GAP_MS = 3e5;
+/**
+* How far back the store keeps sessions, in days.
+*
+* A year of statistics needs a year of rows; the margin past it covers a reader
+* whose clock is a few days behind the Host's. Older sessions are dropped on
+* write rather than by a sweep, so a library that is never read costs nothing.
+*/
+const RETENTION_DAYS = 400;
+/** The tail of each book's session queue, keyed by book id. */
+const sessionQueues = /* @__PURE__ */ new Map();
+/**
+* Read one book's sessions, oldest first.
+*
+* A document that is missing, unreadable or written in a shape this version does
+* not know reads as "no sessions": the alternative is a statistics page that
+* fails to draw because one book in the library carries a bad record.
+*
+* @param bookId - the book to read.
+*/
+async function readSessions(bookId) {
+	if (!isBookId(bookId)) return [];
+	const file = await readJson(readingPath(bookId));
+	if (file === null || file.version !== READING_FILE_VERSION || !Array.isArray(file.sessions)) return [];
+	const sessions = [];
+	for (const value of file.sessions) {
+		const session = sessionOf(value);
+		if (session !== null) sessions.push(session);
+	}
+	return sessions.sort((left, right) => left.startedAt.localeCompare(right.startedAt));
+}
+/**
+* Read one stored session, or null when it is not one this version wrote.
+*
+* @param value - one entry from the document.
+*/
+function sessionOf(value) {
+	if (value === null || typeof value !== "object") return null;
+	const record = value;
+	if (!isDayKey(record.day)) return null;
+	if (typeof record.startedAt !== "string" || typeof record.endedAt !== "string") return null;
+	if (typeof record.activeMs !== "number" || !Number.isFinite(record.activeMs) || record.activeMs <= 0) return null;
+	if (!Number.isInteger(record.chapterIndex)) return null;
+	return {
+		day: record.day,
+		startedAt: record.startedAt,
+		endedAt: record.endedAt,
+		activeMs: Math.min(record.activeMs, MAX_SESSION_MS),
+		chapterIndex: record.chapterIndex
+	};
+}
+/**
+* Run one read-modify-write of a book's sessions with no other one interleaved.
+*
+* The same shape `withMeta` and `withNotes` use, per book, for the same reason:
+* two reports arriving together would each read the document before the other
+* wrote it, and the later write would silently drop the earlier session.
+*
+* @param bookId - the book to lock.
+* @param run - receives the current sessions and changes them in place.
+*/
+async function withSessions(bookId, run) {
+	if (!isBookId(bookId)) return null;
+	const work = (sessionQueues.get(bookId) ?? Promise.resolve()).then(async () => {
+		const sessions = await readSessions(bookId);
+		const result = run(sessions);
+		const file = {
+			version: READING_FILE_VERSION,
+			sessions
+		};
+		await writeFileAtomic(readingPath(bookId), JSON.stringify(file));
+		return result;
+	});
+	const guard = work.catch(() => null);
+	sessionQueues.set(bookId, guard);
+	try {
+		return await work;
+	} finally {
+		if (sessionQueues.get(bookId) === guard) sessionQueues.delete(bookId);
+	}
+}
+/**
+* Append one session, folding it into the previous row when they are one stretch.
+*
+* The fold is what keeps the document small: a reader who sits with a book for
+* an hour reports ten times, and ten rows that each say "one minute" are a log
+* of the reporting interval rather than a record of the reading. A gap longer
+* than {@link MERGE_GAP_MS}, a different day, or a total that would pass
+* {@link MAX_SESSION_MS} all begin a new row instead.
+*
+* @param draft - the session as the page measured it.
+* @returns whether it was stored.
+*/
+async function recordSession(draft) {
+	if (!isBookId(draft.bookId)) return false;
+	if (!await bookExists(draft.bookId)) return false;
+	if (!isDayKey(draft.day)) return false;
+	const activeMs = draft.activeMs;
+	if (!Number.isFinite(activeMs) || activeMs <= 0) return false;
+	const startedAt = Date.parse(draft.startedAt);
+	const endedAt = Date.parse(draft.endedAt);
+	if (Number.isNaN(startedAt) || Number.isNaN(endedAt)) return false;
+	const session = {
+		day: draft.day,
+		startedAt: new Date(startedAt).toISOString(),
+		endedAt: new Date(Math.max(startedAt, endedAt)).toISOString(),
+		activeMs: Math.min(activeMs, MAX_SESSION_MS),
+		chapterIndex: Number.isInteger(draft.chapterIndex) ? Math.max(0, draft.chapterIndex) : 0
+	};
+	return await withSessions(draft.bookId, (sessions) => {
+		const last = sessions[sessions.length - 1];
+		if (last !== void 0 && mergeable(last, session)) {
+			last.endedAt = session.endedAt;
+			last.activeMs = Math.min(last.activeMs + session.activeMs, MAX_SESSION_MS);
+			last.chapterIndex = session.chapterIndex;
+		} else sessions.push(session);
+		prune(sessions, session.day);
+	}) !== null;
+}
+/**
+* Whether a report continues the session before it.
+*
+* @param last - the newest stored session.
+* @param next - the one being appended.
+*/
+function mergeable(last, next) {
+	if (last.day !== next.day) return false;
+	if (Date.parse(next.startedAt) - Date.parse(last.endedAt) > MERGE_GAP_MS) return false;
+	return last.activeMs + next.activeMs <= MAX_SESSION_MS;
+}
+/**
+* Drop the sessions older than the retention window.
+*
+* Anchored to the day just written rather than to the Host's clock: the report
+* carries the reader's own date, and pruning against a clock a day ahead would
+* cut the very day being appended.
+*
+* @param sessions - the book's sessions, oldest first.
+* @param today - the day of the session just added.
+*/
+function prune(sessions, today) {
+	const cutoff = /* @__PURE__ */ new Date(`${today}T00:00:00Z`);
+	cutoff.setUTCDate(cutoff.getUTCDate() - RETENTION_DAYS);
+	const oldest = cutoff.toISOString().slice(0, 10);
+	let first = 0;
+	while (first < sessions.length && sessions[first].day < oldest) first += 1;
+	if (first > 0) sessions.splice(0, first);
+}
+/**
+* Aggregate every book's sessions into the statistics page's answer.
+*
+* The walk is the shelf's own: one read per book directory. A library is a
+* handful of books and a few hundred sessions, so this is cheaper than keeping
+* an index that could fall out of step with the disk.
+*
+* Only sessions are read. The answer used to carry a note count as well, which
+* meant parsing every book's `notes.json` on each visit to draw one figure; that
+* figure is gone, and with it the walk over the notes.
+*
+* @returns per-day totals, oldest first.
+*/
+async function readStats() {
+	const books = await listBooks();
+	const perDay = /* @__PURE__ */ new Map();
+	for (const book of books) {
+		const sessions = await readSessions(book.id);
+		for (const session of sessions) perDay.set(session.day, (perDay.get(session.day) ?? 0) + session.activeMs);
+	}
+	return {
+		ok: true,
+		days: [...perDay.entries()].map(([day, ms]) => ({
+			day,
+			ms
+		})).sort((left, right) => left.day.localeCompare(right.day))
+	};
+}
 // src/host/routes.ts
 /**
 * Longest JSON body any route here accepts.
@@ -2878,6 +3124,54 @@ async function handleNoteRemove(body, res) {
 	sendJson(res, 200, { ok: true });
 }
 /**
+* Store one reading session.
+*
+* The day arrives with the report rather than being derived here: it is the
+* reader's own calendar date, and a Host in another time zone that bucketed by
+* its own clock would file an evening's reading under the wrong day for every
+* reader east of it. See `stats.ts`.
+*
+* A session that cannot be stored is refused rather than accepted silently: the
+* page reports only what it measured, so a malformed one is a page that is out
+* of step with this Host, and a zero-length one is a page reporting an idle tab.
+*/
+async function handleSession(body, res) {
+	const bookId = body.bookId;
+	if (!isBookId(bookId)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown book"
+		});
+		return;
+	}
+	if (!isDayKey(body.day) || typeof body.startedAt !== "string" || typeof body.endedAt !== "string") {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown session"
+		});
+		return;
+	}
+	if (!await recordSession({
+		bookId,
+		day: body.day,
+		startedAt: body.startedAt,
+		endedAt: body.endedAt,
+		activeMs: typeof body.activeMs === "number" ? body.activeMs : 0,
+		chapterIndex: typeof body.chapterIndex === "number" ? body.chapterIndex : 0
+	})) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown session"
+		});
+		return;
+	}
+	sendJson(res, 200, { ok: true });
+}
+/** Answer the statistics: per-day reading time and the library's note count. */
+async function handleStats(res) {
+	sendJson(res, 200, await readStats());
+}
+/**
 * Store a new cover for one book.
 *
 * The bytes arrive as the body with the book id in the query, the same shape
@@ -3037,6 +3331,11 @@ function registerRoutes(ctx) {
 		route(API_PATHS.notes, (req, res) => handle(req, res, (body) => handleNotes(body, res))),
 		route(API_PATHS.note, (req, res) => handle(req, res, (body) => handleNoteSave(body, res))),
 		route(API_PATHS.noteRemove, (req, res) => handle(req, res, (body) => handleNoteRemove(body, res))),
+		route(API_PATHS.session, (req, res) => handle(req, res, (body) => handleSession(body, res))),
+		route(API_PATHS.stats, (req, res) => {
+			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+			return handleStats(res);
+		}),
 		route(API_PATHS.cover, (req, res) => {
 			if (!methodAllowed(req, res, [
 				"GET",

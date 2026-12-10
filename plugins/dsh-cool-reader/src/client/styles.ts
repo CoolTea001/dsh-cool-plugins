@@ -777,6 +777,97 @@ const READER_CSS = [
   `.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:hover{color:var(--dsw-alias-state-error-primary)}`,
   `.${READER_ROOT_CLASS} .dsh-cr-note-row-delete:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
 
+  // 8c. The statistics page.
+  //
+  // The page is one scrolling column of blocks, and every block is built from
+  // tokens: a card's plate is `bg-layer-1` with the same hairline the note rows
+  // use, so the two pages read as one panel's states. The calendar and the bars
+  // are CSS boxes rather than a chart library — one grid of spans and one row of
+  // divs, which is what a personal library's volumes are worth spending a
+  // dependency on.
+  //
+  // The calendar is shaded by mixing the accent into the plate rather than by
+  // naming four greens. Four literal steps could not follow a theme, and this
+  // plugin already draws every other mark from the active accent.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-scroll{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:4px 0 0}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-period{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-period-label{font-size:12px;line-height:1.4;color:var(--dsw-alias-label-tertiary)}`,
+  // Tabular figures: four durations sit in a row and a proportional font makes
+  // them jitter as the numbers change between visits.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-period-value{font-size:22px;line-height:1.25;font-weight:620;letter-spacing:-.01em;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}`,
+  // The chart sits on its own plate, like the cards above it, because it is one
+  // thing the reader switches between rather than two sections of a page: the
+  // head row names which chart is showing and carries the switch that changes it.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-chart{box-sizing:border-box;margin-top:10px;padding:14px 16px 16px;border-radius:11px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 1px var(--dsw-alias-border-l1)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-chart-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;min-width:0}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-heading{margin:0;font-size:13px;line-height:1.4;font-weight:600;color:var(--dsw-alias-label-secondary);min-width:0}`,
+  // The calendar: one column per week, seven rows per column, so the grid is
+  // transposed against the DOM order and built column-first by the page.
+  //
+  // The cells are `aspect-ratio:1` in a `fr` row so a column's height follows the
+  // pane's width; `min-width:0` on the columns is what lets 26 of them share one
+  // measure without overflowing.
+  // The columns share the width, and how many there are is the page's decision:
+  // a year at 52 columns gives a 16px square on a wide pane, and a narrow one
+  // steps down to 26 or 13 weeks rather than shrinking a day to 5px. A cap on
+  // the cells was tried first, which left a 15px patch floating in a 1000px
+  // section — the grid is meant to fill its measure.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-heatmap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;width:100%}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-week{display:grid;grid-template-rows:repeat(7,1fr);gap:3px;min-width:0}`,
+  // 2px of radius on a cell this small is the difference between a square and a
+  // pill; anything larger made a column of them read as a dotted line.
+  // An unread day is a wash of the page's ink over the card's own plate. Both
+  // halves matter: a bare `bg-layer` fill is white in both appearances, so an
+  // unread day came out as a white square on white paper and the calendar read
+  // as scattered marks instead of as a grid with holes in it; and a wash mixed
+  // with `transparent` is a layer a theme wallpaper shows through, which the rest
+  // of this page never is.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell{position:relative;display:block;box-sizing:border-box;aspect-ratio:1;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,var(--dsw-alias-bg-layer-1))}`,
+  // The four steps. The accent is mixed into the layer colour rather than laid
+  // over it, so the darkest step is still legible under a wallpaper: the rest of
+  // this page is opaque plates, and a cell painted with a translucent accent
+  // would take the photograph behind it and break the scale.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='1']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 22%,var(--dsw-alias-bg-layer-1))}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='2']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 42%,var(--dsw-alias-bg-layer-1))}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='3']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 66%,var(--dsw-alias-bg-layer-1))}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='4']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 92%,var(--dsw-alias-bg-layer-1))}`,
+  // A day past today has nothing to say, so it is drawn as a hole rather than as
+  // an empty day: the reader must be able to tell "not read" from "not yet".
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-cell[data-level='blank']{background:transparent}`,
+  // The weekday sits outside the cell it labels, in the gutter the first column
+  // is given, so the squares stay square and the column keeps one width.
+  // No weekday gutter: the rows are Monday-first by construction, and three
+  // letters at 9px beside a 52-column grid were a label on a chart that already
+  // reads as weeks. Dropping them gave the columns their 22px back.
+  //
+  // The body is the box the calendar is measured against, so it must never be
+  // narrowed by the cap the measurement feeds: the calendar's own `max-width` is
+  // set inline from it, and this stays the full width the card gives.
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-chart-body{width:100%}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-calendar{width:100%}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:12px;font-size:11px;line-height:1;color:var(--dsw-alias-label-tertiary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-legend .dsh-cr-stats-cell{width:11px;height:11px;aspect-ratio:auto;flex:none}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-legend > span:first-child{margin-right:4px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-legend > span:last-child{margin-left:4px}`,
+
+  // The bars: one column per day, each growing from a shared floor. The track is
+  // the whole column height so a short day still has a visible box to fill, and
+  // the fill is anchored to the bottom by being the last child of a flex column.
+  // Fourteen columns of a 1000px measure are 64px bars, which read as blocks
+  // rather than as a chart. The columns are capped and the row is left-aligned
+  // so the bars keep a chart's proportion at any pane width.
+  // Fourteen columns, capped so a bar keeps a column's proportion rather than
+  // becoming a block: at the full measure each one was 66px wide and the row read
+  // as a strip of tiles. The base line under them is what says the bars sit on a
+  // floor — a track behind each column was tried and turned every empty day into
+  // a plate of the same weight as a filled one.
+  // Four cards turn into two by two rather than shrinking to a column of
+  // hairlines: 22px figures in a 90px cell do not read.
+  '@media (max-width:760px){',
+  `.${READER_ROOT_CLASS} .dsh-cr-stats-periods{grid-template-columns:repeat(2,minmax(0,1fr))}`,
+  '}',
+
   // 9. Narrow panes: the dock tightens instead of wrapping, because a capsule
   // that breaks into two rows stops reading as one surface. The progress track is
   // the widest thing in the bar, so it is what goes first; below that the two
