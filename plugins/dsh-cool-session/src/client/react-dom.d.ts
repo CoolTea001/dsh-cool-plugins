@@ -8,7 +8,7 @@
  */
 
 declare module 'react-dom' {
-  import type { ReactNode } from 'react'
+  import type { ReactElement, ReactNode } from 'react'
 
   /** A React root mounted into a DOM container. */
   export interface Root {
@@ -25,4 +25,16 @@ declare module 'react-dom' {
    * @returns the root, ready for `render`.
    */
   export function createRoot(container: Element | DocumentFragment): Root
+
+  /**
+   * Render one element under another DOM node instead of under its parent.
+   *
+   * A popover has to escape the surface it hangs from — a dialog's body scrolls,
+   * and a panel drawn inside that scrollport is clipped by it.
+   *
+   * @param children - the element to render.
+   * @param container - the DOM node to render it into.
+   * @returns the portal element.
+   */
+  export function createPortal(children: ReactNode, container: Element | DocumentFragment): ReactElement
 }

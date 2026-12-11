@@ -121,7 +121,49 @@ window.__ModuleLoader__.load({
 			`.${UI_PREFIX}-panel[data-shade=y][data-shade-start][data-shade-end]{mask-image:linear-gradient(to bottom,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-end]{mask-image:linear-gradient(to left,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
-			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`
+			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
+			`.${UI_PREFIX}-model{display:flex;flex-direction:column;min-width:0;gap:8px}`,
+			`.${UI_PREFIX}-model-field{display:flex;flex-direction:column;min-width:0}`,
+			`.${UI_PREFIX}-model-trigger{anchor-name:var(--dsh-ui-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-trigger:disabled{opacity:.6;cursor:default}`,
+			`.${UI_PREFIX}-model-value{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-chevron svg{display:block;width:14px;height:14px}`,
+			`.${UI_PREFIX}-model-chevron[data-open=true]{transform:rotate(180deg)}`,
+			`.${UI_PREFIX}-model-popover{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-module-platform);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}`,
+			`.${UI_PREFIX}-model-popover{position-anchor:var(--dsh-ui-model-anchor);left:anchor(left);top:calc(anchor(bottom) + var(--dsh-ui-model-gap,6px));margin:0}`,
+			`.${UI_PREFIX}-model-popover[data-side=top]{top:auto;bottom:calc(anchor(top) + var(--dsh-ui-model-gap,6px))}`,
+			`.${UI_PREFIX}-model-search{flex:none;display:flex;align-items:center;height:40px;padding:0 12px;border-bottom:.5px solid var(--dsw-alias-border-l4)}`,
+			`.${UI_PREFIX}-model-input{box-sizing:border-box;width:100%;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}`,
+			`.${UI_PREFIX}-model-input::placeholder{color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-listwrap{position:relative;flex:1 1 auto;min-height:0}`,
+			`.${UI_PREFIX}-model-list{height:100%;overflow-y:auto;scrollbar-width:none}`,
+			`.${UI_PREFIX}-model-list::-webkit-scrollbar{display:none}`,
+			`.${UI_PREFIX}-model-thumb{position:absolute;right:2px;z-index:2;width:5px;border-radius:999px;background:var(--dsw-alias-scrollbar-bg-l2);pointer-events:none}`,
+			`.${UI_PREFIX}-model-row{display:flex;align-items:center;gap:2px;min-width:0}`,
+			`.${UI_PREFIX}-model-row:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}`,
+			`.${UI_PREFIX}-model-row-name{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:7px 4px 7px 8px;border:0;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-row-check{flex:none;display:inline-flex;color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-row-check svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-row-effort{align-self:stretch;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 10px 0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-effort:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row-arrow{display:inline-flex;align-items:center;justify-content:center}`,
+			`.${UI_PREFIX}-model-row-arrow svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-group-sticky{position:sticky;top:0;z-index:1}`,
+			`.${UI_PREFIX}-model-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px 7px 8px;border:0;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-group-arrow{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-group-arrow svg{display:block;width:12px;height:12px;transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-group-arrow[data-open=true] svg{transform:rotate(90deg)}`,
+			`.${UI_PREFIX}-model-group-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-effort-control{align-self:stretch}`,
+			`.${UI_PREFIX}-model-row-name:focus-visible,.${UI_PREFIX}-model-row-effort:focus-visible,.${UI_PREFIX}-model-group-head:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}`,
+			`.${UI_PREFIX}-model-rule{margin:6px 4px;border-top:.5px solid var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-empty{margin:8px 8px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`,
+			`.${UI_PREFIX}-model-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`
 		].join("\n");
 		// ../../packages/ui/src/input.tsx
 		/**
@@ -155,6 +197,64 @@ window.__ModuleLoader__.load({
 			return (0, react.createElement)(_deepseek_ai_dsh_client_ui_primitives.Input, {
 				...modalAutofocus === true ? { "data-modal-autofocus": true } : {},
 				...rest
+			});
+		}
+		// ../../packages/icons/src/icon.tsx
+		/**
+		* Draw an icon's root `<svg>`.
+		*
+		* Icons own their artwork: their fills, strokes and stroke widths sit on the
+		* children, not here. This wrapper owns only the contract every icon shares —
+		* the namespace, the square size, the decorative/accessible default — so a
+		* plugin-specific glyph can use it too without copying the root attributes.
+		*/
+		function IconBase({ size = 16, className, title, viewBox, children }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
+				xmlns: "http://www.w3.org/2000/svg",
+				width: size,
+				height: size,
+				viewBox,
+				className,
+				role: title === void 0 ? void 0 : "img",
+				"aria-hidden": title === void 0 ? true : void 0,
+				focusable: "false",
+				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
+			});
+		}
+		// ../../packages/icons/src/archive.tsx
+		function IconArchive(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
+						width: "20",
+						height: "5",
+						x: "2",
+						y: "3",
+						rx: "1"
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/chevron-down.tsx
+		function IconChevronDown(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m6 9l6 6l6-6"
+				})
 			});
 		}
 		// src/client/api.ts
@@ -457,64 +557,6 @@ window.__ModuleLoader__.load({
 					className: "dsh-cs-delete-error",
 					role: "alert",
 					children: error
-				})
-			});
-		}
-		// ../../packages/icons/src/icon.tsx
-		/**
-		* Draw an icon's root `<svg>`.
-		*
-		* Icons own their artwork: their fills, strokes and stroke widths sit on the
-		* children, not here. This wrapper owns only the contract every icon shares —
-		* the namespace, the square size, the decorative/accessible default — so a
-		* plugin-specific glyph can use it too without copying the root attributes.
-		*/
-		function IconBase({ size = 16, className, title, viewBox, children }) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
-				xmlns: "http://www.w3.org/2000/svg",
-				width: size,
-				height: size,
-				viewBox,
-				className,
-				role: title === void 0 ? void 0 : "img",
-				"aria-hidden": title === void 0 ? true : void 0,
-				focusable: "false",
-				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
-			});
-		}
-		// ../../packages/icons/src/archive.tsx
-		function IconArchive(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
-						width: "20",
-						height: "5",
-						x: "2",
-						y: "3",
-						rx: "1"
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4" })]
-				})
-			});
-		}
-		// ../../packages/icons/src/chevron-down.tsx
-		function IconChevronDown(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "m6 9l6 6l6-6"
 				})
 			});
 		}
