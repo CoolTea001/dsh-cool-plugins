@@ -42,6 +42,12 @@ export type { ButtonVariant } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Menu, MenuItemButton } from '@deepseek-ai/dsh-client-ui-primitives'
 export type { MenuEntry, MenuItem, MenuLabel, MenuSeparator } from '@deepseek-ai/dsh-client-ui-primitives'
+// The menu's own material — the translucent fill, the backdrop blur and the
+// elevation — for an anchored surface that is a form rather than a list of rows.
+// A plugin that painted its own "floating panel" would be a second glass surface
+// in the product, tuned to a different blur.
+export { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives'
+export type { MenuSurfaceProps } from '@deepseek-ai/dsh-client-ui-primitives'
 
 // Fields and switches.
 export { Input } from './input.js'
@@ -61,6 +67,11 @@ export { Pill } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 export type { TooltipSide } from '@deepseek-ai/dsh-client-ui-primitives'
 export { Toast } from '@deepseek-ai/dsh-client-ui-primitives'
+// The shell's own "this text is working" sweep, so a plugin that says a model is
+// thinking reads the way the transcript's reasoning rows do rather than carrying
+// a second animation tuned to a different speed.
+export { TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+export type { TextShimmerProps } from '@deepseek-ai/dsh-client-ui-primitives'
 // Keycaps, for a page that lists a keyboard reference.
 export { ShortcutKeys } from '@deepseek-ai/dsh-client-ui-primitives'
 

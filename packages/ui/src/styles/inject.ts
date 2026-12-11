@@ -337,4 +337,98 @@ export const UI_CSS = [
   `.${UI_PREFIX}-panel[data-shade=x][data-shade-start]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
   `.${UI_PREFIX}-panel[data-shade=x][data-shade-end]{mask-image:linear-gradient(to left,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
   `.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
+
+  // 6. The model picker — `ModelPicker`, the field and its portaled panel.
+  //
+  // The trigger repeats a framed field's material — the half-pixel border, the
+  // layer fill, and the business token on focus — because that is what it is: a
+  // control that holds one answer and opens to change it. The value is the part
+  // that gives ground to the chevron.
+  `.${UI_PREFIX}-model{display:flex;flex-direction:column;min-width:0;gap:8px}`,
+  `.${UI_PREFIX}-model-field{display:flex;flex-direction:column;min-width:0}`,
+  `.${UI_PREFIX}-model-trigger{anchor-name:var(--dsh-ui-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}`,
+  `.${UI_PREFIX}-model-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}`,
+  `.${UI_PREFIX}-model-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}`,
+  `.${UI_PREFIX}-model-trigger:disabled{opacity:.6;cursor:default}`,
+  `.${UI_PREFIX}-model-value{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+  // One glyph, two states: pointing down while the panel is closed and up while
+  // it is open.
+  `.${UI_PREFIX}-model-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}`,
+  `.${UI_PREFIX}-model-chevron svg{display:block;width:14px;height:14px}`,
+  // The field's own chevron points down at rest and up once the list is out,
+  // which is the one place the two states are told apart by turning.
+  `.${UI_PREFIX}-model-chevron[data-open=true]{transform:rotate(180deg)}`,
+  // The panel is portaled to the body rather than drawn inside the card: a
+  // dialog's body scrolls, and a panel inside that scrollport is clipped by it.
+  // Its position comes from CSS anchor positioning — the trigger declares
+  // `anchor-name`, this panel names the same anchor through `position-anchor` —
+  // so the browser keeps the two together across scrolling and resizing.
+  `.${UI_PREFIX}-model-popover{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-module-platform);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}`,
+  // Left edges line up because the trigger is the form's full-width field; the
+  // gap is the constant the component hands in as a custom property, so the
+  // distance drawn here and the one the side decision was measured with are the
+  // same number.
+  `.${UI_PREFIX}-model-popover{position-anchor:var(--dsh-ui-model-anchor);left:anchor(left);top:calc(anchor(bottom) + var(--dsh-ui-model-gap,6px));margin:0}`,
+  // The side the field has room for, decided by the component from the viewport.
+  `.${UI_PREFIX}-model-popover[data-side=top]{top:auto;bottom:calc(anchor(top) + var(--dsh-ui-model-gap,6px))}`,
+  // The search row is the panel's fixed head: the catalog scrolls under it, so a
+  // query does not move the field the reader is typing into. It is a flat field —
+  // the hairline is the only chrome — because the panel is itself the surface.
+  `.${UI_PREFIX}-model-search{flex:none;display:flex;align-items:center;height:40px;padding:0 12px;border-bottom:.5px solid var(--dsw-alias-border-l4)}`,
+  `.${UI_PREFIX}-model-input{box-sizing:border-box;width:100%;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}`,
+  `.${UI_PREFIX}-model-input::placeholder{color:var(--dsw-alias-label-tertiary)}`,
+  // The list takes the rest of the panel and scrolls inside it, so a search that
+  // narrows the catalog cannot change the surface's shape. The native bar is
+  // hidden rather than restyled: the platform's scrollbars take real width out of
+  // the rows' right edge, so the rows use the full width and the thumb is drawn
+  // over them instead.
+  `.${UI_PREFIX}-model-listwrap{position:relative;flex:1 1 auto;min-height:0}`,
+  `.${UI_PREFIX}-model-list{height:100%;overflow-y:auto;scrollbar-width:none}`,
+  `.${UI_PREFIX}-model-list::-webkit-scrollbar{display:none}`,
+  // It floats at the panel's edge over the rows' own padding — no text sits there
+  // — and takes no room from the list, so a narrowed catalog and a long one lay
+  // out through the same width. `z-index` keeps it above a provider band that has
+  // stuck to the top.
+  `.${UI_PREFIX}-model-thumb{position:absolute;right:2px;z-index:2;width:5px;border-radius:999px;background:var(--dsw-alias-scrollbar-bg-l2);pointer-events:none}`,
+  // A row is two targets: the name selects the route, the level control names the
+  // level. The selected row is filled rather than outlined, so the eye finds it
+  // without the list growing a second kind of border.
+  `.${UI_PREFIX}-model-row{display:flex;align-items:center;gap:2px;min-width:0}`,
+  `.${UI_PREFIX}-model-row:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+  `.${UI_PREFIX}-model-row[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}`,
+  `.${UI_PREFIX}-model-row-name{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:7px 4px 7px 8px;border:0;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:20px;text-align:left;cursor:pointer}`,
+  `.${UI_PREFIX}-model-row-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+  `.${UI_PREFIX}-model-row-check{flex:none;display:inline-flex;color:var(--dsw-alias-state-business-primary)}`,
+  `.${UI_PREFIX}-model-row-check svg{display:block;width:12px;height:12px}`,
+  // The level control runs to the row's own edge so its hover fill reads as the
+  // row's end rather than as a pill floating inside it.
+  `.${UI_PREFIX}-model-row-effort{align-self:stretch;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 10px 0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}`,
+  `.${UI_PREFIX}-model-row-effort:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}`,
+  // The control's arrow is a fixed down chevron: the menu it opens only ever
+  // drops below the row, so a mark that turned with the state would promise a
+  // fold it does not have. It is the same size as the provider rows' arrow and
+  // sits the same distance from the panel's edge, so the list's right gutter
+  // reads as one column.
+  `.${UI_PREFIX}-model-row-arrow{display:inline-flex;align-items:center;justify-content:center}`,
+  `.${UI_PREFIX}-model-row-arrow svg{display:block;width:12px;height:12px}`,
+  // The groups are the catalog's own shape: a provider header that folds its
+  // models away, so a deployment with several providers is read one group at a
+  // time. Each header sticks to the top of the list while its own models scroll
+  // under it, which is why it sits in a wrapper that carries the panel's fill.
+  `.${UI_PREFIX}-model-group-sticky{position:sticky;top:0;z-index:1}`,
+  `.${UI_PREFIX}-model-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px 7px 8px;border:0;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}`,
+  `.${UI_PREFIX}-model-group-arrow{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}`,
+  `.${UI_PREFIX}-model-group-arrow svg{display:block;width:12px;height:12px;transition:transform .12s ease}`,
+  // A chevron and not a bare arrow: closed it points at the group it will open,
+  // open it points down at the rows it opened.
+  `.${UI_PREFIX}-model-group-arrow[data-open=true] svg{transform:rotate(90deg)}`,
+  `.${UI_PREFIX}-model-group-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+  // The level control's platform menu draws its own card and rows, so only the
+  // anchor the menu wraps is stretched: the wrapper is `inline-flex` with the
+  // button as its sole child, and both take the row's full height.
+  `.${UI_PREFIX}-model-effort-control{align-self:stretch}`,
+  `.${UI_PREFIX}-model-row-name:focus-visible,.${UI_PREFIX}-model-row-effort:focus-visible,.${UI_PREFIX}-model-group-head:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}`,
+  `.${UI_PREFIX}-model-rule{margin:6px 4px;border-top:.5px solid var(--dsw-alias-border-l3)}`,
+  `.${UI_PREFIX}-model-empty{margin:8px 8px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`,
+  `.${UI_PREFIX}-model-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`,
 ].join('\n')

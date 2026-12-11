@@ -101,5 +101,11 @@ export type { PanelAxis, PanelScrollDirection } from './panel/scrollport.js'
 // Shell hand-offs a full-height page owes the Conversation around it.
 export { suppressComposerSeat, useComposerSeatSuppression } from './shell/composer-seat.js'
 
+// The model picker, and the four shapes a caller has to produce to feed it.
+export { ModelPicker } from './model/model-picker.js'
+export type { ModelPickerLabels, ModelPickerProps } from './model/model-picker.js'
+export { routeKey } from './model/types.js'
+export type { ModelEfforts, ModelGroup, ModelOption, ModelRoute } from './model/types.js'
+
 // The Markdown delegate's one required non-optional field, and how to answer it.
 export { inheritFileDrag, refuseFileDrag } from './markdown-file-drag.js'
