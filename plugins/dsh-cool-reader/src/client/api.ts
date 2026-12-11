@@ -26,6 +26,7 @@ import {
   type NotesPayload,
   type OpenPayload,
   type ProgressPayload,
+  type RestorePayload,
   type SessionDraft,
   type SessionPayload,
   type StatsPayload,
@@ -220,6 +221,74 @@ export function saveSession(draft: SessionDraft, keepalive = false): Promise<Ans
 /** Read the reading statistics. */
 export function fetchStats(): Promise<Answer<StatsPayload>> {
   return getJson<StatsPayload>(API_PATHS.stats)
+}
+
+/**
+ * Download the whole library as one archive.
+ *
+ * The answer is the archive itself rather than JSON, so this is the one call
+ * here that reads bytes; a failure still has to reach the page as text, which is
+ * why the status is checked before the body is.
+ *
+ * @returns the archive, with the filename the Host chose when it sent one.
+ */
+export async function fetchBackup(): Promise<{ ok: true; blob: Blob; fileName: string } | { ok: false; error: string }> {
+  try {
+    const response = await fetch(API_PATHS.backup, { credentials: 'same-origin', cache: 'no-store' })
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      return { ok: false, error: text === '' ? `HTTP ${response.status}` : text }
+    }
+    return {
+      ok: true,
+      blob: await response.blob(),
+      fileName: fileNameOf(response.headers.get('content-disposition')) ?? 'cool-reader-backup.zip',
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** The archive's own filename, when the Host sent one. */
+function fileNameOf(disposition: string | null): string | null {
+  if (disposition === null) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/iu.exec(disposition)?.[1]
+  if (encoded !== undefined) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      // A malformed escape is not worth losing the download over.
+    }
+  }
+  const plain = /filename="?([^";]+)"?/iu.exec(disposition)?.[1]
+  return plain === undefined || plain === '' ? null : plain
+}
+
+/**
+ * Send one archive back to the Host to be restored.
+ *
+ * The file is the body rather than base64 inside JSON, the same way an import
+ * is: an archive is already compressed, and encoding it would grow the request
+ * by a third.
+ *
+ * @param file - the archive the reader picked.
+ */
+export async function restoreBackup(file: File): Promise<Answer<RestorePayload>> {
+  try {
+    const response = await fetch(API_PATHS.restore, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+      credentials: 'same-origin',
+    })
+    const payload: unknown = await response.json().catch(() => null)
+    if (payload === null || typeof payload !== 'object') {
+      return { ok: false, error: `HTTP ${response.status}` }
+    }
+    return payload as Answer<RestorePayload>
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 /**

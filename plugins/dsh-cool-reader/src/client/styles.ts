@@ -241,6 +241,28 @@ const READER_CSS = [
   // wrap together, and as loose children of a wrapping flex row one of them
   // could drop to a line of its own while the other stayed beside the field.
   `.${READER_ROOT_CLASS} .dsh-cr-toolbar-actions{display:flex;align-items:center;gap:10px;margin-left:auto}`,
+  // The toolbar's last control is a glyph rather than a word: settings is not an
+  // action on the shelf, and a third worded outline button beside two of the same
+  // weight would have made the row read as three equal choices. It is square and
+  // matches the import button's 36px height, so the row's right end stays one
+  // line of aligned controls.
+  `.${READER_ROOT_CLASS} .dsh-cr-settings-button{width:36px;padding:0;color:var(--dsw-alias-label-secondary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-settings-button:hover:not(:disabled){color:var(--dsw-alias-label-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-settings-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
+  // The status tabs are a row of `Pill`s, the same control the notes page's kind
+  // filter uses and for the same reason: a pill takes the width of its own label
+  // and its count rides inside it as a quieter number, where the shell's segmented
+  // control would stretch "未读" and "正在读" to the same width and leave no room
+  // for the counts.
+  //
+  // The row wraps rather than scrolling: four short words fit any pane this page
+  // is drawn in, and a filter that scrolled sideways would hide the tab a reader
+  // has not discovered yet.
+  `.${READER_ROOT_CLASS} .dsh-cr-shelf-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}`,
+  // Tabular figures: the counts sit at the end of four labels of different
+  // lengths, and a proportional digit pair makes them jump as the numbers change
+  // when a book is opened or imports finish.
+  `.${READER_ROOT_CLASS} .dsh-cr-shelf-count{font-variant-numeric:tabular-nums;opacity:.62}`,
   // The field's frame belongs to `Input`; this box only gives it the toolbar's
   // flexible width. There is no clear affordance: the field is the shell's own
   // control, and a reader who wants it empty selects the text or presses Escape.
@@ -329,6 +351,40 @@ const READER_CSS = [
   // sit where the next field would start, so neither shifts the fields below it.
   '.dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
   '.dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}',
+
+  // 4c. The shelf's settings dialog.
+  //
+  // Two sections, each a small block under the header: the title switch, then
+  // the backup pair. The card, its header and its footer are the shell's; this
+  // sheet decides only how the blocks sit and how the one line of feedback looks
+  // under the buttons it belongs to.
+  '.dsh-cr-settings-dialog{width:min(440px,100%)}',
+  '.dsh-cr-settings{display:flex;flex-direction:column;gap:18px}',
+  '.dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0}',
+  // The switch's row is the one place the copy and the control sit side by side:
+  // the hint is the label's own explanation, so the two read as one item and the
+  // switch takes the trailing edge rather than a line of its own.
+  '.dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}',
+  '.dsh-cr-settings-copy{display:flex;flex-direction:column;gap:2px;min-width:0}',
+  '.dsh-cr-settings-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}',
+  '.dsh-cr-settings-hint{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-cr-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}',
+  // The feedback is a wash under the pair it belongs to rather than a toast: a
+  // result is to be read, not caught before it fades, and the dialog is where
+  // the reader is still looking.
+  //
+  // The three tones are the shell's three states. Success is not painted in
+  // `--dsw-alias-state-success-primary` directly: that green measures 2.1:1
+  // against its own 9% wash, which is unreadable at 12px. Mixing it into the
+  // label colour instead gives a deeper green that follows the light and dark
+  // appearances and measures 4.6:1 on the wash and 4.8:1 on white — measured,
+  // not guessed. The raw token still paints the glyph, where it is decoration
+  // rather than text and only has to be recognizable.
+  '.dsh-cr-settings-notice{display:flex;align-items:flex-start;gap:6px;margin:2px 0 0;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}',
+  '.dsh-cr-settings-notice-glyph{flex:none;display:inline-flex;margin-top:1px;color:var(--dsw-alias-state-success-primary)}',
+  '.dsh-cr-settings-notice[data-tone=success]{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 62%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent)}',
+  '.dsh-cr-settings-notice[data-tone=bad]{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}',
+  '.dsh-cr-settings-notice[data-tone=bad] .dsh-cr-settings-notice-glyph{color:inherit}',
 
   // 5. The reading view.
   //

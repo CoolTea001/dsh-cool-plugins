@@ -41,10 +41,10 @@ import {
 } from './api.js'
 // The suffixes the empty state advertises are the ones the importer accepts,
 // read from the contract rather than typed out a second time beside them.
-import { FORMAT_OF_SUFFIX } from '../shared/contract.js'
-import { IconDownload, IconEdit, IconMoreHorizontal, IconSearch, IconTrash } from '@dsh-cool/icons'
+import { FORMAT_OF_SUFFIX, readFraction, statusOf } from '../shared/contract.js'
+import { IconDownload, IconEdit, IconMoreHorizontal, IconSearch, IconSettings, IconTrash } from '@dsh-cool/icons'
 
-import { Button, Input, Menu, Tag, Toast } from '@dsh-cool/ui'
+import { Button, Input, Menu, Pill, Tag, Toast } from '@dsh-cool/ui'
 
 import type { Translate } from './locales.js'
 import { readPreferences, writePreferences, type Preferences } from './preferences.js'
@@ -53,6 +53,15 @@ import { ReadingView } from './reading.js'
 import { BookCover } from './cover.js'
 import { BookEditor } from './editor.js'
 import { NotesView } from './notes-page.js'
+import { ShelfSettings } from './settings.js'
+import {
+  SHELF_TABS,
+  SHELF_TAB_LABEL,
+  TAB_EMPTY,
+  countByTab,
+  orderShelf,
+  type ShelfTab,
+} from './shelf.js'
 import { StatsView } from './stats-page.js'
 import { READER_ROOT_CLASS } from './styles.js'
 
@@ -110,10 +119,15 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
   // an id so the dialog opens on the values the card is already drawing, with no
   // second read between the click and the fields.
   const [editing, setEditing] = useState<BookSummary | null>(null)
-  // The search is a view filter, not a Host question: the library is small enough
-  // to filter here, and keeping it in the page means typing never waits on a
-  // round trip.
+  // Whether the shelf's own settings dialog is open. It is a shelf concern — the
+  // title switch and the library's backup — so it belongs to the page's state,
+  // not to the grid's.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // The search and the status tab are view filters, not Host questions: the
+  // library is small enough to filter here, and keeping them in the page means
+  // a click or a keystroke never waits on a round trip.
   const [query, setQuery] = useState('')
+  const [tab, setTab] = useState<ShelfTab>('all')
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   /**
@@ -366,10 +380,14 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           error={libraryError}
           importing={importing}
           query={query}
+          hideTitles={preferences.hideTitles}
+          tab={tab}
           onQuery={setQuery}
+          onTab={setTab}
           onImport={() => inputRef.current?.click()}
           onNotes={openNotes}
           onStats={openStats}
+          onSettings={() => setSettingsOpen(true)}
           onOpen={openBookById}
           onEdit={(book) => setEditing(book)}
           onRemove={(book) => setConfirming(book)}
@@ -428,6 +446,21 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           onConfirm={() => void removeBookById(confirming)}
         />
       ) : null}
+
+      {settingsOpen ? (
+        <ShelfSettings
+          t={t}
+          hideTitles={preferences.hideTitles}
+          onHideTitles={(next) => setPreferences((current) => ({ ...current, hideTitles: next }))}
+          onRestored={(payload) => {
+            // Only a restore that wrote a book changes the shelf. A restore that
+            // skipped every book already had them all, and re-reading the list
+            // would be a request whose answer is what is on screen.
+            if (payload.restored > 0) void refresh()
+          }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -440,25 +473,41 @@ function LibraryView(props: {
   error: string | null
   importing: boolean
   query: string
+  hideTitles: boolean
+  tab: ShelfTab
   onQuery: (next: string) => void
+  onTab: (next: ShelfTab) => void
   onImport: () => void
   onNotes: () => void
   onStats: () => void
+  onSettings: () => void
   onOpen: (book: BookSummary) => void
   onEdit: (book: BookSummary) => void
   onRemove: (book: BookSummary) => void
 }): JSX.Element {
   const {
-    t, books, loading, error, importing, query, onQuery, onImport, onNotes, onStats, onOpen, onEdit, onRemove,
+    t, books, loading, error, importing, query, hideTitles, tab, onQuery, onTab, onImport, onNotes, onStats,
+    onSettings, onOpen, onEdit, onRemove,
   } = props
 
   // Title and author both count as a match: a reader looking for a book may
   // remember either, and matching both costs nothing on a library this size.
   const needle = query.trim().toLowerCase()
-  const shown = needle === ''
+  const matched = needle === ''
     ? books
     : books.filter((book) =>
         book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle))
+
+  // The tabs count what the search admits rather than the whole library: a tab
+  // reading 3 while the search hides them is a tab whose result is an empty page.
+  const counts = countByTab(matched)
+  const inTab = tab === 'all' ? matched : matched.filter((book) => statusOf(book) === tab)
+  // The order the shelf promises, applied after filtering so a hidden book
+  // cannot hold the pinned first slot.
+  const shown = orderShelf(inTab)
+  // Which empty message to draw, when the grid has nothing in it. The search is
+  // checked first: a query that hides everything is answered with the query.
+  const emptyKey = query.trim() !== '' ? 'library.search.empty' : TAB_EMPTY[tab]
 
   return (
     <>
@@ -494,8 +543,10 @@ function LibraryView(props: {
                 or a chart mark beside it was decoration on the controls whose
                 labels are already unambiguous.
 
-                The three are one box so the toolbar has exactly two ends to
-                spread apart: the field on the left, the actions on the right. */}
+                The four are one box so the toolbar has exactly two ends to
+                spread apart: the field on the left, the actions on the right.
+                The shelf's own settings closes that box, which is where a reader
+                looks for a preference that is not about a particular book. */}
             <div className="dsh-cr-toolbar-actions">
               <Button variant="primary" onClick={onImport} disabled={importing}>
                 <IconDownload size={14} />
@@ -503,8 +554,51 @@ function LibraryView(props: {
               </Button>
               <Button variant="outline" onClick={onNotes}>{t('notes.open')}</Button>
               <Button variant="outline" onClick={onStats}>{t('stats.open')}</Button>
+              {/* Settings is the one control here that is not about a book on
+                  the shelf: it is a glyph button so the row ends on a mark rather
+                  than a third word of the same weight, and its name lives in the
+                  tooltip and the accessible label. */}
+              <Button
+                variant="outline"
+                className="dsh-cr-settings-button"
+                onClick={onSettings}
+                aria-label={t('shelf.settings.open')}
+                title={t('shelf.settings.open')}
+              >
+                <IconSettings size={16} />
+              </Button>
             </div>
           </div>
+          {/* The tabs sit under the toolbar rather than beside it: the row above
+              already ends in four controls, and a fifth would have pushed the
+              search field to nothing at a narrow pane. Each tab carries its own
+              count, so the row says how much of each state there is before the
+              reader scrolls.
+
+              They are `Pill`s rather than the shell's segmented control for the
+              reason the notes page gives: a control that divides its width
+              equally between four options stretches "未读" and "正在读" to the
+              same size, and the counts it would have carried have to be squeezed
+              in after the strip. A pill takes the width of its own label.
+
+              An empty shelf draws no row: four zeros over an empty grid say "you
+              have nothing" four more times, and the empty state below already
+              says it once with the instruction that fixes it. */}
+          {books.length === 0 ? null : (
+            <div className="dsh-cr-shelf-tabs" role="group" aria-label={t('library.filter.status')}>
+              {SHELF_TABS.map((value) => (
+                <Pill
+                  key={value}
+                  active={tab === value}
+                  aria-pressed={tab === value}
+                  onClick={() => onTab(value)}
+                >
+                  {t(SHELF_TAB_LABEL[value])}
+                  <span className="dsh-cr-shelf-count">{counts[value]}</span>
+                </Pill>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 
@@ -530,7 +624,15 @@ function LibraryView(props: {
         </div>
       ) : shown.length === 0 ? (
         <div className="dsh-cr-empty">
-          <div className="dsh-cr-empty-body">{t('library.search.empty').replace('{query}', query.trim())}</div>
+          {/* A search that hides everything is answered with the query; a tab
+              that is simply empty is answered with which state is empty, so the
+              reader is not told their search found nothing when they never
+              typed one. */}
+          <div className="dsh-cr-empty-body">
+            {emptyKey === 'library.search.empty'
+              ? t(emptyKey).replace('{query}', query.trim())
+              : t(emptyKey)}
+          </div>
         </div>
       ) : (
         <div className="dsh-ui-scroll">
@@ -541,6 +643,7 @@ function LibraryView(props: {
                 key={book.id}
                 t={t}
                 book={book}
+                hideTitle={hideTitles}
                 onOpen={() => onOpen(book)}
                 onEdit={() => onEdit(book)}
                 onRemove={() => onRemove(book)}
@@ -558,38 +661,28 @@ function LibraryView(props: {
 function BookCard(props: {
   t: Translate
   book: BookSummary
+  hideTitle: boolean
   onOpen: () => void
   onEdit: () => void
   onRemove: () => void
 }): JSX.Element {
-  const { t, book, onOpen, onEdit, onRemove } = props
+  const { t, book, hideTitle, onOpen, onEdit, onRemove } = props
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // The position is a chapter and a character offset, so the fraction shown has
-  // to be estimated from the chapters before it. It is an indicator, not a
-  // measurement, which is why it is not labelled with a number.
   // A summary can arrive from a record this version does not fully recognise, so
   // every field the card draws is read defensively: a book that cannot describe
-  // its own position should still be openable rather than crash the grid.
-  const total = typeof book.chapterCount === 'number' && book.chapterCount > 0 ? book.chapterCount : 0
+  // its own position should still be openable rather than crash the grid. The
+  // two derivations live in the contract because the shelf's tabs and its order
+  // read the same rule, and a card that computed its own could disagree with the
+  // tab it was counted in.
   const progress = book.progress ?? null
-
-  // How far in, as a share of the whole book. Chapters are the unit the record
-  // already carries, so the share is a chapter position rather than a character
-  // count: it is an indicator, not a claim about how much text is left.
-  const fraction = progress === null || total === 0
-    ? 0
-    : Math.min(1, (progress.chapterIndex + 1) / total)
-
-  // "Finished" is the end of the last chapter, which is the only thing the
-  // stored position can prove. A book opened at its final chapter but still at
-  // the top is not finished, so the mark waits for the text to be behind the
-  // reader rather than beside it.
-  const finished = progress !== null && total > 0 && progress.chapterIndex >= total - 1
+  const fraction = readFraction(book)
+  const finished = statusOf(book) === 'finished'
 
   // A book that has been opened always reports at least 1%: rounding a long book
   // down to "0%" reads as unstarted, which is the one thing the badge is not
-  // meant to say.
+  // meant to say. A book with no position draws no badge at all, so the floor
+  // only applies to the percentages that are drawn.
   const percent = Math.max(1, Math.round(fraction * 100))
 
   // The badge rides the cover's bottom-right corner, inside it, so the cover's
@@ -606,7 +699,7 @@ function BookCard(props: {
   // A bar was tried before that and given up on: drawn on the cover's bottom edge
   // it vanished against dark artwork, and its length was unreadable as a number
   // on a 132px cover. A capsule survives any artwork.
-  const progressBadge = progress === null || total === 0 ? null : (
+  const progressBadge = progress === null || book.chapterCount <= 0 ? null : (
     <span className="dsh-cr-cover-tag" title={t('library.progress')}>
       <Tag tone="solid">{finished ? t('library.finished') : `${percent}%`}</Tag>
     </span>
@@ -654,17 +747,27 @@ function BookCard(props: {
   )
 
   return (
-    <div className="dsh-cr-card" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        onOpen()
-      }
-    }}>
+    <div
+      className="dsh-cr-card"
+      role="button"
+      tabIndex={0}
+      // The card's own name, stated rather than inherited from the title line:
+      // with titles hidden the line is gone, and a button whose only text was
+      // that line would become an unnamed button.
+      aria-label={book.title}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
+    >
       <div className="dsh-cr-cover-wrap">
         <BookCover book={book} badge={progressBadge} />
         {menu}
       </div>
-      <div className="dsh-cr-card-title" title={book.title}>{book.title}</div>
+      {hideTitle ? null : <div className="dsh-cr-card-title" title={book.title}>{book.title}</div>}
     </div>
   )
 }

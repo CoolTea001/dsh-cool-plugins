@@ -85,6 +85,33 @@ export type MessageKey =
   | 'library.finished'
   | 'library.drop'
   | 'library.formats'
+  // The shelf's status tabs.
+  | 'library.filter.status'
+  | 'library.status.all'
+  | 'library.status.reading'
+  | 'library.status.unread'
+  | 'library.status.finished'
+  | 'library.empty.reading'
+  | 'library.empty.unread'
+  | 'library.empty.finished'
+  // The shelf's settings dialog.
+  | 'shelf.settings.open'
+  | 'shelf.settings.title'
+  | 'shelf.settings.description'
+  | 'shelf.settings.close'
+  | 'shelf.hideTitles'
+  | 'shelf.hideTitles.hint'
+  | 'shelf.backup'
+  | 'shelf.backup.hint'
+  | 'shelf.backup.export'
+  | 'shelf.backup.exporting'
+  | 'shelf.backup.import'
+  | 'shelf.backup.importing'
+  | 'shelf.backup.done'
+  | 'shelf.backup.failed'
+  | 'shelf.restore.done'
+  | 'shelf.restore.rejected'
+  | 'shelf.restore.failed'
   | `${PluralBase}.one`
   | `${PluralBase}.other`
   // The book editor.

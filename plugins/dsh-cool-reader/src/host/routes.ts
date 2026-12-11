@@ -20,6 +20,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   API_PATHS,
   MAX_AUTHOR_CHARS,
+  MAX_BACKUP_BYTES,
   MAX_COVER_BYTES,
   MAX_NOTE_CHARS,
   MAX_QUOTE_CHARS,
@@ -62,6 +63,7 @@ import {
   toSummary,
 } from './library.js'
 import { importBook } from './import.js'
+import { BackupError, backupFileName, packBackup, restoreBackup } from './backup.js'
 import { isNoteId, listNotes, removeNote, saveNote, viewNotesOfBook } from './notes.js'
 import { readStats, recordSession } from './stats.js'
 import { mediaTypeOf, sniffImage } from './parsers/types.js'
@@ -558,6 +560,49 @@ async function handleAsset(req: IncomingMessage, res: ServerResponse, body: bool
 }
 
 /**
+ * Answer the library as a downloadable archive.
+ *
+ * The body is the archive itself rather than JSON, and the filename is set here
+ * because only the Host knows the day the backup was taken. `no-store` keeps the
+ * library out of any intermediate cache: it is the reader's whole shelf.
+ */
+async function handleBackup(res: ServerResponse): Promise<void> {
+  const bytes = await packBackup()
+  const name = backupFileName()
+  res.writeHead(200, {
+    'content-type': 'application/zip',
+    'content-length': String(bytes.byteLength),
+    'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+    'cache-control': 'no-store',
+  })
+  res.end(bytes)
+}
+
+/**
+ * Read one uploaded backup back into the library.
+ *
+ * The bytes arrive as the body, the same shape an import uses and for the same
+ * reason: an archive is not JSON, and there is nothing to gain from encoding it
+ * as one. A file this module refuses is a 400 rather than a 500 — the fault is
+ * in the file the reader picked, not in the Host.
+ */
+async function handleRestore(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let bytes: Buffer
+  try {
+    bytes = await readBinaryBody(req, MAX_BACKUP_BYTES)
+  } catch (error) {
+    sendJson(res, 413, { ok: false, error: error instanceof Error ? error.message : 'the backup is too large' })
+    return
+  }
+  try {
+    sendJson(res, 200, await restoreBackup(bytes))
+  } catch (error) {
+    if (!(error instanceof BackupError)) throw error
+    sendJson(res, 400, { ok: false, error: error.message })
+  }
+}
+
+/**
  * Register every route on the browser HTTP carrier.
  *
  * @param ctx - the Host plugin context.
@@ -620,6 +665,22 @@ export function registerRoutes(ctx: any): () => void {
     route(API_PATHS.stats, (req: any, res: any) => {
       if (!methodAllowed(req, res, ['GET', 'HEAD'])) return
       return handleStats(res)
+    }),
+    route(API_PATHS.backup, async (req: any, res: any) => {
+      if (!methodAllowed(req, res, ['GET', 'HEAD'])) return
+      try {
+        await handleBackup(res)
+      } catch (error) {
+        sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : 'internal error' })
+      }
+    }),
+    route(API_PATHS.restore, async (req: any, res: any) => {
+      if (!methodAllowed(req, res, ['POST'])) return
+      try {
+        await handleRestore(req, res)
+      } catch (error) {
+        sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : 'internal error' })
+      }
     }),
     // The cover answers the two shapes the page sends it: a GET from an `<img>`,
     // which cannot carry a body, and a POST when the reader replaces it.

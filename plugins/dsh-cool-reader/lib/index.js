@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { dirname, join, posix } from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { XMLParser } from "fast-xml-parser";
 import sanitizeHtml from "sanitize-html";
 import { marked } from "marked";
@@ -24,8 +24,36 @@ const API_PATHS = {
 	note: `${API_PREFIX}/note`,
 	noteRemove: `${API_PREFIX}/note/delete`,
 	session: `${API_PREFIX}/session`,
-	stats: `${API_PREFIX}/stats`
+	stats: `${API_PREFIX}/stats`,
+	backup: `${API_PREFIX}/backup`,
+	restore: `${API_PREFIX}/restore`
 };
+/**
+* What an exported backup says about itself, in the archive's root manifest.
+*
+* A restorer reads this before anything else, so a ZIP that happens to be some
+* other program's file is refused for being the wrong format rather than
+* reported as a library of damaged books.
+*/
+const BACKUP_FORMAT = "dsh-cool-reader-backup";
+/** The manifest's path inside the archive. */
+const BACKUP_MANIFEST = "backup.json";
+/** The one directory inside the archive: a copy of the books root's subdirectories. */
+const BACKUP_BOOKS_DIR = "books";
+/**
+* Largest backup accepted for restore, in bytes.
+*
+* A library of a few hundred books with their notes compresses to a few
+* megabytes; the bound exists because the archive is unpacked whole in memory
+* and a file of the wrong size should be refused before that, not during it.
+*/
+const MAX_BACKUP_BYTES = 134217728;
+/** Largest single file a backup may unpack to, in bytes. A chapter is far smaller. */
+const MAX_BACKUP_ENTRY_BYTES = 67108864;
+/** Largest total a backup may unpack to, in bytes. */
+const MAX_BACKUP_UNPACKED_BYTES = 536870912;
+/** Most entries a backup may carry. A generous library is a few thousand files. */
+const MAX_BACKUP_ENTRIES = 2e4;
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 const FORMAT_OF_SUFFIX = {
 	".epub": "epub",
@@ -2011,6 +2039,293 @@ async function importBook(fileName, bytes) {
 		};
 	}
 }
+// src/host/backup.ts
+/**
+* Backup and restore: the library written as one archive, and read back.
+*
+* The archive is the books root itself — one directory per book, holding the
+* same `meta.json`, chapters, covers, notes and reading time — so a restore
+* never invents a second format and needs no migration. The manifest at the
+* root exists so a restore can tell *this* plugin's archive from any other ZIP
+* before it writes a single book: a caller picking the wrong file is refused
+* with a reason instead of being told its books are damaged.
+*
+* The Host owns both halves because the page can neither read the library's
+* files nor expand an archive on its behalf.
+*
+* Restoring never destroys anything. A book id is its content hash, so a book
+* this library already holds *is* the same book: its position and its notes are
+* the newer copy, and writing the archive's older version over them would
+* discard exactly what a backup is taken to protect. Such a book is skipped and
+* counted, not overwritten.
+*/
+/**
+* A backup or a restore refused for a reason worth showing the reader.
+*
+* The routes turn this into a 400 and its message into the answer's `error`;
+* anything else thrown is a fault in this module, not in the file.
+*/
+var BackupError = class extends Error {};
+/**
+* Whether an entry is worth deflating.
+*
+* A cover is a JPEG, PNG or WebP, all of which are compressed already: a second
+* deflate over one burns CPU to hand back the same bytes at a slightly larger
+* size. Everything else in the store is JSON or text, which is most of an
+* archive's weight and shrinks by an order of magnitude.
+*
+* @param name - the archive path of the entry.
+*/
+function compressible(name) {
+	return !/\.(?:png|jpe?g|gif|webp|bmp|avif)$/iu.test(name);
+}
+/**
+* Every file under one directory, as archive-relative names.
+*
+* Read eagerly rather than streamed: a book's files are individually small and
+* the total is bounded by the library itself.
+*
+* @param root - the absolute directory to walk.
+* @param prefix - the archive-relative path this directory maps to.
+* @returns the files, in directory order.
+*/
+async function walk(root, prefix) {
+	const entries = [];
+	let names;
+	try {
+		names = await readdir(root);
+	} catch {
+		return entries;
+	}
+	for (const name of names) {
+		if (name.endsWith(".importing") || name.startsWith(".")) continue;
+		const path = join(root, name);
+		const info = await stat(path).catch(() => null);
+		if (info === null) continue;
+		if (info.isDirectory()) entries.push(...await walk(path, `${prefix}/${name}`));
+		else if (info.isFile()) entries.push({
+			name: `${prefix}/${name}`,
+			data: await readFile(path)
+		});
+	}
+	return entries;
+}
+/**
+* Pack the whole library into one archive.
+*
+* @returns the archive's bytes.
+*/
+async function packBackup() {
+	let directories;
+	try {
+		directories = await readdir(booksRoot());
+	} catch {
+		directories = [];
+	}
+	const entries = [{
+		name: BACKUP_MANIFEST,
+		data: Buffer.from(`${JSON.stringify({
+			format: BACKUP_FORMAT,
+			version: 1,
+			exportedAt: (/* @__PURE__ */ new Date()).toISOString()
+		}, null, 2)}\n`, "utf8")
+	}];
+	for (const id of directories) {
+		if (!isBookId(id)) continue;
+		if (await readMeta(id) === null) continue;
+		entries.push(...await walk(bookDir(id), `${BACKUP_BOOKS_DIR}/${id}`));
+	}
+	const archive = {};
+	for (const entry of entries) archive[entry.name] = [entry.data, { level: compressible(entry.name) ? 6 : 0 }];
+	return Buffer.from(zipSync(archive));
+}
+/**
+* Read the archive's manifest, or refuse the file.
+*
+* @param entries - the unpacked archive, keyed by path.
+*/
+function checkManifest(entries) {
+	const manifest = entries[BACKUP_MANIFEST];
+	if (manifest === void 0) throw new BackupError("this file is not a Reader backup: it carries no backup.json");
+	let parsed;
+	try {
+		parsed = JSON.parse(Buffer.from(manifest).toString("utf8").replace(/^\uFEFF/, ""));
+	} catch {
+		throw new BackupError("this file is not a Reader backup: backup.json is unreadable");
+	}
+	if (parsed === null || typeof parsed !== "object" || parsed.format !== "dsh-cool-reader-backup") throw new BackupError("this file was not written by the Reader");
+	const version = parsed.version;
+	if (typeof version === "number" && version > 1) throw new BackupError(`this backup was written by a newer Reader (format v${String(version)})`);
+}
+/**
+* Expand an archive, refusing one that could exhaust memory.
+*
+* The per-entry size is checked before that entry is inflated, and the running
+* total is accumulated in the same pass, so a thousand files just under the
+* single-file cap are refused as well.
+*
+* @param bytes - the archive as uploaded.
+* @returns the unpacked files, keyed by path.
+*/
+function unpack(bytes) {
+	let total = 0;
+	let count = 0;
+	try {
+		return unzipSync(bytes, { filter: (file) => {
+			count += 1;
+			if (count > 2e4) throw new BackupError(`the backup carries more than ${String(MAX_BACKUP_ENTRIES)} files`);
+			if (file.originalSize > 67108864) throw new BackupError(`the backup carries a file larger than ${String(Math.round(MAX_BACKUP_ENTRY_BYTES / 1024 / 1024))} MB`);
+			total += file.originalSize;
+			if (total > 536870912) throw new BackupError(`the backup unpacks to more than ${String(Math.round(MAX_BACKUP_UNPACKED_BYTES / 1024 / 1024))} MB`);
+			return true;
+		} });
+	} catch (error) {
+		if (error instanceof BackupError) throw error;
+		throw new BackupError(`this file could not be read as an archive: ${error instanceof Error ? error.message : String(error)}`);
+	}
+}
+/** Whether a name inside a book's directory is one this store writes. */
+function isBookFileName(name) {
+	if (name === "meta.json") return true;
+	if (/^chapter-\d{4}\.json$/u.test(name)) return true;
+	if (name === "notes.json" || name === "reading.json") return true;
+	if (!name.startsWith("assets/")) return false;
+	const image = name.slice(7);
+	return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(image);
+}
+/**
+* The files of one book inside an unpacked archive, keyed by their name inside
+* the book's directory, or null when the archive carries nothing usable there.
+*
+* A path that leaves the book's directory — a nested directory, a separator, a
+* leading dot — is refused rather than normalised: the archive is a file from
+* somewhere else, and a name that tries to escape is the one case where it must
+* not be trusted at all.
+*
+* @param directory - the archive prefix the book occupies.
+* @param entries - the whole archive, keyed by path.
+*/
+function bookFilesOf(directory, entries) {
+	const prefix = `${directory}/`;
+	const files = /* @__PURE__ */ new Map();
+	for (const [name, data] of Object.entries(entries)) {
+		if (!name.startsWith(prefix)) continue;
+		const inside = name.slice(prefix.length);
+		if (!isBookFileName(inside)) return null;
+		files.set(inside, data);
+	}
+	return files.has("meta.json") ? files : null;
+}
+/**
+* Write one book's files under a staging name, then rename it into place.
+*
+* The rename is what makes a half-written book impossible to see: the shelf
+* lists directories, so a book appears complete or not at all. A directory the
+* archive's metadata does not describe is removed before the answer is built,
+* so a record this version cannot read does not leave a card-shaped hole.
+*
+* @param id - the book id the archive named.
+* @param files - the files to write, by name inside the book's directory.
+* @returns why the book could not be stored, or null when it was.
+*/
+async function writeBook(id, files) {
+	await mkdir(booksRoot(), { recursive: true });
+	const final = bookDir(id);
+	const staging = `${final}.importing`;
+	await rm(staging, {
+		recursive: true,
+		force: true
+	});
+	await mkdir(staging, { recursive: true });
+	try {
+		for (const name of files.keys()) {
+			const path = join(staging, name);
+			await mkdir(join(path, ".."), { recursive: true });
+			await writeFile(path, files.get(name));
+		}
+		await rm(final, {
+			recursive: true,
+			force: true
+		});
+		await rename(staging, final);
+	} catch (error) {
+		await rm(staging, {
+			recursive: true,
+			force: true
+		}).catch(() => {});
+		return error instanceof Error ? error.message : String(error);
+	}
+	if (await readMeta(id) !== null) return null;
+	await rm(final, {
+		recursive: true,
+		force: true
+	}).catch(() => {});
+	return "the archive carries a book record this version does not understand";
+}
+/**
+* Read an archive back into the library.
+*
+* Books are restored one at a time and independently: an archive with one
+* damaged book restores the others and reports the one it could not, which is
+* the answer a reader recovering a library actually needs.
+*
+* @param bytes - the archive as uploaded.
+* @returns what was written, what was skipped and what was refused.
+*/
+async function restoreBackup(bytes) {
+	if (bytes.length === 0) throw new BackupError("the file is empty");
+	if (bytes.length > 134217728) throw new BackupError(`the backup is larger than ${String(Math.round(MAX_BACKUP_BYTES / 1024 / 1024))} MB`);
+	const entries = unpack(bytes);
+	checkManifest(entries);
+	const directories = /* @__PURE__ */ new Set();
+	const prefix = `${BACKUP_BOOKS_DIR}/`;
+	for (const name of Object.keys(entries)) {
+		if (!name.startsWith(prefix)) continue;
+		const id = name.slice(prefix.length).split("/")[0];
+		if (id !== void 0 && isBookId(id)) directories.add(id);
+	}
+	const payload = {
+		ok: true,
+		restored: 0,
+		skipped: 0,
+		failed: []
+	};
+	for (const id of directories) {
+		const files = bookFilesOf(`${BACKUP_BOOKS_DIR}/${id}`, entries);
+		if (files === null) {
+			const failure = {
+				id,
+				error: "the archive does not carry a usable book in this directory"
+			};
+			payload.failed.push(failure);
+			continue;
+		}
+		if (await stat(bookDir(id)).then((info) => info.isDirectory()).catch(() => false)) {
+			payload.skipped += 1;
+			continue;
+		}
+		const refusal = await writeBook(id, files);
+		if (refusal === null) payload.restored += 1;
+		else payload.failed.push({
+			id,
+			error: refusal
+		});
+	}
+	return payload;
+}
+/**
+* A backup's download name: the plugin's own, dated by the Host's day.
+*
+* The name is a label rather than a fact anything reads back, so the Host's
+* clock is good enough even when the reader's is a few hours away.
+*
+* @returns a file name ending in `.zip`.
+*/
+function backupFileName() {
+	const now = /* @__PURE__ */ new Date();
+	const pad = (value) => String(value).padStart(2, "0");
+	return `cool-reader-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`;
+}
 // src/host/notes.ts
 /**
 * The note store: one `notes.json` inside each book's directory.
@@ -3269,6 +3584,53 @@ async function handleAsset(req, res, body) {
 	res.end(req.method === "HEAD" ? void 0 : Buffer.from(data));
 }
 /**
+* Answer the library as a downloadable archive.
+*
+* The body is the archive itself rather than JSON, and the filename is set here
+* because only the Host knows the day the backup was taken. `no-store` keeps the
+* library out of any intermediate cache: it is the reader's whole shelf.
+*/
+async function handleBackup(res) {
+	const bytes = await packBackup();
+	const name = backupFileName();
+	res.writeHead(200, {
+		"content-type": "application/zip",
+		"content-length": String(bytes.byteLength),
+		"content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+		"cache-control": "no-store"
+	});
+	res.end(bytes);
+}
+/**
+* Read one uploaded backup back into the library.
+*
+* The bytes arrive as the body, the same shape an import uses and for the same
+* reason: an archive is not JSON, and there is nothing to gain from encoding it
+* as one. A file this module refuses is a 400 rather than a 500 — the fault is
+* in the file the reader picked, not in the Host.
+*/
+async function handleRestore(req, res) {
+	let bytes;
+	try {
+		bytes = await readBinaryBody(req, MAX_BACKUP_BYTES);
+	} catch (error) {
+		sendJson(res, 413, {
+			ok: false,
+			error: error instanceof Error ? error.message : "the backup is too large"
+		});
+		return;
+	}
+	try {
+		sendJson(res, 200, await restoreBackup(bytes));
+	} catch (error) {
+		if (!(error instanceof BackupError)) throw error;
+		sendJson(res, 400, {
+			ok: false,
+			error: error.message
+		});
+	}
+}
+/**
 * Register every route on the browser HTTP carrier.
 *
 * @param ctx - the Host plugin context.
@@ -3335,6 +3697,28 @@ function registerRoutes(ctx) {
 		route(API_PATHS.stats, (req, res) => {
 			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
 			return handleStats(res);
+		}),
+		route(API_PATHS.backup, async (req, res) => {
+			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+			try {
+				await handleBackup(res);
+			} catch (error) {
+				sendJson(res, 500, {
+					ok: false,
+					error: error instanceof Error ? error.message : "internal error"
+				});
+			}
+		}),
+		route(API_PATHS.restore, async (req, res) => {
+			if (!methodAllowed(req, res, ["POST"])) return;
+			try {
+				await handleRestore(req, res);
+			} catch (error) {
+				sendJson(res, 500, {
+					ok: false,
+					error: error instanceof Error ? error.message : "internal error"
+				});
+			}
 		}),
 		route(API_PATHS.cover, (req, res) => {
 			if (!methodAllowed(req, res, [

@@ -72,6 +72,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "已读完",
 			"library.drop": "松开以导入",
 			"library.formats": "支持格式",
+			"library.status.all": "全部",
+			"library.status.reading": "正在读",
+			"library.status.unread": "未读",
+			"library.status.finished": "已读完",
+			"library.filter.status": "按阅读状态筛选",
+			"library.empty.reading": "没有正在读的书。",
+			"library.empty.unread": "没有未读的书。",
+			"library.empty.finished": "还没有读完的书。",
+			"shelf.settings.open": "书架设置",
+			"shelf.settings.title": "书架设置",
+			"shelf.settings.description": "调整书架的显示，以及备份或恢复整个书架。",
+			"shelf.settings.close": "关闭",
+			"shelf.hideTitles": "隐藏书名",
+			"shelf.hideTitles.hint": "打开后，书籍封面下方不再显示书名。",
+			"shelf.backup": "备份与恢复",
+			"shelf.backup.hint": "备份包含每本书、阅读进度、笔记与阅读时长。恢复时，书架上已有的书会保留，不会被覆盖。",
+			"shelf.backup.export": "导出备份",
+			"shelf.backup.exporting": "导出中…",
+			"shelf.backup.import": "导入备份",
+			"shelf.backup.importing": "导入中…",
+			"shelf.backup.done": "导出成功",
+			"shelf.backup.failed": "备份导出失败：{error}",
+			"shelf.restore.done": "导入成功",
+			"shelf.restore.rejected": "{count} 本无法恢复",
+			"shelf.restore.failed": "备份导入失败：{error}",
 			"import.added": "已添加《{title}》",
 			"import.addedMany": "已添加 {count} 本书",
 			"import.duplicate": "《{name}》已经在书架上了。",
@@ -201,6 +226,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Finished",
 			"library.drop": "Drop to import",
 			"library.formats": "Supported",
+			"library.status.all": "All",
+			"library.status.reading": "Reading",
+			"library.status.unread": "Unread",
+			"library.status.finished": "Finished",
+			"library.filter.status": "Filter by reading status",
+			"library.empty.reading": "Nothing is being read right now.",
+			"library.empty.unread": "No unread books.",
+			"library.empty.finished": "No book has been finished yet.",
+			"shelf.settings.open": "Shelf settings",
+			"shelf.settings.title": "Shelf settings",
+			"shelf.settings.description": "Change how the shelf looks, and back it up or bring it back.",
+			"shelf.settings.close": "Close",
+			"shelf.hideTitles": "Hide book titles",
+			"shelf.hideTitles.hint": "When on, nothing is drawn under a cover.",
+			"shelf.backup": "Backup and restore",
+			"shelf.backup.hint": "A backup carries every book with its position, notes and reading time. Restoring fills in what is missing and leaves the books already on the shelf untouched.",
+			"shelf.backup.export": "Export backup",
+			"shelf.backup.exporting": "Exporting…",
+			"shelf.backup.import": "Import backup",
+			"shelf.backup.importing": "Importing…",
+			"shelf.backup.done": "Backup exported.",
+			"shelf.backup.failed": "The backup could not be exported: {error}",
+			"shelf.restore.done": "Backup imported.",
+			"shelf.restore.rejected": "{count} could not be restored",
+			"shelf.restore.failed": "The backup could not be imported: {error}",
 			"import.added": "Added “{title}”",
 			"import.addedMany": "Added {count} books",
 			"import.duplicate": "“{name}” is already on the shelf.",
@@ -330,6 +380,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "読了",
 			"library.drop": "ドロップして取り込み",
 			"library.formats": "対応形式",
+			"library.status.all": "すべて",
+			"library.status.reading": "読書中",
+			"library.status.unread": "未読",
+			"library.status.finished": "読了",
+			"library.filter.status": "読書状態で絞り込む",
+			"library.empty.reading": "読書中の本はありません。",
+			"library.empty.unread": "未読の本はありません。",
+			"library.empty.finished": "まだ読了した本はありません。",
+			"shelf.settings.open": "本棚の設定",
+			"shelf.settings.title": "本棚の設定",
+			"shelf.settings.description": "本棚の見た目を変えたり、本棚をまとめてバックアップ・復元したりできます。",
+			"shelf.settings.close": "閉じる",
+			"shelf.hideTitles": "書名を隠す",
+			"shelf.hideTitles.hint": "オンにすると、表紙の下に書名を表示しません。",
+			"shelf.backup": "バックアップと復元",
+			"shelf.backup.hint": "バックアップには、各書籍の読書位置・ノート・読書時間が含まれます。復元は足りないものだけを戻し、すでに本棚にある本は上書きしません。",
+			"shelf.backup.export": "バックアップを書き出す",
+			"shelf.backup.exporting": "書き出し中…",
+			"shelf.backup.import": "バックアップを読み込む",
+			"shelf.backup.importing": "読み込み中…",
+			"shelf.backup.done": "書き出しに成功しました",
+			"shelf.backup.failed": "バックアップを書き出せませんでした：{error}",
+			"shelf.restore.done": "読み込みに成功しました",
+			"shelf.restore.rejected": "{count} 冊は復元できませんでした",
+			"shelf.restore.failed": "バックアップを読み込めませんでした：{error}",
 			"import.added": "「{title}」を追加しました",
 			"import.addedMany": "{count} 冊を追加しました",
 			"import.duplicate": "「{name}」はすでに本棚にあります。",
@@ -459,6 +534,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Terminado",
 			"library.drop": "Suelta para importar",
 			"library.formats": "Compatibles",
+			"library.status.all": "Todos",
+			"library.status.reading": "Leyendo",
+			"library.status.unread": "Sin empezar",
+			"library.status.finished": "Terminados",
+			"library.filter.status": "Filtrar por estado de lectura",
+			"library.empty.reading": "No hay ningún libro en lectura.",
+			"library.empty.unread": "No hay libros sin empezar.",
+			"library.empty.finished": "Todavía no has terminado ningún libro.",
+			"shelf.settings.open": "Ajustes de la estantería",
+			"shelf.settings.title": "Ajustes de la estantería",
+			"shelf.settings.description": "Cambia el aspecto de la estantería y guarda o recupera toda la colección.",
+			"shelf.settings.close": "Cerrar",
+			"shelf.hideTitles": "Ocultar los títulos",
+			"shelf.hideTitles.hint": "Al activarlo, no se dibuja ningún título bajo la portada.",
+			"shelf.backup": "Copia de seguridad",
+			"shelf.backup.hint": "La copia incluye cada libro con su posición, sus notas y su tiempo de lectura. Al restaurar solo se añade lo que falta; los libros que ya están no se sobrescriben.",
+			"shelf.backup.export": "Exportar copia",
+			"shelf.backup.exporting": "Exportando…",
+			"shelf.backup.import": "Importar copia",
+			"shelf.backup.importing": "Importando…",
+			"shelf.backup.done": "Copia exportada.",
+			"shelf.backup.failed": "No se pudo exportar la copia: {error}",
+			"shelf.restore.done": "Copia importada.",
+			"shelf.restore.rejected": "No se pudieron restaurar {count}",
+			"shelf.restore.failed": "No se pudo importar la copia: {error}",
 			"import.added": "Se añadió «{title}»",
 			"import.addedMany": "Se añadieron {count} libros",
 			"import.duplicate": "«{name}» ya está en la estantería.",
@@ -588,6 +688,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Terminé",
 			"library.drop": "Déposez pour importer",
 			"library.formats": "Formats pris en charge",
+			"library.status.all": "Tous",
+			"library.status.reading": "En cours",
+			"library.status.unread": "Non commencés",
+			"library.status.finished": "Terminés",
+			"library.filter.status": "Filtrer par état de lecture",
+			"library.empty.reading": "Aucun livre en cours de lecture.",
+			"library.empty.unread": "Aucun livre non commencé.",
+			"library.empty.finished": "Aucun livre terminé pour le moment.",
+			"shelf.settings.open": "Réglages de l’étagère",
+			"shelf.settings.title": "Réglages de l’étagère",
+			"shelf.settings.description": "Modifiez l’apparence de l’étagère et sauvegardez ou restaurez toute la collection.",
+			"shelf.settings.close": "Fermer",
+			"shelf.hideTitles": "Masquer les titres",
+			"shelf.hideTitles.hint": "Activé, aucun titre n’est dessiné sous la couverture.",
+			"shelf.backup": "Sauvegarde et restauration",
+			"shelf.backup.hint": "Une sauvegarde contient chaque livre avec sa position, ses notes et son temps de lecture. La restauration n’ajoute que ce qui manque : les livres déjà présents ne sont pas écrasés.",
+			"shelf.backup.export": "Exporter la sauvegarde",
+			"shelf.backup.exporting": "Exportation…",
+			"shelf.backup.import": "Importer une sauvegarde",
+			"shelf.backup.importing": "Importation…",
+			"shelf.backup.done": "Sauvegarde exportée.",
+			"shelf.backup.failed": "La sauvegarde n’a pas pu être exportée : {error}",
+			"shelf.restore.done": "Sauvegarde importée.",
+			"shelf.restore.rejected": "{count} n’ont pas pu être restaurés",
+			"shelf.restore.failed": "La sauvegarde n’a pas pu être importée : {error}",
 			"import.added": "« {title} » a été ajouté",
 			"import.addedMany": "{count} livres ont été ajoutés",
 			"import.duplicate": "« {name} » est déjà dans la bibliothèque.",
@@ -717,6 +842,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Gelesen",
 			"library.drop": "Zum Importieren loslassen",
 			"library.formats": "Unterstützt",
+			"library.status.all": "Alle",
+			"library.status.reading": "Am Lesen",
+			"library.status.unread": "Ungelesen",
+			"library.status.finished": "Fertig",
+			"library.filter.status": "Nach Lesestatus filtern",
+			"library.empty.reading": "Gerade wird kein Buch gelesen.",
+			"library.empty.unread": "Keine ungelesenen Bücher.",
+			"library.empty.finished": "Noch kein Buch fertig gelesen.",
+			"shelf.settings.open": "Regal-Einstellungen",
+			"shelf.settings.title": "Regal-Einstellungen",
+			"shelf.settings.description": "Ändere das Aussehen des Regals und sichere die ganze Sammlung oder stelle sie wieder her.",
+			"shelf.settings.close": "Schließen",
+			"shelf.hideTitles": "Buchtitel ausblenden",
+			"shelf.hideTitles.hint": "Eingeschaltet steht unter dem Cover kein Titel.",
+			"shelf.backup": "Sicherung und Wiederherstellung",
+			"shelf.backup.hint": "Eine Sicherung enthält jedes Buch mit Leseposition, Notizen und Lesezeit. Die Wiederherstellung ergänzt nur Fehlendes; bereits vorhandene Bücher bleiben unverändert.",
+			"shelf.backup.export": "Sicherung exportieren",
+			"shelf.backup.exporting": "Wird exportiert…",
+			"shelf.backup.import": "Sicherung importieren",
+			"shelf.backup.importing": "Wird importiert…",
+			"shelf.backup.done": "Sicherung exportiert.",
+			"shelf.backup.failed": "Die Sicherung konnte nicht exportiert werden: {error}",
+			"shelf.restore.done": "Sicherung importiert.",
+			"shelf.restore.rejected": "{count} konnten nicht wiederhergestellt werden",
+			"shelf.restore.failed": "Die Sicherung konnte nicht importiert werden: {error}",
 			"import.added": "„{title}“ hinzugefügt",
 			"import.addedMany": "{count} Bücher hinzugefügt",
 			"import.duplicate": "„{name}“ ist bereits im Regal.",
@@ -846,6 +996,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Прочитана",
 			"library.drop": "Отпустите, чтобы импортировать",
 			"library.formats": "Поддерживается",
+			"library.status.all": "Все",
+			"library.status.reading": "Читаю",
+			"library.status.unread": "Не начаты",
+			"library.status.finished": "Прочитаны",
+			"library.filter.status": "Фильтр по состоянию чтения",
+			"library.empty.reading": "Сейчас ничего не читается.",
+			"library.empty.unread": "Нет непрочитанных книг.",
+			"library.empty.finished": "Пока нет прочитанных книг.",
+			"shelf.settings.open": "Настройки полки",
+			"shelf.settings.title": "Настройки полки",
+			"shelf.settings.description": "Измените вид полки и сохраните или восстановите всю библиотеку.",
+			"shelf.settings.close": "Закрыть",
+			"shelf.hideTitles": "Скрыть названия книг",
+			"shelf.hideTitles.hint": "Если включено, под обложкой название не показывается.",
+			"shelf.backup": "Резервная копия и восстановление",
+			"shelf.backup.hint": "Копия содержит каждую книгу вместе с позицией чтения, заметками и временем чтения. При восстановлении добавляется только недостающее: книги, уже стоящие на полке, не перезаписываются.",
+			"shelf.backup.export": "Экспортировать копию",
+			"shelf.backup.exporting": "Экспорт…",
+			"shelf.backup.import": "Импортировать копию",
+			"shelf.backup.importing": "Импорт…",
+			"shelf.backup.done": "Копия экспортирована.",
+			"shelf.backup.failed": "Не удалось экспортировать копию: {error}",
+			"shelf.restore.done": "Копия импортирована.",
+			"shelf.restore.rejected": "Не удалось восстановить: {count}",
+			"shelf.restore.failed": "Не удалось импортировать копию: {error}",
 			"import.added": "Добавлена «{title}»",
 			"import.addedMany": "Добавлено книг: {count}",
 			"import.duplicate": "«{name}» уже на полке.",
@@ -975,6 +1150,31 @@ window.__ModuleLoader__.load({
 			"library.finished": "Concluído",
 			"library.drop": "Solte para importar",
 			"library.formats": "Compatíveis",
+			"library.status.all": "Todos",
+			"library.status.reading": "A ler",
+			"library.status.unread": "Por ler",
+			"library.status.finished": "Lidos",
+			"library.filter.status": "Filtrar por estado de leitura",
+			"library.empty.reading": "Não há nenhum livro a ser lido.",
+			"library.empty.unread": "Não há livros por ler.",
+			"library.empty.finished": "Ainda não terminou nenhum livro.",
+			"shelf.settings.open": "Definições da estante",
+			"shelf.settings.title": "Definições da estante",
+			"shelf.settings.description": "Altere o aspecto da estante e faça ou restaure uma cópia de segurança de toda a coleção.",
+			"shelf.settings.close": "Fechar",
+			"shelf.hideTitles": "Ocultar os títulos",
+			"shelf.hideTitles.hint": "Ligado, nenhum título é desenhado sob a capa.",
+			"shelf.backup": "Cópia de segurança e reposição",
+			"shelf.backup.hint": "A cópia inclui cada livro com a sua posição, as notas e o tempo de leitura. Ao repor, só é acrescentado o que falta; os livros que já estão na estante não são substituídos.",
+			"shelf.backup.export": "Exportar cópia",
+			"shelf.backup.exporting": "A exportar…",
+			"shelf.backup.import": "Importar cópia",
+			"shelf.backup.importing": "A importar…",
+			"shelf.backup.done": "Cópia exportada.",
+			"shelf.backup.failed": "Não foi possível exportar a cópia: {error}",
+			"shelf.restore.done": "Cópia importada.",
+			"shelf.restore.rejected": "{count} não puderam ser repostos",
+			"shelf.restore.failed": "Não foi possível importar a cópia: {error}",
 			"import.added": "“{title}” foi adicionado",
 			"import.addedMany": "{count} livros foram adicionados",
 			"import.duplicate": "“{name}” já está na estante.",
@@ -1167,6 +1367,21 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/check.tsx
+		function IconCheck(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M20 6L9 17l-5-5"
+				})
+			});
+		}
 		// ../../packages/icons/src/chevron-down.tsx
 		function IconChevronDown(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -1300,6 +1515,25 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/settings.tsx
+		function IconSettings(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1-2.33 4.033a2.34 2.34 0 0 0-3.319 1.915a2.34 2.34 0 0 1-4.659 0a2.34 2.34 0 0 0-3.32-1.915a2.34 2.34 0 0 1-2.33-4.033a2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+						cx: "12",
+						cy: "12",
+						r: "3"
+					})]
+				})
+			});
+		}
 		// ../../packages/icons/src/trash.tsx
 		function IconTrash(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -1330,6 +1564,21 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/upload.tsx
+		function IconUpload(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M12 3v12m5-7l-5-5l-5 5m14 7v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
+				})
+			});
+		}
 		// src/client/panel-icon.tsx
 		/**
 		* The sidebar row's glyph.
@@ -1351,6 +1600,43 @@ window.__ModuleLoader__.load({
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBookOpen, { size });
 		}
 		// src/shared/contract.ts
+		/**
+		* How far through a book the reader is, as a share of its whole.
+		*
+		* The position is a chapter and a character offset, so the share is a chapter
+		* position rather than a character count. It is an indicator — the card draws it
+		* as a percentage — and not a claim about how much text is left.
+		*
+		* @param book - the summary the Host returned.
+		* @returns a number in `[0, 1]`, 0 for a book with no position or no chapters.
+		*/
+		function readFraction(book) {
+			const total = typeof book.chapterCount === "number" && book.chapterCount > 0 ? book.chapterCount : 0;
+			const progress = book.progress ?? null;
+			if (progress === null || total === 0) return 0;
+			return Math.min(1, Math.max(0, (progress.chapterIndex + 1) / total));
+		}
+		/**
+		* Which of the shelf's three states a book is in.
+		*
+		* This is the one place the rule is written: the tabs, the counts and the order
+		* all read it, so a book cannot be counted as unread and drawn as finished.
+		*
+		* "Unread" is `openedAt === null` and not "no position yet": opening a book at
+		* its first page writes a position, and a reader who opened a book and closed it
+		* again has read it as far as they meant to. A book that was never opened is a
+		* question the shelf has not been asked yet, which is a different thing.
+		*
+		* @param book - the summary the Host returned.
+		* @returns `finished` for a book at its last chapter, `unread` for one never
+		*   opened, and `reading` for everything else.
+		*/
+		function statusOf(book) {
+			const total = typeof book.chapterCount === "number" && book.chapterCount > 0 ? book.chapterCount : 0;
+			const progress = book.progress ?? null;
+			if (progress !== null && total > 0 && progress.chapterIndex >= total - 1) return "finished";
+			return book.openedAt === null ? "unread" : "reading";
+		}
 		/** Every route below this prefix is owned by this plugin. */
 		const API_PREFIX = "/dsh-cool-reader/api";
 		/** Route paths, kept in one place so both halves address the same surface. */
@@ -1368,8 +1654,12 @@ window.__ModuleLoader__.load({
 			note: `${API_PREFIX}/note`,
 			noteRemove: `${API_PREFIX}/note/delete`,
 			session: `${API_PREFIX}/session`,
-			stats: `${API_PREFIX}/stats`
+			stats: `${API_PREFIX}/stats`,
+			backup: `${API_PREFIX}/backup`,
+			restore: `${API_PREFIX}/restore`
 		};
+		/** The suffix a backup is downloaded and picked with. */
+		const BACKUP_EXTENSION = ".zip";
 		/** Suffixes this version accepts, mapped to the parser each one uses. */
 		const FORMAT_OF_SUFFIX = {
 			".epub": "epub",
@@ -1645,6 +1935,80 @@ window.__ModuleLoader__.load({
 		/** Read the reading statistics. */
 		function fetchStats() {
 			return getJson(API_PATHS.stats);
+		}
+		/**
+		* Download the whole library as one archive.
+		*
+		* The answer is the archive itself rather than JSON, so this is the one call
+		* here that reads bytes; a failure still has to reach the page as text, which is
+		* why the status is checked before the body is.
+		*
+		* @returns the archive, with the filename the Host chose when it sent one.
+		*/
+		async function fetchBackup() {
+			try {
+				const response = await fetch(API_PATHS.backup, {
+					credentials: "same-origin",
+					cache: "no-store"
+				});
+				if (!response.ok) {
+					const text = await response.text().catch(() => "");
+					return {
+						ok: false,
+						error: text === "" ? `HTTP ${response.status}` : text
+					};
+				}
+				return {
+					ok: true,
+					blob: await response.blob(),
+					fileName: fileNameOf(response.headers.get("content-disposition")) ?? "cool-reader-backup.zip"
+				};
+			} catch (error) {
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error)
+				};
+			}
+		}
+		/** The archive's own filename, when the Host sent one. */
+		function fileNameOf(disposition) {
+			if (disposition === null) return null;
+			const encoded = /filename\*=UTF-8''([^;]+)/iu.exec(disposition)?.[1];
+			if (encoded !== void 0) try {
+				return decodeURIComponent(encoded);
+			} catch {}
+			const plain = /filename="?([^";]+)"?/iu.exec(disposition)?.[1];
+			return plain === void 0 || plain === "" ? null : plain;
+		}
+		/**
+		* Send one archive back to the Host to be restored.
+		*
+		* The file is the body rather than base64 inside JSON, the same way an import
+		* is: an archive is already compressed, and encoding it would grow the request
+		* by a third.
+		*
+		* @param file - the archive the reader picked.
+		*/
+		async function restoreBackup(file) {
+			try {
+				const response = await fetch(API_PATHS.restore, {
+					method: "POST",
+					headers: { "content-type": "application/octet-stream" },
+					body: file,
+					credentials: "same-origin"
+				});
+				const payload = await response.json().catch(() => null);
+				if (payload === null || typeof payload !== "object") return {
+					ok: false,
+					error: `HTTP ${response.status}`
+				};
+				return payload;
+			} catch (error) {
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error)
+				};
+			}
 		}
 		/**
 		* The address of a book's cover image.
@@ -2255,7 +2619,8 @@ window.__ModuleLoader__.load({
 		/** The defaults a first-time reader gets. */
 		const DEFAULT_PREFERENCES = {
 			fontSize: 17,
-			lineHeight: 1.85
+			lineHeight: 1.85,
+			hideTitles: false
 		};
 		/** Read the stored preferences, falling back to the defaults on anything odd. */
 		function readPreferences() {
@@ -2265,7 +2630,8 @@ window.__ModuleLoader__.load({
 				const parsed = JSON.parse(raw);
 				return {
 					fontSize: typeof parsed.fontSize === "number" && FONT_SIZES.includes(parsed.fontSize) ? parsed.fontSize : DEFAULT_PREFERENCES.fontSize,
-					lineHeight: typeof parsed.lineHeight === "number" && LINE_HEIGHTS.includes(parsed.lineHeight) ? parsed.lineHeight : DEFAULT_PREFERENCES.lineHeight
+					lineHeight: typeof parsed.lineHeight === "number" && LINE_HEIGHTS.includes(parsed.lineHeight) ? parsed.lineHeight : DEFAULT_PREFERENCES.lineHeight,
+					hideTitles: parsed.hideTitles === true
 				};
 			} catch {
 				return { ...DEFAULT_PREFERENCES };
@@ -2469,6 +2835,11 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-page-sub{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-toolbar{display:flex;align-items:center;gap:10px;margin-top:20px;flex-wrap:wrap}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-toolbar-actions{display:flex;align-items:center;gap:10px;margin-left:auto}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-settings-button{width:36px;padding:0;color:var(--dsw-alias-label-secondary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-settings-button:hover:not(:disabled){color:var(--dsw-alias-label-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-settings-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-shelf-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-shelf-count{font-variant-numeric:tabular-nums;opacity:.62}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search{display:flex;align-items:center;flex:1 1 260px;min-width:0}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search-field{box-sizing:border-box;display:flex;width:100%;flex:1 1 auto;min-width:0;height:36px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-search-field input::-webkit-search-cancel-button,`,
@@ -2494,6 +2865,19 @@ window.__ModuleLoader__.load({
 			".dsh-cr-edit-input{margin-bottom:14px}",
 			".dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}",
+			".dsh-cr-settings-dialog{width:min(440px,100%)}",
+			".dsh-cr-settings{display:flex;flex-direction:column;gap:18px}",
+			".dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0}",
+			".dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}",
+			".dsh-cr-settings-copy{display:flex;flex-direction:column;gap:2px;min-width:0}",
+			".dsh-cr-settings-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}",
+			".dsh-cr-settings-hint{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary)}",
+			".dsh-cr-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}",
+			".dsh-cr-settings-notice{display:flex;align-items:flex-start;gap:6px;margin:2px 0 0;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}",
+			".dsh-cr-settings-notice-glyph{flex:none;display:inline-flex;margin-top:1px;color:var(--dsw-alias-state-success-primary)}",
+			".dsh-cr-settings-notice[data-tone=success]{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 62%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent)}",
+			".dsh-cr-settings-notice[data-tone=bad]{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}",
+			".dsh-cr-settings-notice[data-tone=bad] .dsh-cr-settings-notice-glyph{color:inherit}",
 			`.${READER_ROOT_CLASS} .dsh-cr-reader{container-type:inline-size;--dsh-cr-measure:38em;--dsh-cr-dock-ink:color-mix(in srgb,#fff 88%,transparent);--dsh-cr-dock-ink-strong:color-mix(in srgb,#fff 99%,transparent);--dsh-cr-dock-ink-dim:color-mix(in srgb,#fff 62%,transparent);--dsh-cr-dock-wash:color-mix(in srgb,#fff 13%,transparent);--dsh-cr-dock-wash-strong:color-mix(in srgb,#fff 21%,transparent);--dsh-cr-dock-line:color-mix(in srgb,#fff 16%,transparent);--dsh-cr-dock-track:color-mix(in srgb,#fff 22%,transparent);--dsh-cr-dock-fill:color-mix(in srgb,#0d0e12 80%,transparent);position:relative;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;overflow:hidden}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-reading{flex:1 1 auto;min-width:0;min-height:0;scrollbar-gutter:stable both-edges}`,
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS}{box-sizing:border-box;max-width:var(--dsh-cr-measure);margin:0 auto;padding:calc(max(40px,clamp(40px,7vh,88px)) + var(--dsh-frame-top-clearance,0px)) 24px calc(132px + clamp(24px,5vh,56px));font-size:var(--dsh-cr-font-size,17px);line-height:var(--dsh-cr-line-height,1.85);color:var(--dsw-alias-label-primary);background:transparent;text-align:justify;word-break:break-word}`,
@@ -5811,6 +6195,314 @@ window.__ModuleLoader__.load({
 			const day = String(date.getDate()).padStart(2, "0");
 			return `${date.getFullYear()}-${month}-${day}`;
 		}
+		// src/client/settings.tsx
+		/**
+		* The shelf's settings dialog.
+		*
+		* It holds exactly the two things a reader can change about the shelf itself
+		* rather than about a book: whether titles are drawn under the covers, and
+		* whether the library is carried away as one archive and brought back. Both are
+		* the shell's own `Modal` and controls, so the mask, the focus trap, Escape and
+		* the action row are the product's; what this module owns is the two sections
+		* and what each one does with a refusal.
+		*
+		* The title switch writes through immediately. It is a display preference on
+		* this machine, so there is nothing to lose by leaving the dialog with it, and
+		* an OK button on a one-field form would only be a second click for the same
+		* change. The backup pair is different: exporting downloads a file, so it says
+		* so while it runs, and importing rewrites the shelf, so it is the one action
+		* here that reports a result.
+		*/
+		/**
+		* Hand one blob to the browser's own download machinery.
+		*
+		* @param blob - the archive.
+		* @param fileName - the name the Host chose for it.
+		*/
+		function saveBlob(blob, fileName) {
+			const url = URL.createObjectURL(blob);
+			try {
+				const anchor = document.createElement("a");
+				anchor.href = url;
+				anchor.download = fileName;
+				anchor.rel = "noopener";
+				document.body.append(anchor);
+				anchor.click();
+				anchor.remove();
+			} finally {
+				setTimeout(() => {
+					URL.revokeObjectURL(url);
+				}, 0);
+			}
+		}
+		/**
+		* One line of feedback under the backup pair.
+		*
+		* A job that finished is one word and nothing else. The counts were reported
+		* first — how many were written, how many were skipped — and they read as a
+		* receipt for a chore rather than as "done": three books already on the shelf is
+		* not something a reader who just pressed Import needs to be told, and "skipped"
+		* in particular sounds like a refusal even when nothing went wrong. A backup of
+		* this library is either taken or it is not.
+		*
+		* The counts survive where they are news: books the archive carried but this
+		* version could not store are named, because the reader's library is not
+		* complete and they are the only one who can act on it.
+		*
+		* @param t - the plugin's translate seat.
+		* @param outcome - the Host's answer: the payload, or the one failure shape.
+		*/
+		function describeRestore(t, outcome) {
+			if (outcome.ok !== true) return {
+				text: t("shelf.restore.failed").replace("{error}", outcome.error),
+				tone: "bad"
+			};
+			const rejected = outcome.failed.length;
+			const done = t("shelf.restore.done");
+			if (rejected === 0) return {
+				text: done,
+				tone: "success"
+			};
+			return {
+				text: `${done} · ${t("shelf.restore.rejected").replace("{count}", String(rejected))}`,
+				tone: "bad"
+			};
+		}
+		/**
+		* Render the shelf's settings dialog.
+		*
+		* @param props - the current preference, the two commands and the close seat.
+		* @returns the modal, open for as long as it is mounted.
+		*/
+		function ShelfSettings(props) {
+			const { t, hideTitles, onHideTitles, onRestored, onClose } = props;
+			const [exporting, setExporting] = (0, react.useState)(false);
+			const [importing, setImporting] = (0, react.useState)(false);
+			/** The one line the backup section reports, and how it reads. */
+			const [notice, setNotice] = (0, react.useState)(null);
+			const fileRef = (0, react.useRef)(null);
+			const busy = exporting || importing;
+			const exportNow = async () => {
+				if (busy) return;
+				setExporting(true);
+				setNotice(null);
+				const answer = await fetchBackup();
+				setExporting(false);
+				if (answer.ok !== true) {
+					setNotice({
+						text: t("shelf.backup.failed").replace("{error}", answer.error),
+						tone: "bad"
+					});
+					return;
+				}
+				saveBlob(answer.blob, answer.fileName);
+				setNotice({
+					text: t("shelf.backup.done"),
+					tone: "success"
+				});
+			};
+			const importPicked = async (file) => {
+				if (file === void 0 || busy) return;
+				setImporting(true);
+				setNotice(null);
+				const answer = await restoreBackup(file);
+				setImporting(false);
+				setNotice(describeRestore(t, answer));
+				if (answer.ok !== true) return;
+				onRestored(answer);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+				open: true,
+				onClose,
+				title: t("shelf.settings.title"),
+				description: t("shelf.settings.description"),
+				closeLabel: t("shelf.settings.close"),
+				className: "dsh-cr-settings-dialog",
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					variant: "outline",
+					"data-modal-autofocus": true,
+					onClick: onClose,
+					children: t("shelf.settings.close")
+				}),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-settings",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
+							className: "dsh-cr-settings-section",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-settings-row",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: "dsh-cr-settings-copy",
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-label",
+										children: t("shelf.hideTitles")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-hint",
+										children: t("shelf.hideTitles.hint")
+									})]
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Switch, {
+									checked: hideTitles,
+									label: t("shelf.hideTitles"),
+									onChange: onHideTitles
+								})]
+							})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+							className: "dsh-cr-settings-section",
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-label",
+									children: t("shelf.backup")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-hint",
+									children: t("shelf.backup.hint")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: "dsh-cr-settings-actions",
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "outline",
+										size: "sm",
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUpload, { size: 14 }),
+										disabled: busy,
+										onClick: () => {
+											exportNow();
+										},
+										children: exporting ? t("shelf.backup.exporting") : t("shelf.backup.export")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "outline",
+										size: "sm",
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconDownload, { size: 14 }),
+										disabled: busy,
+										onClick: () => fileRef.current?.click(),
+										children: importing ? t("shelf.backup.importing") : t("shelf.backup.import")
+									})]
+								}),
+								notice === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("p", {
+									className: "dsh-cr-settings-notice",
+									"data-tone": notice.tone,
+									role: notice.tone === "bad" ? "alert" : "status",
+									children: [notice.tone === "success" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-notice-glyph",
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, { size: 13 })
+									}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: notice.text })]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
+							ref: fileRef,
+							type: "file",
+							accept: `${BACKUP_EXTENSION},application/zip`,
+							hidden: true,
+							onChange: (event) => {
+								importPicked(event.target.files?.[0]);
+								event.target.value = "";
+							}
+						})
+					]
+				})
+			});
+		}
+		// src/client/shelf.ts
+		/**
+		* The shelf's order and its three states, as pure functions.
+		*
+		* The rule is one sentence — the book opened last comes first, and everything
+		* after it is grouped reading, then unread, then finished — but it is written
+		* here rather than inside the grid so that the tabs, the counts and the order
+		* cannot each grow their own version of it.
+		*
+		* The state a book is in comes from `statusOf` in the shared contract: the Host
+		* derives it from the record, the page only draws it.
+		*/
+		/**
+		* The tabs in drawing order.
+		*
+		* `all` first, then the three states in the order they are read: what is being
+		* read, what has not been started, what is done. The row itself then explains
+		* how the shelf is sorted, without a second line saying so.
+		*/
+		const SHELF_TABS = [
+			"all",
+			"reading",
+			"unread",
+			"finished"
+		];
+		/** The label each tab draws. */
+		const SHELF_TAB_LABEL = {
+			all: "library.status.all",
+			reading: "library.status.reading",
+			unread: "library.status.unread",
+			finished: "library.status.finished"
+		};
+		/**
+		* What an empty tab says.
+		*
+		* `all` is never drawn empty: the page answers an empty library with the import
+		* invitation before this is reached. It is listed anyway so the table is total,
+		* and it repeats that invitation's first line.
+		*/
+		const TAB_EMPTY = {
+			all: "library.empty.title",
+			reading: "library.empty.reading",
+			unread: "library.empty.unread",
+			finished: "library.empty.finished"
+		};
+		/**
+		* Where a group sits in the order. Lower comes first.
+		*
+		* `all` has no rank of its own: it admits every book, so there is nothing to
+		* group it by, and it is never looked up here.
+		*/
+		const GROUP_RANK = {
+			reading: 0,
+			unread: 1,
+			finished: 2
+		};
+		/**
+		* How many books each tab would show.
+		*
+		* Counted over the books the search admits, not the whole library: a tab that
+		* reads 3 while the search excludes them is a tab whose result is an empty page.
+		* That is the same rule the notes page's filter pills follow.
+		*
+		* @param books - the books the search is showing.
+		* @returns one count per tab, with `all` being the total.
+		*/
+		function countByTab(books) {
+			const counts = {
+				all: books.length,
+				reading: 0,
+				unread: 0,
+				finished: 0
+			};
+			for (const book of books) counts[statusOf(book)] += 1;
+			return counts;
+		}
+		/**
+		* Order the shelf the way its tabs promise.
+		*
+		* The book opened last is pinned first whatever state it is in — a reader who
+		* just put a finished book down still expects it under their thumb — and the
+		* rest follow their group: reading, then unread, then finished. Inside a group
+		* the order the Host sent is kept, which is already most-recently-opened first,
+		* so this sorts by group rank only and relies on `Array#sort` being stable (it
+		* is, by spec).
+		*
+		* @param books - the books to order, in the Host's order.
+		* @returns a new array; the input is not reordered.
+		*/
+		function orderShelf(books) {
+			if (books.length <= 1) return [...books];
+			let pinned = null;
+			for (const book of books) {
+				if (typeof book.openedAt !== "string" || book.openedAt === "") continue;
+				if (pinned === null || book.openedAt > (pinned.openedAt ?? "")) pinned = book;
+			}
+			const rest = pinned === null ? [...books] : books.filter((book) => book !== pinned);
+			rest.sort((left, right) => GROUP_RANK[statusOf(left)] - GROUP_RANK[statusOf(right)]);
+			return pinned === null ? rest : [pinned, ...rest];
+		}
 		// src/client/stats-page.tsx
 		/**
 		* The statistics page: how much this reader has actually read, and when.
@@ -6306,7 +6998,9 @@ window.__ModuleLoader__.load({
 			const [preferences, setPreferences] = (0, react.useState)(() => readPreferences());
 			const [confirming, setConfirming] = (0, react.useState)(null);
 			const [editing, setEditing] = (0, react.useState)(null);
+			const [settingsOpen, setSettingsOpen] = (0, react.useState)(false);
 			const [query, setQuery] = (0, react.useState)("");
+			const [tab, setTab] = (0, react.useState)("all");
 			const inputRef = (0, react.useRef)(null);
 			/**
 			* The book that was open when the reader last left this page.
@@ -6503,10 +7197,14 @@ window.__ModuleLoader__.load({
 						error: libraryError,
 						importing,
 						query,
+						hideTitles: preferences.hideTitles,
+						tab,
 						onQuery: setQuery,
+						onTab: setTab,
 						onImport: () => inputRef.current?.click(),
 						onNotes: openNotes,
 						onStats: openStats,
+						onSettings: () => setSettingsOpen(true),
 						onOpen: openBookById,
 						onEdit: (book) => setEditing(book),
 						onRemove: (book) => setConfirming(book)
@@ -6548,15 +7246,30 @@ window.__ModuleLoader__.load({
 						book: confirming,
 						onCancel: () => setConfirming(null),
 						onConfirm: () => void removeBookById(confirming)
+					}) : null,
+					settingsOpen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ShelfSettings, {
+						t,
+						hideTitles: preferences.hideTitles,
+						onHideTitles: (next) => setPreferences((current) => ({
+							...current,
+							hideTitles: next
+						})),
+						onRestored: (payload) => {
+							if (payload.restored > 0) refresh();
+						},
+						onClose: () => setSettingsOpen(false)
 					}) : null
 				]
 			});
 		}
 		/** The library grid: every book, the import action, and the empty state. */
 		function LibraryView(props) {
-			const { t, books, loading, error, importing, query, onQuery, onImport, onNotes, onStats, onOpen, onEdit, onRemove } = props;
+			const { t, books, loading, error, importing, query, hideTitles, tab, onQuery, onTab, onImport, onNotes, onStats, onSettings, onOpen, onEdit, onRemove } = props;
 			const needle = query.trim().toLowerCase();
-			const shown = needle === "" ? books : books.filter((book) => book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle));
+			const matched = needle === "" ? books : books.filter((book) => book.title.toLowerCase().includes(needle) || book.author.toLowerCase().includes(needle));
+			const counts = countByTab(matched);
+			const shown = orderShelf(tab === "all" ? matched : matched.filter((book) => statusOf(book) === tab));
+			const emptyKey = query.trim() !== "" ? "library.search.empty" : TAB_EMPTY[tab];
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("header", {
 				className: "dsh-cr-header",
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -6609,9 +7322,31 @@ window.__ModuleLoader__.load({
 										variant: "outline",
 										onClick: onStats,
 										children: t("stats.open")
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
+										variant: "outline",
+										className: "dsh-cr-settings-button",
+										onClick: onSettings,
+										"aria-label": t("shelf.settings.open"),
+										title: t("shelf.settings.open"),
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconSettings, { size: 16 })
 									})
 								]
 							})]
+						}),
+						books.length === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cr-shelf-tabs",
+							role: "group",
+							"aria-label": t("library.filter.status"),
+							children: SHELF_TABS.map((value) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Pill, {
+								active: tab === value,
+								"aria-pressed": tab === value,
+								onClick: () => onTab(value),
+								children: [t(SHELF_TAB_LABEL[value]), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-shelf-count",
+									children: counts[value]
+								})]
+							}, value))
 						})
 					]
 				})
@@ -6653,7 +7388,7 @@ window.__ModuleLoader__.load({
 				className: "dsh-cr-empty",
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cr-empty-body",
-					children: t("library.search.empty").replace("{query}", query.trim())
+					children: emptyKey === "library.search.empty" ? t(emptyKey).replace("{query}", query.trim()) : t(emptyKey)
 				})
 			}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: "dsh-ui-scroll",
@@ -6664,6 +7399,7 @@ window.__ModuleLoader__.load({
 						children: shown.map((book) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(BookCard, {
 							t,
 							book,
+							hideTitle: hideTitles,
 							onOpen: () => onOpen(book),
 							onEdit: () => onEdit(book),
 							onRemove: () => onRemove(book)
@@ -6674,14 +7410,13 @@ window.__ModuleLoader__.load({
 		}
 		/** One book: its cover, its title, and how far into it the reader is. */
 		function BookCard(props) {
-			const { t, book, onOpen, onEdit, onRemove } = props;
+			const { t, book, hideTitle, onOpen, onEdit, onRemove } = props;
 			const [menuOpen, setMenuOpen] = (0, react.useState)(false);
-			const total = typeof book.chapterCount === "number" && book.chapterCount > 0 ? book.chapterCount : 0;
 			const progress = book.progress ?? null;
-			const fraction = progress === null || total === 0 ? 0 : Math.min(1, (progress.chapterIndex + 1) / total);
-			const finished = progress !== null && total > 0 && progress.chapterIndex >= total - 1;
+			const fraction = readFraction(book);
+			const finished = statusOf(book) === "finished";
 			const percent = Math.max(1, Math.round(fraction * 100));
-			const progressBadge = progress === null || total === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+			const progressBadge = progress === null || book.chapterCount <= 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: "dsh-cr-cover-tag",
 				title: t("library.progress"),
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tag, {
@@ -6735,6 +7470,7 @@ window.__ModuleLoader__.load({
 				className: "dsh-cr-card",
 				role: "button",
 				tabIndex: 0,
+				"aria-label": book.title,
 				onClick: onOpen,
 				onKeyDown: (event) => {
 					if (event.key === "Enter" || event.key === " ") {
@@ -6748,7 +7484,7 @@ window.__ModuleLoader__.load({
 						book,
 						badge: progressBadge
 					}), menu]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				}), hideTitle ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cr-card-title",
 					title: book.title,
 					children: book.title

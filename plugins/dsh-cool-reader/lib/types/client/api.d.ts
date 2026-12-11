@@ -9,7 +9,7 @@
  * sent as its own body, so a 30 MB EPUB is not base64-inflated on the page
  * thread before it reaches the Host.
  */
-import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload, type SessionDraft, type SessionPayload, type StatsPayload } from '../shared/contract.js';
+import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload, type RestorePayload, type SessionDraft, type SessionPayload, type StatsPayload } from '../shared/contract.js';
 /** Any answer: the success payload, or the one failure shape. */
 type Answer<T> = T | {
     ok: false;
@@ -89,6 +89,33 @@ export declare function removeNote(bookId: string, noteId: string): Promise<Answ
 export declare function saveSession(draft: SessionDraft, keepalive?: boolean): Promise<Answer<SessionPayload>>;
 /** Read the reading statistics. */
 export declare function fetchStats(): Promise<Answer<StatsPayload>>;
+/**
+ * Download the whole library as one archive.
+ *
+ * The answer is the archive itself rather than JSON, so this is the one call
+ * here that reads bytes; a failure still has to reach the page as text, which is
+ * why the status is checked before the body is.
+ *
+ * @returns the archive, with the filename the Host chose when it sent one.
+ */
+export declare function fetchBackup(): Promise<{
+    ok: true;
+    blob: Blob;
+    fileName: string;
+} | {
+    ok: false;
+    error: string;
+}>;
+/**
+ * Send one archive back to the Host to be restored.
+ *
+ * The file is the body rather than base64 inside JSON, the same way an import
+ * is: an archive is already compressed, and encoding it would grow the request
+ * by a third.
+ *
+ * @param file - the archive the reader picked.
+ */
+export declare function restoreBackup(file: File): Promise<Answer<RestorePayload>>;
 /**
  * The address of a book's cover image.
  *

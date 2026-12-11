@@ -9,10 +9,18 @@
  * reading view is transparent so a theme wallpaper shows through, which leaves
  * only the two values that still describe the text itself.
  */
-/** Everything the reading view needs beyond the book itself. */
+/**
+ * Everything the reading view needs beyond the book itself.
+ *
+ * `hideTitles` is the shelf's own setting rather than the reading view's, and it
+ * lives here for the same reason the other two do: it is this reader's choice on
+ * this machine, and the shelf has no Host record to keep it on.
+ */
 export interface Preferences {
     fontSize: number;
     lineHeight: number;
+    /** Whether the shelf draws each book's title under its cover. */
+    hideTitles: boolean;
 }
 /** Font sizes the two controls step through, in px. */
 export declare const FONT_SIZES: number[];

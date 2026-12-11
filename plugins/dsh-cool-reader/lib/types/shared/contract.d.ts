@@ -97,6 +97,48 @@ export interface ReadingProgress {
     offset: number;
 }
 /**
+ * Where a book stands, as the shelf's tabs divide it.
+ *
+ * One of the three from the reader's point of view, derived rather than stored:
+ *
+ * - `reading` — opened, and not at its end yet;
+ * - `unread` — never opened, which is not the same as "opened and closed on the
+ *   first page": an empty position is a fact, an unopened book is a question;
+ * - `finished` — at the last chapter, which is the only end the stored position
+ *   can prove.
+ *
+ * `finished` is checked before `reading` because a book read to its end is still
+ * opened; the order here is the precedence.
+ */
+export type BookStatus = 'reading' | 'unread' | 'finished';
+/**
+ * How far through a book the reader is, as a share of its whole.
+ *
+ * The position is a chapter and a character offset, so the share is a chapter
+ * position rather than a character count. It is an indicator — the card draws it
+ * as a percentage — and not a claim about how much text is left.
+ *
+ * @param book - the summary the Host returned.
+ * @returns a number in `[0, 1]`, 0 for a book with no position or no chapters.
+ */
+export declare function readFraction(book: BookSummary): number;
+/**
+ * Which of the shelf's three states a book is in.
+ *
+ * This is the one place the rule is written: the tabs, the counts and the order
+ * all read it, so a book cannot be counted as unread and drawn as finished.
+ *
+ * "Unread" is `openedAt === null` and not "no position yet": opening a book at
+ * its first page writes a position, and a reader who opened a book and closed it
+ * again has read it as far as they meant to. A book that was never opened is a
+ * question the shelf has not been asked yet, which is a different thing.
+ *
+ * @param book - the summary the Host returned.
+ * @returns `finished` for a book at its last chapter, `unread` for one never
+ *   opened, and `reading` for everything else.
+ */
+export declare function statusOf(book: BookSummary): BookStatus;
+/**
  * The mark a note paints on its passage.
  *
  * These are the three gestures the selection bar offers, and each one is drawn
@@ -369,7 +411,62 @@ export declare const API_PATHS: {
     readonly noteRemove: "/dsh-cool-reader/api/note/delete";
     readonly session: "/dsh-cool-reader/api/session";
     readonly stats: "/dsh-cool-reader/api/stats";
+    readonly backup: "/dsh-cool-reader/api/backup";
+    readonly restore: "/dsh-cool-reader/api/restore";
 };
+/**
+ * What an exported backup says about itself, in the archive's root manifest.
+ *
+ * A restorer reads this before anything else, so a ZIP that happens to be some
+ * other program's file is refused for being the wrong format rather than
+ * reported as a library of damaged books.
+ */
+export declare const BACKUP_FORMAT = "dsh-cool-reader-backup";
+/** The backup layout this version writes. A newer one is refused, not guessed. */
+export declare const BACKUP_VERSION = 1;
+/** The manifest's path inside the archive. */
+export declare const BACKUP_MANIFEST = "backup.json";
+/** The one directory inside the archive: a copy of the books root's subdirectories. */
+export declare const BACKUP_BOOKS_DIR = "books";
+/** The suffix a backup is downloaded and picked with. */
+export declare const BACKUP_EXTENSION = ".zip";
+/**
+ * Largest backup accepted for restore, in bytes.
+ *
+ * A library of a few hundred books with their notes compresses to a few
+ * megabytes; the bound exists because the archive is unpacked whole in memory
+ * and a file of the wrong size should be refused before that, not during it.
+ */
+export declare const MAX_BACKUP_BYTES: number;
+/** Largest single file a backup may unpack to, in bytes. A chapter is far smaller. */
+export declare const MAX_BACKUP_ENTRY_BYTES: number;
+/** Largest total a backup may unpack to, in bytes. */
+export declare const MAX_BACKUP_UNPACKED_BYTES: number;
+/** Most entries a backup may carry. A generous library is a few thousand files. */
+export declare const MAX_BACKUP_ENTRIES = 20000;
+/** One book a restore could not write back. */
+export interface RestoreFailure {
+    /** The book id the archive named. */
+    id: string;
+    /** Why it was refused, worded for the reader. */
+    error: string;
+}
+/**
+ * The restore answer.
+ *
+ * Books already in the library are skipped rather than overwritten: a backup is
+ * a recovery path, and a restore that replaced a newer reading position with an
+ * older copy would lose exactly what it was meant to protect.
+ */
+export interface RestorePayload {
+    ok: true;
+    /** Books written back. */
+    restored: number;
+    /** Books skipped because the library already had their id. */
+    skipped: number;
+    /** Books the archive carried but this version could not store. */
+    failed: RestoreFailure[];
+}
 /** Suffixes this version accepts, mapped to the parser each one uses. */
 export declare const FORMAT_OF_SUFFIX: Readonly<Record<string, BookFormat>>;
 /**
