@@ -4,7 +4,7 @@
  * the platform seeds the bare `react-dom` specifier, so the shape is added here.
  */
 
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 declare module 'react-dom' {
   /** A React root mounted into a DOM container. */
@@ -22,4 +22,16 @@ declare module 'react-dom' {
    * @returns the root, ready for `render`.
    */
   export function createRoot(container: Element | DocumentFragment): Root
+
+  /**
+   * Render one element under another DOM node instead of under its parent.
+   *
+   * A popover has to escape the surface it hangs from — a dialog's body scrolls,
+   * and a panel drawn inside that scrollport is clipped by it.
+   *
+   * @param children - the element to render.
+   * @param container - the DOM node to render it into.
+   * @returns the portal element.
+   */
+  export function createPortal(children: ReactNode, container: Element | DocumentFragment): ReactElement
 }
