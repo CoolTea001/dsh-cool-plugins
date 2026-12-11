@@ -22,6 +22,10 @@
 
 1. Do not update the README (`README.md` / `README.zh.md`) without permission, but you may suggest updates.
 
+## Feature Testing Rules
+
+1. Test features by launching the DeepSeek Harness project from Desktop and exercising the web UI with ego lite.
+
 ## Icon Rules
 
 1. Use only the icon components exported by `@dsh-cool/icons` from `packages/icons`.

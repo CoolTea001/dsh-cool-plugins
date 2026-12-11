@@ -25,6 +25,10 @@ export interface ShelfSettingsProps {
     hideTitles: boolean;
     /** Called with the state the switch asks for, and remembered by the page. */
     onHideTitles: (next: boolean) => void;
+    /** The language the companion translates into, or the empty string to follow DSH. */
+    language: string;
+    /** Called with the language the field now names, trimmed and bounded. */
+    onLanguage: (next: string) => void;
     /**
      * Called after a restore answers, with what it did. The shelf re-reads only
      * when a book was written; see `library.tsx`.

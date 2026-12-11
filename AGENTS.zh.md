@@ -18,6 +18,10 @@
 
 1. 未经许可，不要更新 README（`README.md` / `README.zh.md`），但是可以给出更新建议。
 
+## 功能测试规则
+
+1. 功能测试时，启动 Desktop 上的 DeepSeek Harness 项目，用 ego lite 进行 Web 端测试。
+
 ## 图标规则
 
 1. 只能使用 `packages/icons` 中 `@dsh-cool/icons` 导出的图标组件。

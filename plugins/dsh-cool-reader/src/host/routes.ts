@@ -26,11 +26,15 @@ import {
   MAX_QUOTE_CHARS,
   MAX_SOURCE_BYTES,
   MAX_TITLE_CHARS,
+  MAX_TRANSLATION_LANGUAGE_CHARS,
   type BookSummary,
   type CoverPayload,
   type DeletePayload,
   type EditPayload,
+  type FocusPayload,
   type ImportPayload,
+  type ModelSettingsPayload,
+  type ModelSettingsSaved,
   type LibraryPayload,
   type NoteDeletePayload,
   type NoteDraft,
@@ -42,6 +46,7 @@ import {
   type SessionDraft,
   type SessionPayload,
   type StatsPayload,
+  type TranslationPayload,
   isDayKey,
   isNoteKind,
 } from '../shared/contract.js'
@@ -66,6 +71,12 @@ import { importBook } from './import.js'
 import { BackupError, backupFileName, packBackup, restoreBackup } from './backup.js'
 import { isNoteId, listNotes, removeNote, saveNote, viewNotesOfBook } from './notes.js'
 import { readStats, recordSession } from './stats.js'
+import { analyseChapter, recordOf } from './analyse.js'
+import { readFocus, writeFocus } from './focus.js'
+import { translateChapter } from './translate.js'
+import { readTranslation, writeTranslation } from './translations.js'
+import { isFocusModel } from './models.js'
+import { readEfforts, readModelSettings, readPinnedModel, writePinnedModel } from './settings.js'
 import { mediaTypeOf, sniffImage } from './parsers/types.js'
 import { readAsset } from './library.js'
 
@@ -463,6 +474,134 @@ async function handleSession(body: Record<string, unknown>, res: ServerResponse)
   sendJson(res, 200, payload)
 }
 
+/**
+ * Serve, or produce, one chapter's AI focus marks.
+ *
+ * Two behaviours behind one route because the page asks the same question —
+ * "what should I slow down on here" — and the difference between "already
+ * known" and "ask the model" is the Host's business, not the page's. `refresh`
+ * is what the page sets when the reader has just turned the switch on and the
+ * stored answer is for an older version of the prompt.
+ *
+ * A chapter with nothing worth marking is a successful answer with no spans, and
+ * it is stored like any other: the model found nothing, and asking again would
+ * spend another call to find nothing again.
+ */
+async function handleFocus(ctx: any, body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const id = body.bookId
+  const index = body.chapterIndex
+  if (!isBookId(id) || typeof index !== 'number' || !Number.isInteger(index)) {
+    sendJson(res, 400, { ok: false, error: 'unknown chapter' })
+    return
+  }
+  const chapter = await readChapter(id, index)
+  if (chapter === null) {
+    sendJson(res, 404, { ok: false, error: 'this chapter is no longer available' })
+    return
+  }
+  if (body.refresh !== true) {
+    const stored = await readFocus(id, index, chapter.text)
+    if (stored !== null) {
+      const payload: FocusPayload = { ok: true, focus: stored }
+      sendJson(res, 200, payload)
+      return
+    }
+  }
+
+  const meta = await readMeta(id)
+  const pinned = await readPinnedModel()
+  const answer = await analyseChapter(ctx, pinned, meta?.title ?? chapter.title, chapter)
+  const record = recordOf(chapter, answer)
+  await writeFocus(id, record)
+  const payload: FocusPayload = { ok: true, focus: record }
+  sendJson(res, 200, payload)
+}
+
+/**
+ * Serve, or produce, one chapter's translation.
+ *
+ * The same two behaviours as the focus route, keyed by the language as well as
+ * the book and chapter: a record for French is not an answer to a request for
+ * Japanese, so the cache is only used when it names the language asked for. A
+ * `refresh` skips the cache, which is what the page sets when the reader asked
+ * for a chapter to be translated again.
+ *
+ * The block count is checked against the chapter inside `translateChapter`: an
+ * answer that does not line up one-to-one with the chapter is refused here with
+ * the reason, rather than stored in a shape the page would draw under the wrong
+ * paragraphs.
+ */
+async function handleTranslate(ctx: any, body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const id = body.bookId
+  const index = body.chapterIndex
+  const language = typeof body.language === 'string' ? body.language.trim() : ''
+  if (!isBookId(id) || typeof index !== 'number' || !Number.isInteger(index)) {
+    sendJson(res, 400, { ok: false, error: 'unknown chapter' })
+    return
+  }
+  if (language === '' || language.length > MAX_TRANSLATION_LANGUAGE_CHARS) {
+    sendJson(res, 400, { ok: false, error: 'unknown language' })
+    return
+  }
+  const chapter = await readChapter(id, index)
+  if (chapter === null) {
+    sendJson(res, 404, { ok: false, error: 'this chapter is no longer available' })
+    return
+  }
+  if (body.refresh !== true) {
+    const stored = await readTranslation(id, index, chapter.text, language)
+    if (stored !== null) {
+      const payload: TranslationPayload = { ok: true, translation: stored }
+      sendJson(res, 200, payload)
+      return
+    }
+  }
+
+  const pinned = await readPinnedModel()
+  const record = await translateChapter(ctx, pinned, language, chapter)
+  await writeTranslation(id, record)
+  const payload: TranslationPayload = { ok: true, translation: record }
+  sendJson(res, 200, payload)
+}
+
+/**
+ * Answer the model settings: what is pinned, what DSH's default is, and every
+ * route the picker may offer.
+ */
+async function handleModelSettings(ctx: any, res: ServerResponse): Promise<void> {
+  const payload: ModelSettingsPayload = await readModelSettings(ctx)
+  sendJson(res, 200, payload)
+}
+
+/**
+ * Store the model route this plugin calls.
+ *
+ * A null is refused rather than treated as "clear": the page has no control that
+ * unpicks a route, so the only way back to following DSH's default is a fresh
+ * profile. Accepting the write would leave a route in the contract that nothing
+ * can reach.
+ */
+async function handleModelSave(body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const raw = body.model
+  if (!isFocusModel(raw)) {
+    sendJson(res, 400, { ok: false, error: 'invalid model route' })
+    return
+  }
+  const payload: ModelSettingsSaved = await writePinnedModel(raw)
+  sendJson(res, 200, payload)
+}
+
+/** Answer the reasoning levels one model route offers. */
+async function handleModelEfforts(ctx: any, body: Record<string, unknown>, res: ServerResponse): Promise<void> {
+  const provider = body.provider
+  const model = body.model
+  if (typeof provider !== 'string' || provider === '' || typeof model !== 'string' || model === '') {
+    sendJson(res, 400, { ok: false, error: 'invalid model route' })
+    return
+  }
+  sendJson(res, 200, await readEfforts(ctx, provider, model))
+}
+
 /** Answer the statistics: per-day reading time and the library's note count. */
 async function handleStats(res: ServerResponse): Promise<void> {
   const payload: StatsPayload = await readStats()
@@ -661,6 +800,23 @@ export function registerRoutes(ctx: any): () => void {
     route(API_PATHS.notes, (req: any, res: any) => handle(req, res, (body) => handleNotes(body, res))),
     route(API_PATHS.note, (req: any, res: any) => handle(req, res, (body) => handleNoteSave(body, res))),
     route(API_PATHS.noteRemove, (req: any, res: any) => handle(req, res, (body) => handleNoteRemove(body, res))),
+    // The model call runs inside this handler, so its failure reaches the page as
+    // the route's own `{ ok: false }` rather than as a dropped request: a switch a
+    // reader turned on has to say why nothing was marked.
+    route(API_PATHS.focus, (req: any, res: any) => handle(req, res, (body) => handleFocus(ctx, body, res))),
+    route(API_PATHS.translate, (req: any, res: any) => handle(req, res, (body) => handleTranslate(ctx, body, res))),
+    route(API_PATHS.model, (req: any, res: any) => {
+      if (!methodAllowed(req, res, ['GET', 'HEAD', 'POST'])) return
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        // Returned rather than dropped, so a caller that awaits the handler sees
+        // the answer written; a route that answered "later" would race its own test.
+        return handleModelSettings(ctx, res).catch((error) => {
+          sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : 'internal error' })
+        })
+      }
+      return handle(req, res, (body) => handleModelSave(body, res))
+    }),
+    route(API_PATHS.modelEfforts, (req: any, res: any) => handle(req, res, (body) => handleModelEfforts(ctx, body, res))),
     route(API_PATHS.session, (req: any, res: any) => handle(req, res, (body) => handleSession(body, res))),
     route(API_PATHS.stats, (req: any, res: any) => {
       if (!methodAllowed(req, res, ['GET', 'HEAD'])) return

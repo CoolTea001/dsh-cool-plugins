@@ -29,6 +29,7 @@ window.__ModuleLoader__.load({
 		react = __toESM(react, 1);
 		let react_jsx_runtime = require("react/jsx-runtime");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+		let react_dom = require("react-dom");
 		// src/client/locales/zh.ts
 		const zh = {
 			"view.reader": "阅读",
@@ -81,13 +82,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "没有未读的书。",
 			"library.empty.finished": "还没有读完的书。",
 			"shelf.settings.open": "书架设置",
-			"shelf.settings.title": "书架设置",
-			"shelf.settings.description": "调整书架的显示，以及备份或恢复整个书架。",
+			"shelf.settings.title": "设置",
+			"shelf.settings.description": "选择伴读模型、调整书名显示，以及备份或恢复书架。",
 			"shelf.settings.close": "关闭",
 			"shelf.hideTitles": "隐藏书名",
 			"shelf.hideTitles.hint": "打开后，书籍封面下方不再显示书名。",
+			"shelf.language": "偏好语言",
+			"shelf.language.hint": "AI 伴读会将其他语言的内容翻译成该语言。留空则跟随 DSH 的界面语言。",
+			"shelf.language.placeholder": "例如：简体中文",
+			"shelf.model": "选择 AI 伴读模型",
+			"shelf.model.loading": "正在读取模型列表…",
+			"shelf.model.unknown": "尚未配置模型",
+			"shelf.model.search": "搜索模型…",
+			"shelf.model.searchEmpty": "没有匹配的模型。",
+			"shelf.model.empty": "还没有可用的模型，请先登录一个模型服务商。",
+			"shelf.model.unavailable": "{route}（当前不可用）",
+			"shelf.model.effort": "推理档位：{effort}",
+			"shelf.model.effortLoading": "正在读取档位…",
+			"shelf.model.effortFailed": "档位读取失败。",
+			"shelf.model.failed": "模型没能保存：{error}",
 			"shelf.backup": "备份与恢复",
-			"shelf.backup.hint": "备份包含每本书、阅读进度、笔记与阅读时长。恢复时，书架上已有的书会保留，不会被覆盖。",
+			"shelf.backup.hint": "包含每本书、阅读进度、笔记与阅读时长。恢复不会覆盖已有的书。",
 			"shelf.backup.export": "导出备份",
 			"shelf.backup.exporting": "导出中…",
 			"shelf.backup.import": "导入备份",
@@ -119,6 +134,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "文本",
 			"reader.error.chapter": "这一章读不出来。",
 			"reader.error.book": "这本书打不开。",
+			"focus.label": "AI 伴读",
+			"focus.error": "AI 伴读没能标记这一章：{error}",
+			"focus.focusLabel": "专注标记",
+			"focus.focusHint": "使用虚线标记出需要专注阅读的片段",
+			"focus.translateLabel": "章节翻译",
+			"focus.translateHint": "将章节内容翻译成您的偏好语言",
+			"focus.translateHintLanguage": "将章节内容翻译成「{language}」",
+			"translate.view": "译文显示方式",
+			"translate.mode.only": "译文",
+			"translate.mode.original": "原文",
+			"translate.mode.both": "对照",
+			"translate.error": "AI 伴读没能翻译这一章：{error}",
 			"note.bar.label": "划词操作",
 			"note.bar.underline": "下划线",
 			"note.bar.wavy": "波浪线",
@@ -235,13 +262,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "No unread books.",
 			"library.empty.finished": "No book has been finished yet.",
 			"shelf.settings.open": "Shelf settings",
-			"shelf.settings.title": "Shelf settings",
-			"shelf.settings.description": "Change how the shelf looks, and back it up or bring it back.",
+			"shelf.settings.title": "Settings",
+			"shelf.settings.description": "Choose the reading model, adjust how titles are shown, and back up or restore the shelf.",
 			"shelf.settings.close": "Close",
 			"shelf.hideTitles": "Hide book titles",
 			"shelf.hideTitles.hint": "When on, nothing is drawn under a cover.",
+			"shelf.language": "Preferred language",
+			"shelf.language.hint": "The companion translates other languages into this one. Leave it empty to follow the DSH interface language.",
+			"shelf.language.placeholder": "e.g. English",
+			"shelf.model": "Choose the AI companion model",
+			"shelf.model.loading": "Reading the model list…",
+			"shelf.model.unknown": "No model is configured",
+			"shelf.model.search": "Search models…",
+			"shelf.model.searchEmpty": "No model matches your search.",
+			"shelf.model.empty": "No model is available yet. Sign in to a provider first.",
+			"shelf.model.unavailable": "{route} (not available now)",
+			"shelf.model.effort": "Reasoning effort: {effort}",
+			"shelf.model.effortLoading": "Reading the levels…",
+			"shelf.model.effortFailed": "The levels could not be read.",
+			"shelf.model.failed": "The model could not be saved: {error}",
 			"shelf.backup": "Backup and restore",
-			"shelf.backup.hint": "A backup carries every book with its position, notes and reading time. Restoring fills in what is missing and leaves the books already on the shelf untouched.",
+			"shelf.backup.hint": "Every book with its position, notes and reading time. Restoring never overwrites a book already on the shelf.",
 			"shelf.backup.export": "Export backup",
 			"shelf.backup.exporting": "Exporting…",
 			"shelf.backup.import": "Import backup",
@@ -273,6 +314,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Text",
 			"reader.error.chapter": "This chapter could not be read.",
 			"reader.error.book": "This book could not be opened.",
+			"focus.label": "AI reading companion",
+			"focus.error": "The AI companion could not mark this chapter: {error}",
+			"focus.focusLabel": "Focus marks",
+			"focus.focusHint": "Mark the passages worth a slower read with a dashed line",
+			"focus.translateLabel": "Chapter translation",
+			"focus.translateHint": "Translate the chapter into your preferred language",
+			"focus.translateHintLanguage": "Translate the chapter into {language}",
+			"translate.view": "Translation view",
+			"translate.mode.only": "Translation",
+			"translate.mode.original": "Original",
+			"translate.mode.both": "Both",
+			"translate.error": "The AI companion could not translate this chapter: {error}",
 			"note.bar.label": "Selection actions",
 			"note.bar.underline": "Underline",
 			"note.bar.wavy": "Wavy line",
@@ -389,13 +442,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "未読の本はありません。",
 			"library.empty.finished": "まだ読了した本はありません。",
 			"shelf.settings.open": "本棚の設定",
-			"shelf.settings.title": "本棚の設定",
-			"shelf.settings.description": "本棚の見た目を変えたり、本棚をまとめてバックアップ・復元したりできます。",
+			"shelf.settings.title": "設定",
+			"shelf.settings.description": "読書アシストのモデルを選び、書名の表示を調整し、本棚をバックアップ・復元します。",
 			"shelf.settings.close": "閉じる",
 			"shelf.hideTitles": "書名を隠す",
 			"shelf.hideTitles.hint": "オンにすると、表紙の下に書名を表示しません。",
+			"shelf.language": "希望する言語",
+			"shelf.language.hint": "AI 読書アシストは他の言語をこの言語に翻訳します。空欄の場合は DSH の表示言語に従います。",
+			"shelf.language.placeholder": "例：日本語",
+			"shelf.model": "AI 読書アシストのモデルを選択",
+			"shelf.model.loading": "モデル一覧を読み込み中…",
+			"shelf.model.unknown": "モデルが設定されていません",
+			"shelf.model.search": "モデルを検索…",
+			"shelf.model.searchEmpty": "一致するモデルがありません。",
+			"shelf.model.empty": "利用できるモデルがまだありません。先にプロバイダーへサインインしてください。",
+			"shelf.model.unavailable": "{route}（現在利用できません）",
+			"shelf.model.effort": "推論レベル：{effort}",
+			"shelf.model.effortLoading": "レベルを読み込み中…",
+			"shelf.model.effortFailed": "レベルを読み込めませんでした。",
+			"shelf.model.failed": "モデルを保存できませんでした：{error}",
 			"shelf.backup": "バックアップと復元",
-			"shelf.backup.hint": "バックアップには、各書籍の読書位置・ノート・読書時間が含まれます。復元は足りないものだけを戻し、すでに本棚にある本は上書きしません。",
+			"shelf.backup.hint": "各書籍の読書位置・ノート・読書時間が含まれます。復元しても本棚にある本は上書きされません。",
 			"shelf.backup.export": "バックアップを書き出す",
 			"shelf.backup.exporting": "書き出し中…",
 			"shelf.backup.import": "バックアップを読み込む",
@@ -427,6 +494,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "テキスト",
 			"reader.error.chapter": "この章を読み込めませんでした。",
 			"reader.error.book": "この本を開けませんでした。",
+			"focus.label": "AI 読書アシスト",
+			"focus.error": "AI 読書アシストはこの章を標示できませんでした：{error}",
+			"focus.focusLabel": "集中マーク",
+			"focus.focusHint": "じっくり読むべき箇所を破線で示します",
+			"focus.translateLabel": "章の翻訳",
+			"focus.translateHint": "この章を希望の言語に翻訳します",
+			"focus.translateHintLanguage": "この章を「{language}」に翻訳します",
+			"translate.view": "訳文の表示",
+			"translate.mode.only": "訳文",
+			"translate.mode.original": "原文",
+			"translate.mode.both": "対照",
+			"translate.error": "AI 読書アシストはこの章を翻訳できませんでした：{error}",
 			"note.bar.label": "選択範囲の操作",
 			"note.bar.underline": "下線",
 			"note.bar.wavy": "波線",
@@ -543,13 +622,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "No hay libros sin empezar.",
 			"library.empty.finished": "Todavía no has terminado ningún libro.",
 			"shelf.settings.open": "Ajustes de la estantería",
-			"shelf.settings.title": "Ajustes de la estantería",
-			"shelf.settings.description": "Cambia el aspecto de la estantería y guarda o recupera toda la colección.",
+			"shelf.settings.title": "Ajustes",
+			"shelf.settings.description": "Elige el modelo de lectura, ajusta cómo se muestran los títulos y guarda o recupera la estantería.",
 			"shelf.settings.close": "Cerrar",
 			"shelf.hideTitles": "Ocultar los títulos",
 			"shelf.hideTitles.hint": "Al activarlo, no se dibuja ningún título bajo la portada.",
+			"shelf.language": "Idioma preferido",
+			"shelf.language.hint": "El compañero traduce otros idiomas a este. Déjalo vacío para seguir el idioma de la interfaz de DSH.",
+			"shelf.language.placeholder": "p. ej. español",
+			"shelf.model": "Elegir el modelo del compañero de IA",
+			"shelf.model.loading": "Leyendo la lista de modelos…",
+			"shelf.model.unknown": "No hay ningún modelo configurado",
+			"shelf.model.search": "Buscar modelos…",
+			"shelf.model.searchEmpty": "Ningún modelo coincide con la búsqueda.",
+			"shelf.model.empty": "Todavía no hay modelos disponibles. Inicia sesión en un proveedor primero.",
+			"shelf.model.unavailable": "{route} (no disponible ahora)",
+			"shelf.model.effort": "Nivel de razonamiento: {effort}",
+			"shelf.model.effortLoading": "Leyendo los niveles…",
+			"shelf.model.effortFailed": "No se pudieron leer los niveles.",
+			"shelf.model.failed": "No se pudo guardar el modelo: {error}",
 			"shelf.backup": "Copia de seguridad",
-			"shelf.backup.hint": "La copia incluye cada libro con su posición, sus notas y su tiempo de lectura. Al restaurar solo se añade lo que falta; los libros que ya están no se sobrescriben.",
+			"shelf.backup.hint": "Cada libro con su posición, sus notas y su tiempo de lectura. Restaurar nunca sobrescribe un libro que ya esté.",
 			"shelf.backup.export": "Exportar copia",
 			"shelf.backup.exporting": "Exportando…",
 			"shelf.backup.import": "Importar copia",
@@ -581,6 +674,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Texto",
 			"reader.error.chapter": "No se pudo leer este capítulo.",
 			"reader.error.book": "No se pudo abrir este libro.",
+			"focus.label": "Compañero de lectura con IA",
+			"focus.error": "El compañero de IA no pudo marcar este capítulo: {error}",
+			"focus.focusLabel": "Marcas de concentración",
+			"focus.focusHint": "Señala con una línea discontinua los pasajes que merecen una lectura atenta",
+			"focus.translateLabel": "Traducción del capítulo",
+			"focus.translateHint": "Traduce el capítulo a tu idioma preferido",
+			"focus.translateHintLanguage": "Traduce el capítulo a {language}",
+			"translate.view": "Vista de la traducción",
+			"translate.mode.only": "Traducción",
+			"translate.mode.original": "Original",
+			"translate.mode.both": "Ambos",
+			"translate.error": "El compañero de IA no pudo traducir este capítulo: {error}",
 			"note.bar.label": "Acciones de selección",
 			"note.bar.underline": "Subrayado",
 			"note.bar.wavy": "Línea ondulada",
@@ -697,13 +802,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "Aucun livre non commencé.",
 			"library.empty.finished": "Aucun livre terminé pour le moment.",
 			"shelf.settings.open": "Réglages de l’étagère",
-			"shelf.settings.title": "Réglages de l’étagère",
-			"shelf.settings.description": "Modifiez l’apparence de l’étagère et sauvegardez ou restaurez toute la collection.",
+			"shelf.settings.title": "Réglages",
+			"shelf.settings.description": "Choisissez le modèle de lecture, réglez l’affichage des titres et sauvegardez ou restaurez l’étagère.",
 			"shelf.settings.close": "Fermer",
 			"shelf.hideTitles": "Masquer les titres",
 			"shelf.hideTitles.hint": "Activé, aucun titre n’est dessiné sous la couverture.",
+			"shelf.language": "Langue préférée",
+			"shelf.language.hint": "Le compagnon traduit les autres langues vers celle-ci. Laissez vide pour suivre la langue de l’interface DSH.",
+			"shelf.language.placeholder": "ex. français",
+			"shelf.model": "Choisir le modèle du compagnon IA",
+			"shelf.model.loading": "Lecture de la liste des modèles…",
+			"shelf.model.unknown": "Aucun modèle configuré",
+			"shelf.model.search": "Rechercher un modèle…",
+			"shelf.model.searchEmpty": "Aucun modèle ne correspond à la recherche.",
+			"shelf.model.empty": "Aucun modèle n’est encore disponible. Connectez-vous d’abord à un fournisseur.",
+			"shelf.model.unavailable": "{route} (indisponible pour le moment)",
+			"shelf.model.effort": "Niveau de raisonnement : {effort}",
+			"shelf.model.effortLoading": "Lecture des niveaux…",
+			"shelf.model.effortFailed": "Les niveaux n’ont pas pu être lus.",
+			"shelf.model.failed": "Le modèle n’a pas pu être enregistré : {error}",
 			"shelf.backup": "Sauvegarde et restauration",
-			"shelf.backup.hint": "Une sauvegarde contient chaque livre avec sa position, ses notes et son temps de lecture. La restauration n’ajoute que ce qui manque : les livres déjà présents ne sont pas écrasés.",
+			"shelf.backup.hint": "Chaque livre avec sa position, ses notes et son temps de lecture. La restauration n’écrase jamais un livre déjà présent.",
 			"shelf.backup.export": "Exporter la sauvegarde",
 			"shelf.backup.exporting": "Exportation…",
 			"shelf.backup.import": "Importer une sauvegarde",
@@ -735,6 +854,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Texte",
 			"reader.error.chapter": "Ce chapitre n’a pas pu être lu.",
 			"reader.error.book": "Ce livre n’a pas pu être ouvert.",
+			"focus.label": "Compagnon de lecture IA",
+			"focus.error": "Le compagnon IA n’a pas pu marquer ce chapitre : {error}",
+			"focus.focusLabel": "Marques de concentration",
+			"focus.focusHint": "Signaler en pointillés les passages à lire avec attention",
+			"focus.translateLabel": "Traduction du chapitre",
+			"focus.translateHint": "Traduire le chapitre dans votre langue préférée",
+			"focus.translateHintLanguage": "Traduire le chapitre en {language}",
+			"translate.view": "Affichage de la traduction",
+			"translate.mode.only": "Traduction",
+			"translate.mode.original": "Original",
+			"translate.mode.both": "Les deux",
+			"translate.error": "Le compagnon IA n’a pas pu traduire ce chapitre : {error}",
 			"note.bar.label": "Actions sur la sélection",
 			"note.bar.underline": "Souligné",
 			"note.bar.wavy": "Ligne ondulée",
@@ -851,13 +982,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "Keine ungelesenen Bücher.",
 			"library.empty.finished": "Noch kein Buch fertig gelesen.",
 			"shelf.settings.open": "Regal-Einstellungen",
-			"shelf.settings.title": "Regal-Einstellungen",
-			"shelf.settings.description": "Ändere das Aussehen des Regals und sichere die ganze Sammlung oder stelle sie wieder her.",
+			"shelf.settings.title": "Einstellungen",
+			"shelf.settings.description": "Wähle das Lesemodell, stelle die Anzeige der Titel ein und sichere das Regal oder stelle es wieder her.",
 			"shelf.settings.close": "Schließen",
 			"shelf.hideTitles": "Buchtitel ausblenden",
 			"shelf.hideTitles.hint": "Eingeschaltet steht unter dem Cover kein Titel.",
+			"shelf.language": "Bevorzugte Sprache",
+			"shelf.language.hint": "Der Begleiter übersetzt andere Sprachen in diese. Leer lassen, um der DSH-Oberflächensprache zu folgen.",
+			"shelf.language.placeholder": "z. B. Deutsch",
+			"shelf.model": "KI-Lesegefährten-Modell wählen",
+			"shelf.model.loading": "Modellliste wird gelesen…",
+			"shelf.model.unknown": "Kein Modell konfiguriert",
+			"shelf.model.search": "Modelle suchen…",
+			"shelf.model.searchEmpty": "Kein Modell passt zur Suche.",
+			"shelf.model.empty": "Noch kein Modell verfügbar. Bitte zuerst bei einem Anbieter anmelden.",
+			"shelf.model.unavailable": "{route} (derzeit nicht verfügbar)",
+			"shelf.model.effort": "Denkaufwand: {effort}",
+			"shelf.model.effortLoading": "Stufen werden gelesen…",
+			"shelf.model.effortFailed": "Die Stufen konnten nicht gelesen werden.",
+			"shelf.model.failed": "Das Modell konnte nicht gespeichert werden: {error}",
 			"shelf.backup": "Sicherung und Wiederherstellung",
-			"shelf.backup.hint": "Eine Sicherung enthält jedes Buch mit Leseposition, Notizen und Lesezeit. Die Wiederherstellung ergänzt nur Fehlendes; bereits vorhandene Bücher bleiben unverändert.",
+			"shelf.backup.hint": "Jedes Buch mit Leseposition, Notizen und Lesezeit. Wiederherstellen überschreibt keine Bücher, die schon im Regal stehen.",
 			"shelf.backup.export": "Sicherung exportieren",
 			"shelf.backup.exporting": "Wird exportiert…",
 			"shelf.backup.import": "Sicherung importieren",
@@ -889,6 +1034,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Text",
 			"reader.error.chapter": "Dieses Kapitel konnte nicht gelesen werden.",
 			"reader.error.book": "Dieses Buch konnte nicht geöffnet werden.",
+			"focus.label": "KI-Lesebegleiter",
+			"focus.error": "Der KI-Begleiter konnte dieses Kapitel nicht markieren: {error}",
+			"focus.focusLabel": "Fokusmarkierungen",
+			"focus.focusHint": "Passagen, die Aufmerksamkeit verdienen, gestrichelt markieren",
+			"focus.translateLabel": "Kapitelübersetzung",
+			"focus.translateHint": "Das Kapitel in Ihre bevorzugte Sprache übersetzen",
+			"focus.translateHintLanguage": "Das Kapitel nach {language} übersetzen",
+			"translate.view": "Übersetzungsansicht",
+			"translate.mode.only": "Übersetzung",
+			"translate.mode.original": "Original",
+			"translate.mode.both": "Beides",
+			"translate.error": "Der KI-Begleiter konnte dieses Kapitel nicht übersetzen: {error}",
 			"note.bar.label": "Aktionen für die Auswahl",
 			"note.bar.underline": "Unterstreichen",
 			"note.bar.wavy": "Wellenlinie",
@@ -1005,13 +1162,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "Нет непрочитанных книг.",
 			"library.empty.finished": "Пока нет прочитанных книг.",
 			"shelf.settings.open": "Настройки полки",
-			"shelf.settings.title": "Настройки полки",
-			"shelf.settings.description": "Измените вид полки и сохраните или восстановите всю библиотеку.",
+			"shelf.settings.title": "Настройки",
+			"shelf.settings.description": "Выберите модель для чтения, настройте показ названий и сохраните или восстановите полку.",
 			"shelf.settings.close": "Закрыть",
 			"shelf.hideTitles": "Скрыть названия книг",
 			"shelf.hideTitles.hint": "Если включено, под обложкой название не показывается.",
+			"shelf.language": "Предпочитаемый язык",
+			"shelf.language.hint": "Сопровождение переводит другие языки на этот. Оставьте пустым, чтобы следовать языку интерфейса DSH.",
+			"shelf.language.placeholder": "напр. русский",
+			"shelf.model": "Выбрать модель ИИ-спутника",
+			"shelf.model.loading": "Чтение списка моделей…",
+			"shelf.model.unknown": "Модель не настроена",
+			"shelf.model.search": "Поиск моделей…",
+			"shelf.model.searchEmpty": "Ни одна модель не соответствует запросу.",
+			"shelf.model.empty": "Доступных моделей пока нет. Сначала войдите у провайдера.",
+			"shelf.model.unavailable": "{route} (сейчас недоступна)",
+			"shelf.model.effort": "Уровень рассуждений: {effort}",
+			"shelf.model.effortLoading": "Чтение уровней…",
+			"shelf.model.effortFailed": "Не удалось прочитать уровни.",
+			"shelf.model.failed": "Не удалось сохранить модель: {error}",
 			"shelf.backup": "Резервная копия и восстановление",
-			"shelf.backup.hint": "Копия содержит каждую книгу вместе с позицией чтения, заметками и временем чтения. При восстановлении добавляется только недостающее: книги, уже стоящие на полке, не перезаписываются.",
+			"shelf.backup.hint": "Каждая книга с позицией чтения, заметками и временем чтения. Восстановление не перезаписывает книги, уже стоящие на полке.",
 			"shelf.backup.export": "Экспортировать копию",
 			"shelf.backup.exporting": "Экспорт…",
 			"shelf.backup.import": "Импортировать копию",
@@ -1043,6 +1214,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Текст",
 			"reader.error.chapter": "Не удалось прочитать эту главу.",
 			"reader.error.book": "Не удалось открыть эту книгу.",
+			"focus.label": "ИИ-сопровождение чтения",
+			"focus.error": "ИИ-сопровождение не смогло отметить эту главу: {error}",
+			"focus.focusLabel": "Метки фокуса",
+			"focus.focusHint": "Отмечать пунктиром фрагменты, требующие внимательного чтения",
+			"focus.translateLabel": "Перевод главы",
+			"focus.translateHint": "Перевести главу на предпочитаемый язык",
+			"focus.translateHintLanguage": "Перевести главу на язык: {language}",
+			"translate.view": "Вид перевода",
+			"translate.mode.only": "Перевод",
+			"translate.mode.original": "Оригинал",
+			"translate.mode.both": "Оба",
+			"translate.error": "ИИ-сопровождение не смогло перевести эту главу: {error}",
 			"note.bar.label": "Действия с выделением",
 			"note.bar.underline": "Подчёркивание",
 			"note.bar.wavy": "Волнистая линия",
@@ -1159,13 +1342,27 @@ window.__ModuleLoader__.load({
 			"library.empty.unread": "Não há livros por ler.",
 			"library.empty.finished": "Ainda não terminou nenhum livro.",
 			"shelf.settings.open": "Definições da estante",
-			"shelf.settings.title": "Definições da estante",
-			"shelf.settings.description": "Altere o aspecto da estante e faça ou restaure uma cópia de segurança de toda a coleção.",
+			"shelf.settings.title": "Definições",
+			"shelf.settings.description": "Escolha o modelo de leitura, ajuste como os títulos aparecem e faça ou restaure a cópia de segurança da estante.",
 			"shelf.settings.close": "Fechar",
 			"shelf.hideTitles": "Ocultar os títulos",
 			"shelf.hideTitles.hint": "Ligado, nenhum título é desenhado sob a capa.",
+			"shelf.language": "Idioma preferido",
+			"shelf.language.hint": "O companheiro traduz outros idiomas para este. Deixe vazio para seguir o idioma da interface do DSH.",
+			"shelf.language.placeholder": "ex. português",
+			"shelf.model": "Escolher o modelo do companheiro de IA",
+			"shelf.model.loading": "Lendo a lista de modelos…",
+			"shelf.model.unknown": "Nenhum modelo configurado",
+			"shelf.model.search": "Buscar modelos…",
+			"shelf.model.searchEmpty": "Nenhum modelo corresponde à busca.",
+			"shelf.model.empty": "Ainda não há modelos disponíveis. Entre em um provedor primeiro.",
+			"shelf.model.unavailable": "{route} (indisponível no momento)",
+			"shelf.model.effort": "Nível de raciocínio: {effort}",
+			"shelf.model.effortLoading": "Lendo os níveis…",
+			"shelf.model.effortFailed": "Não foi possível ler os níveis.",
+			"shelf.model.failed": "Não foi possível salvar o modelo: {error}",
 			"shelf.backup": "Cópia de segurança e reposição",
-			"shelf.backup.hint": "A cópia inclui cada livro com a sua posição, as notas e o tempo de leitura. Ao repor, só é acrescentado o que falta; os livros que já estão na estante não são substituídos.",
+			"shelf.backup.hint": "Cada livro com a sua posição, as notas e o tempo de leitura. Repor nunca substitui um livro que já esteja na estante.",
 			"shelf.backup.export": "Exportar cópia",
 			"shelf.backup.exporting": "A exportar…",
 			"shelf.backup.import": "Importar cópia",
@@ -1197,6 +1394,18 @@ window.__ModuleLoader__.load({
 			"reader.format.text": "Texto",
 			"reader.error.chapter": "Não foi possível ler este capítulo.",
 			"reader.error.book": "Não foi possível abrir este livro.",
+			"focus.label": "Companheiro de leitura com IA",
+			"focus.error": "O companheiro de IA não conseguiu marcar este capítulo: {error}",
+			"focus.focusLabel": "Marcas de foco",
+			"focus.focusHint": "Assinalar a tracejado as passagens que merecem leitura atenta",
+			"focus.translateLabel": "Tradução do capítulo",
+			"focus.translateHint": "Traduzir o capítulo para o seu idioma preferido",
+			"focus.translateHintLanguage": "Traduzir o capítulo para {language}",
+			"translate.view": "Vista da tradução",
+			"translate.mode.only": "Tradução",
+			"translate.mode.original": "Original",
+			"translate.mode.both": "Ambos",
+			"translate.error": "O companheiro de IA não conseguiu traduzir este capítulo: {error}",
 			"note.bar.label": "Ações da seleção",
 			"note.bar.underline": "Sublinhado",
 			"note.bar.wavy": "Linha ondulada",
@@ -1394,6 +1603,21 @@ window.__ModuleLoader__.load({
 					strokeLinejoin: "round",
 					strokeWidth: "2",
 					d: "m6 9l6 6l6-6"
+				})
+			});
+		}
+		// ../../packages/icons/src/chevron-right.tsx
+		function IconChevronRight(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m9 18l6-6l-6-6"
 				})
 			});
 		}
@@ -1655,6 +1879,10 @@ window.__ModuleLoader__.load({
 			noteRemove: `${API_PREFIX}/note/delete`,
 			session: `${API_PREFIX}/session`,
 			stats: `${API_PREFIX}/stats`,
+			focus: `${API_PREFIX}/focus`,
+			translate: `${API_PREFIX}/translate`,
+			model: `${API_PREFIX}/model`,
+			modelEfforts: `${API_PREFIX}/model/efforts`,
 			backup: `${API_PREFIX}/backup`,
 			restore: `${API_PREFIX}/restore`
 		};
@@ -1827,6 +2055,74 @@ window.__ModuleLoader__.load({
 			return postJson(API_PATHS.chapter, {
 				bookId,
 				chapterIndex
+			});
+		}
+		/**
+		* Ask for one chapter's AI focus marks.
+		*
+		* The Host serves its stored answer unless `refresh` is set, so a chapter the
+		* reader returns to costs no model call. A mark set that was produced by an
+		* older prompt is replaced only when the reader asks for it again.
+		*
+		* @param bookId - the book being read.
+		* @param chapterIndex - the chapter to mark.
+		* @param refresh - ask the model again instead of taking the stored answer.
+		*/
+		function fetchFocus(bookId, chapterIndex, refresh = false) {
+			return postJson(API_PATHS.focus, {
+				bookId,
+				chapterIndex,
+				refresh
+			});
+		}
+		/**
+		* Ask for one chapter's translation.
+		*
+		* `refresh` skips the Host's cache, which is what the page sets when the reader
+		* asked for a chapter that has already been translated to be translated again —
+		* after naming a different language, or after a model change they want applied.
+		*
+		* @param bookId - the book being read.
+		* @param chapterIndex - the chapter on screen.
+		* @param language - the language to translate into, as the reader named it.
+		* @param refresh - whether to bypass the stored record.
+		*/
+		function fetchTranslation(bookId, chapterIndex, language, refresh = false) {
+			return postJson(API_PATHS.translate, {
+				bookId,
+				chapterIndex,
+				language,
+				refresh
+			});
+		}
+		/**
+		* Read the model settings: the pinned route, DSH's default, and the catalog.
+		*
+		* Read on every open of the dialog rather than cached: models appear, disappear,
+		* and become available as providers are configured, and a list read before a
+		* sign-in would offer routes the Host cannot call.
+		*/
+		function fetchModelSettings() {
+			return getJson(API_PATHS.model);
+		}
+		/**
+		* Store the route the AI companion calls.
+		*
+		* @param model - the route to pin.
+		*/
+		function saveModelSettings(model) {
+			return postJson(API_PATHS.model, { model });
+		}
+		/**
+		* Ask the Host which reasoning levels one route offers.
+		*
+		* Read per model rather than shipped with the catalog: effort metadata is
+		* adapter-owned, and a row's level control is the only thing that needs it.
+		*/
+		function fetchModelEfforts(provider, model) {
+			return postJson(API_PATHS.modelEfforts, {
+				provider,
+				model
 			});
 		}
 		/** Record a reading position. */
@@ -2214,7 +2510,49 @@ window.__ModuleLoader__.load({
 			`.${UI_PREFIX}-panel[data-shade=y][data-shade-start][data-shade-end]{mask-image:linear-gradient(to bottom,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-end]{mask-image:linear-gradient(to left,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
-			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`
+			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
+			`.${UI_PREFIX}-model{display:flex;flex-direction:column;min-width:0;gap:8px}`,
+			`.${UI_PREFIX}-model-field{display:flex;flex-direction:column;min-width:0}`,
+			`.${UI_PREFIX}-model-trigger{anchor-name:var(--dsh-ui-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-trigger:disabled{opacity:.6;cursor:default}`,
+			`.${UI_PREFIX}-model-value{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-chevron svg{display:block;width:14px;height:14px}`,
+			`.${UI_PREFIX}-model-chevron[data-open=true]{transform:rotate(180deg)}`,
+			`.${UI_PREFIX}-model-popover{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-module-platform);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}`,
+			`.${UI_PREFIX}-model-popover{position-anchor:var(--dsh-ui-model-anchor);left:anchor(left);top:calc(anchor(bottom) + var(--dsh-ui-model-gap,6px));margin:0}`,
+			`.${UI_PREFIX}-model-popover[data-side=top]{top:auto;bottom:calc(anchor(top) + var(--dsh-ui-model-gap,6px))}`,
+			`.${UI_PREFIX}-model-search{flex:none;display:flex;align-items:center;height:40px;padding:0 12px;border-bottom:.5px solid var(--dsw-alias-border-l4)}`,
+			`.${UI_PREFIX}-model-input{box-sizing:border-box;width:100%;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}`,
+			`.${UI_PREFIX}-model-input::placeholder{color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-listwrap{position:relative;flex:1 1 auto;min-height:0}`,
+			`.${UI_PREFIX}-model-list{height:100%;overflow-y:auto;scrollbar-width:none}`,
+			`.${UI_PREFIX}-model-list::-webkit-scrollbar{display:none}`,
+			`.${UI_PREFIX}-model-thumb{position:absolute;right:2px;z-index:2;width:5px;border-radius:999px;background:var(--dsw-alias-scrollbar-bg-l2);pointer-events:none}`,
+			`.${UI_PREFIX}-model-row{display:flex;align-items:center;gap:2px;min-width:0}`,
+			`.${UI_PREFIX}-model-row:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}`,
+			`.${UI_PREFIX}-model-row-name{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:7px 4px 7px 8px;border:0;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-row-check{flex:none;display:inline-flex;color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-row-check svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-row-effort{align-self:stretch;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 10px 0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-effort:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row-arrow{display:inline-flex;align-items:center;justify-content:center}`,
+			`.${UI_PREFIX}-model-row-arrow svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-group-sticky{position:sticky;top:0;z-index:1}`,
+			`.${UI_PREFIX}-model-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px 7px 8px;border:0;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-group-arrow{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-group-arrow svg{display:block;width:12px;height:12px;transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-group-arrow[data-open=true] svg{transform:rotate(90deg)}`,
+			`.${UI_PREFIX}-model-group-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-effort-control{align-self:stretch}`,
+			`.${UI_PREFIX}-model-row-name:focus-visible,.${UI_PREFIX}-model-row-effort:focus-visible,.${UI_PREFIX}-model-group-head:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}`,
+			`.${UI_PREFIX}-model-rule{margin:6px 4px;border-top:.5px solid var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-empty{margin:8px 8px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`,
+			`.${UI_PREFIX}-model-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`
 		].join("\n");
 		// ../../packages/ui/src/input.tsx
 		/**
@@ -2595,7 +2933,527 @@ window.__ModuleLoader__.load({
 				shadeAxis: axis
 			});
 		});
+		// ../../packages/ui/src/model/types.ts
+		/**
+		* The key one route is stored under, so two providers cannot collide.
+		*
+		* The two identifiers are joined by NUL because neither a provider id nor a model
+		* id can carry one, so the key splits back into exactly the two values the host
+		* stored. The effort is deliberately not part of it: a row names a model, and the
+		* level is chosen inside that row — two rows for the same model would make the
+		* search and the folded groups say the model exists twice.
+		*
+		* @param route - the route to key.
+		* @returns the picker value.
+		*/
+		function routeKey(route) {
+			return `${route.provider}\u0000${route.model}`;
+		}
+		// ../../packages/ui/src/model/model-picker.tsx
+		/**
+		* The model picker every plugin with a model setting shares.
+		*
+		* A route is three answers — provider, model, and the reasoning level it pins —
+		* so the platform's `select` cannot hold it, and each plugin that needed one had
+		* written its own. This is that picker, stated once: a field showing the
+		* effective route, and a popover listing the catalog with a search, provider
+		* groups that fold, and a per-row level control.
+		*
+		* The popover is portaled to `document.body` and positioned with CSS anchor
+		* positioning: a dialog's body is a scrollport, and a panel drawn inside it is
+		* clipped by that scrollport, while one at the body's level never is. The
+		* trigger declares `anchor-name`, the panel names the same anchor through
+		* `position-anchor`, and the browser keeps the two together across scrolling and
+		* resizing on its own. `useModalLayer` puts the panel on the dialog's own layer
+		* stack, so Escape closes the list before the dialog, Tab stays inside the open
+		* list, and focus returns to the field when the list closes.
+		*
+		* The panel is a fixed height rather than a box that hugs its rows: the search
+		* sits above a scrolling list, and narrowing the catalog to two matches leaves
+		* the surface the same size instead of flickering shorter under the pointer. Its
+		* scrolling bar is drawn over the rows rather than given a gutter, so the rows
+		* keep the panel's full width whether the catalog overflows or not.
+		*
+		* The list holds only routes that can be saved. A field with `defaultRoute` and
+		* nothing stored names that route, but the list has no row for it: choosing a
+		* model is the only thing the list does, and a row that unpicked one would be a
+		* second, different action wearing a model's clothes.
+		*/
+		/** What a row's level control says when the route pins no level. */
+		const DEFAULT_EFFORT = "Default";
+		/** The level menu's row id for {@link DEFAULT_EFFORT}. */
+		const EFFORT_DEFAULT_ID = "dsh-ui-effort-default";
+		/** How tall the panel is. See the module comment for why it is fixed. */
+		const PICKER_HEIGHT = 370;
+		/** The shortest the overlay thumb may get, so a long catalog stays grabbable. */
+		const PICKER_THUMB_MIN = 28;
+		/** The gap between the field and the panel, and the panel's viewport margin. */
+		const PICKER_GAP = 6;
+		const PICKER_MARGIN = 12;
+		/** The width the panel opens at, and the narrowest a narrow field may shrink it to. */
+		const PICKER_WIDTH_INITIAL = 320;
+		const PICKER_WIDTH_MIN = 280;
+		/** The layer the panel sits on, and how far above the field's own layer it starts. */
+		const PICKER_Z_BASE = 1e3;
+		const PICKER_Z_STEP = 10;
+		/**
+		* Name one route the way a row names it.
+		*
+		* @param route - the route to name.
+		* @param groups - the catalog, for display names.
+		*/
+		function routeLabel(route, groups) {
+			const group = groups.find((entry) => entry.provider === route.provider);
+			const model = group?.models.find((entry) => entry.id === route.model);
+			return `${group?.name ?? route.provider} / ${model?.name ?? route.model}`;
+		}
+		/**
+		* The level one route pins, as the row's control spells it.
+		*
+		* @param route - the route to read.
+		*/
+		function effortOf(route) {
+			return route?.reasoningEffort ?? DEFAULT_EFFORT;
+		}
+		/**
+		* Render the shared model picker.
+		*
+		* @param props - the catalog, the stored route, and the callbacks.
+		* @returns the field and, while open, its portaled panel.
+		*/
+		function ModelPicker(props) {
+			const { labels, groups, value, defaultRoute = null, onChange, onReadEfforts, disabled = false, id } = props;
+			const generatedId = (0, react.useId)();
+			const fieldId = id ?? `${generatedId}-field`;
+			const pickerId = `${generatedId}-picker`;
+			const anchorStyle = { "--dsh-ui-model-anchor": `--dsh-ui-model-${generatedId.replaceAll(":", "")}` };
+			const fieldRef = (0, react.useRef)(null);
+			const panelRef = (0, react.useRef)(null);
+			const listRef = (0, react.useRef)(null);
+			const thumbRef = (0, react.useRef)(null);
+			/** Model keys whose level list has been asked for, so one row asks once. */
+			const effortsAsked = (0, react.useRef)(/* @__PURE__ */ new Set());
+			const [open, setOpen] = (0, react.useState)(false);
+			const [query, setQuery] = (0, react.useState)("");
+			const [collapsed, setCollapsed] = (0, react.useState)([]);
+			const [effortOpen, setEffortOpen] = (0, react.useState)(null);
+			const [effortLists, setEffortLists] = (0, react.useState)({});
+			const [effortFailures, setEffortFailures] = (0, react.useState)([]);
+			const [effortLoading, setEffortLoading] = (0, react.useState)([]);
+			const [layout, setLayout] = (0, react.useState)({
+				width: PICKER_WIDTH_INITIAL,
+				zIndex: 1010,
+				side: "bottom"
+			});
+			/**
+			* Close the panel and forget what was typed into it.
+			*
+			* Stable because the layer hook takes it in its own effect dependencies: a
+			* fresh function per keystroke would re-register the panel's layer on every
+			* render.
+			*/
+			const close = (0, react.useCallback)(() => {
+				setOpen(false);
+				setQuery("");
+				setEffortOpen(null);
+			}, []);
+			(0, react.useEffect)(() => {
+				effortsAsked.current.clear();
+				setEffortLists({});
+				setEffortFailures([]);
+				setEffortLoading([]);
+			}, [groups]);
+			/**
+			* Place the overlay thumb over the rows.
+			*
+			* The list hides its native bar because the platform's scrollbars are real
+			* width: those pixels came out of the rows' right edge, leaving a provider
+			* band short of the panel's edge. The thumb drawn here is the same bar overlaid
+			* on the rows' own padding, so the layout is one width whether the catalog
+			* overflows or not.
+			*
+			* The result is written straight to the element rather than kept in state. The
+			* thumb is a pure function of the list's geometry, and a state copy would have
+			* to be re-measured after the render that write itself causes — a scrollport
+			* whose content and viewport shrink by different amounts can then answer with
+			* different numbers on each pass, and a layout effect that sets state on every
+			* render loops until React gives up.
+			*/
+			const measureThumb = (0, react.useCallback)(() => {
+				const list = listRef.current;
+				const thumb = thumbRef.current;
+				if (list === null || thumb === null) return;
+				const { scrollTop, scrollHeight, clientHeight } = list;
+				if (scrollHeight <= clientHeight + 1) {
+					if (thumb.style.display !== "none") thumb.style.display = "none";
+					return;
+				}
+				const height = Math.max(PICKER_THUMB_MIN, Math.round(clientHeight / scrollHeight * clientHeight));
+				const top = Math.round(scrollTop / (scrollHeight - clientHeight) * (clientHeight - height));
+				thumb.style.display = "";
+				thumb.style.top = `${top}px`;
+				thumb.style.height = `${height}px`;
+			}, []);
+			(0, react.useLayoutEffect)(() => {
+				if (!open) return;
+				measureThumb();
+				window.addEventListener("resize", measureThumb);
+				return () => window.removeEventListener("resize", measureThumb);
+			}, [
+				open,
+				measureThumb,
+				query,
+				collapsed,
+				groups
+			]);
+			(0, react.useLayoutEffect)(() => {
+				if (!open) return;
+				const measure = () => {
+					const trigger = fieldRef.current;
+					if (trigger === null) return;
+					const rect = trigger.getBoundingClientRect();
+					const width = Math.max(PICKER_WIDTH_MIN, Math.min(rect.width, window.innerWidth - 24));
+					const below = window.innerHeight - rect.bottom - PICKER_GAP - PICKER_MARGIN;
+					const above = rect.top - PICKER_GAP - PICKER_MARGIN;
+					const openUp = below < PICKER_HEIGHT && above > below;
+					let layer = 0;
+					for (let node = trigger.parentElement; node !== null && node !== document.body; node = node.parentElement) {
+						const value = Number(window.getComputedStyle(node).zIndex);
+						if (Number.isFinite(value)) layer = Math.max(layer, value);
+					}
+					const next = {
+						width,
+						zIndex: Math.max(layer + PICKER_Z_STEP, PICKER_Z_BASE),
+						side: openUp ? "top" : "bottom"
+					};
+					setLayout((current) => current.width === next.width && current.zIndex === next.zIndex && current.side === next.side ? current : next);
+				};
+				measure();
+				const followScroll = (event) => {
+					if (event.target instanceof Node && panelRef.current?.contains(event.target) === true) return;
+					measure();
+				};
+				window.addEventListener("resize", measure);
+				window.addEventListener("scroll", followScroll, true);
+				return () => {
+					window.removeEventListener("resize", measure);
+					window.removeEventListener("scroll", followScroll, true);
+				};
+			}, [open]);
+			(0, _deepseek_ai_dsh_client_ui_primitives.useModalLayer)(panelRef, open, close);
+			/**
+			* Close the panel on a click anywhere but the field, the panel, or a menu row.
+			*
+			* The platform's outside-pointer rule is restated here because the level
+			* control's menu is portaled to the body — a list inside the panel's
+			* scrollport would be clipped — and that portaled list is outside both the
+			* field and the panel by the platform's test. A level's click would then close
+			* the panel before the row could record it. Menu rows are the panel's own
+			* business, so they count as inside.
+			*/
+			(0, react.useEffect)(() => {
+				if (!open) return;
+				const dismiss = (event) => {
+					const target = event.target;
+					if (!(target instanceof Node)) return;
+					if (fieldRef.current?.contains(target) === true) return;
+					if (panelRef.current?.contains(target) === true) return;
+					if (target instanceof Element && target.closest("[role=\"menu\"]") !== null) return;
+					close();
+				};
+				document.addEventListener("pointerdown", dismiss);
+				return () => document.removeEventListener("pointerdown", dismiss);
+			}, [close, open]);
+			const knownRoutes = new Set(groups.flatMap((group) => group.models.map((model) => routeKey({
+				provider: group.provider,
+				model: model.id
+			}))));
+			const staleRoute = value !== null && !knownRoutes.has(routeKey(value)) ? value : null;
+			const effective = value ?? defaultRoute;
+			const triggerLabel = effective === null ? labels.unknown : `${routeLabel(effective, groups)} / ${effortOf(effective)}`;
+			const needle = query.trim().toLowerCase();
+			const matches = (text) => text.toLowerCase().includes(needle);
+			const visibleGroups = needle === "" ? groups : groups.map((group) => {
+				const models = matches(group.name) || matches(group.provider) ? group.models : group.models.filter((model) => matches(model.name) || matches(model.id));
+				return {
+					...group,
+					models
+				};
+			}).filter((group) => group.models.length > 0);
+			const staleVisible = staleRoute !== null && (needle === "" || matches(routeLabel(staleRoute, groups)));
+			const choose = (0, react.useCallback)((next) => {
+				onChange(next);
+				close();
+			}, [close, onChange]);
+			/** Fold one provider's models away, or bring them back. */
+			const toggleGroup = (provider) => {
+				setCollapsed((current) => current.includes(provider) ? current.filter((entry) => entry !== provider) : [...current, provider]);
+			};
+			/**
+			* Read one row's level list, once per model.
+			*
+			* The list is adapter metadata and has to be resolved per model, so it is read
+			* when the row's control is opened rather than with the catalog. A failed read
+			* is kept beside its row and shown there: it is not the page's failure, and the
+			* row must not pretend the model offers no level.
+			*/
+			const loadEfforts = (route) => {
+				if (onReadEfforts === void 0) return;
+				const key = routeKey(route);
+				if (effortsAsked.current.has(key)) return;
+				effortsAsked.current.add(key);
+				setEffortLoading((current) => [...current, key]);
+				onReadEfforts(route).then((result) => {
+					setEffortLoading((current) => current.filter((entry) => entry !== key));
+					if (result?.ok === true) {
+						const efforts = Array.isArray(result.efforts) ? result.efforts.filter((effort) => typeof effort === "string" && effort !== "") : [];
+						setEffortLists((current) => ({
+							...current,
+							[key]: efforts
+						}));
+						return;
+					}
+					setEffortLists((current) => ({
+						...current,
+						[key]: []
+					}));
+					setEffortFailures((current) => current.includes(key) ? current : [...current, key]);
+				});
+			};
+			/** Open one row's level control, or close it when it is already open. */
+			const toggleEfforts = (route) => {
+				const key = routeKey(route);
+				if (effortOpen === key) {
+					setEffortOpen(null);
+					return;
+				}
+				setEffortOpen(key);
+				loadEfforts(route);
+			};
+			/**
+			* Draw one model row and the level control that row owns.
+			*
+			* The two are separate controls rather than one: naming a model is not naming a
+			* level, and a reader who wants `high` should not have to reopen the list after
+			* choosing the model. The row shows the level its route currently pins, and the
+			* control opens the adapter's levels in the platform's `Menu` — a short list of
+			* named levels is what a menu is, and its portal keeps it from being clipped by
+			* the panel's scrollport.
+			*/
+			const renderRouteRow = (route, label, chosen) => {
+				const key = routeKey(route);
+				const pinned = chosen && value !== null ? value.reasoningEffort ?? null : null;
+				const levelOpen = effortOpen === key;
+				const efforts = effortLists[key] ?? [];
+				const orphan = pinned !== null && !efforts.includes(pinned) ? [pinned] : [];
+				const items = [{
+					id: EFFORT_DEFAULT_ID,
+					label: DEFAULT_EFFORT
+				}];
+				if (effortLoading.includes(key)) items.push({
+					type: "label",
+					id: `${key}-loading`,
+					text: labels.effortLoading
+				});
+				else if (effortFailures.includes(key)) items.push({
+					type: "label",
+					id: `${key}-failed`,
+					text: labels.effortFailed
+				});
+				for (const effort of [...efforts, ...orphan]) items.push({
+					id: effort,
+					label: effort
+				});
+				const closeEfforts = () => {
+					setEffortOpen((current) => current === key ? null : current);
+				};
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-ui-model-row",
+					"data-selected": chosen,
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+						type: "button",
+						className: "dsh-ui-model-row-name",
+						"aria-pressed": chosen,
+						onClick: () => choose(route),
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: "dsh-ui-model-row-text",
+							children: label
+						}), chosen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: "dsh-ui-model-row-check",
+							"aria-hidden": "true",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
+						}) : null]
+					}), onReadEfforts === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+						open: levelOpen,
+						className: "dsh-ui-model-effort-control",
+						anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: "dsh-ui-model-row-effort",
+							"aria-haspopup": "menu",
+							"aria-expanded": levelOpen,
+							"aria-label": labels.effort.replace("{effort}", pinned ?? DEFAULT_EFFORT),
+							onClick: () => toggleEfforts(route),
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: pinned ?? DEFAULT_EFFORT }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-ui-model-row-arrow",
+								"aria-hidden": "true",
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronDown, {})
+							})]
+						}),
+						items,
+						selectedId: pinned ?? EFFORT_DEFAULT_ID,
+						onSelect: (selected) => {
+							closeEfforts();
+							choose(selected === EFFORT_DEFAULT_ID ? {
+								provider: route.provider,
+								model: route.model
+							} : {
+								provider: route.provider,
+								model: route.model,
+								reasoningEffort: selected
+							});
+						},
+						onClose: closeEfforts,
+						align: "end",
+						side: "bottom",
+						portal: true
+					})]
+				}, key);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-ui-model",
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-ui-model-field",
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+							ref: fieldRef,
+							id: fieldId,
+							type: "button",
+							className: "dsh-ui-model-trigger",
+							style: anchorStyle,
+							"aria-expanded": open,
+							"aria-controls": open ? pickerId : void 0,
+							"aria-haspopup": "listbox",
+							disabled,
+							onClick: () => {
+								setOpen((current) => !current);
+								setQuery("");
+								setEffortOpen(null);
+							},
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-ui-model-value",
+								children: triggerLabel
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-ui-model-chevron",
+								"data-open": open,
+								"aria-hidden": "true",
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronDown, {})
+							})]
+						})
+					}),
+					open ? (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						id: pickerId,
+						ref: panelRef,
+						className: "dsh-ui-model-popover",
+						role: "group",
+						"aria-label": labels.label,
+						"data-side": layout.side,
+						style: {
+							...anchorStyle,
+							"--dsh-ui-model-gap": `${PICKER_GAP}px`,
+							width: layout.width,
+							height: PICKER_HEIGHT,
+							zIndex: layout.zIndex
+						},
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-ui-model-search",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
+								type: "text",
+								className: "dsh-ui-model-input",
+								value: query,
+								placeholder: labels.search,
+								"aria-label": labels.search,
+								spellCheck: false,
+								onChange: (event) => setQuery(event.target.value)
+							})
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-ui-model-listwrap",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-ui-model-list",
+								ref: listRef,
+								onScroll: measureThumb,
+								children: [
+									staleVisible && staleRoute !== null ? renderRouteRow(staleRoute, labels.unavailable.replace("{route}", routeLabel(staleRoute, groups)), true) : null,
+									staleVisible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: "dsh-ui-model-rule",
+										role: "presentation"
+									}) : null,
+									visibleGroups.map((group) => {
+										const expanded = needle !== "" || !collapsed.includes(group.provider);
+										return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+											className: "dsh-ui-model-group",
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+												className: "dsh-ui-model-group-sticky",
+												children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+													type: "button",
+													className: "dsh-ui-model-group-head",
+													"aria-expanded": expanded,
+													onClick: () => toggleGroup(group.provider),
+													children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+														className: "dsh-ui-model-group-name",
+														children: group.name
+													}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+														className: "dsh-ui-model-group-arrow",
+														"data-open": expanded,
+														"aria-hidden": "true",
+														children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+													})]
+												})
+											}), expanded ? group.models.map((option) => renderRouteRow({
+												provider: group.provider,
+												model: option.id
+											}, option.name, value !== null && routeKey(value) === routeKey({
+												provider: group.provider,
+												model: option.id
+											}))) : null]
+										}, group.provider);
+									}),
+									!staleVisible && visibleGroups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+										className: "dsh-ui-model-empty",
+										children: labels.searchEmpty
+									}) : null
+								]
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								ref: thumbRef,
+								className: "dsh-ui-model-thumb",
+								"aria-hidden": "true"
+							})]
+						})]
+					}), document.body) : null,
+					groups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-ui-model-note",
+						children: labels.empty
+					}) : null
+				]
+			});
+		}
 		// src/client/preferences.ts
+		/**
+		* The reader's own reading preferences, and where they are remembered.
+		*
+		* They live in `localStorage` rather than on the Host: they are a property of
+		* this reader on this machine, not of a book, and a preference that failed to
+		* save should not stop a book from opening.
+		*
+		* The page colour used to live here too. It is gone with the page surface: the
+		* reading view is transparent so a theme wallpaper shows through, which leaves
+		* only the values that still describe the text itself.
+		*/
+		/** Every mode, in the order the bar offers them. */
+		const TRANSLATION_MODES = [
+			"only",
+			"original",
+			"both"
+		];
 		/** Where the reader's preferences are remembered. */
 		const PREFERENCES_KEY = "dsh.cool-reader.preferences.v1";
 		/** Font sizes the two controls step through, in px. */
@@ -2620,7 +3478,11 @@ window.__ModuleLoader__.load({
 		const DEFAULT_PREFERENCES = {
 			fontSize: 17,
 			lineHeight: 1.85,
-			hideTitles: false
+			hideTitles: false,
+			focusReading: false,
+			translateReading: false,
+			translationLanguage: "",
+			translationMode: "both"
 		};
 		/** Read the stored preferences, falling back to the defaults on anything odd. */
 		function readPreferences() {
@@ -2631,7 +3493,11 @@ window.__ModuleLoader__.load({
 				return {
 					fontSize: typeof parsed.fontSize === "number" && FONT_SIZES.includes(parsed.fontSize) ? parsed.fontSize : DEFAULT_PREFERENCES.fontSize,
 					lineHeight: typeof parsed.lineHeight === "number" && LINE_HEIGHTS.includes(parsed.lineHeight) ? parsed.lineHeight : DEFAULT_PREFERENCES.lineHeight,
-					hideTitles: parsed.hideTitles === true
+					hideTitles: parsed.hideTitles === true,
+					focusReading: parsed.focusReading === true,
+					translateReading: parsed.translateReading === true,
+					translationLanguage: typeof parsed.translationLanguage === "string" ? parsed.translationLanguage.trim().slice(0, 60) : DEFAULT_PREFERENCES.translationLanguage,
+					translationMode: TRANSLATION_MODES.includes(parsed.translationMode) ? parsed.translationMode : DEFAULT_PREFERENCES.translationMode
 				};
 			} catch {
 				return { ...DEFAULT_PREFERENCES };
@@ -2803,8 +3669,8 @@ window.__ModuleLoader__.load({
 		* so a shell restyle cannot silently change this page.
 		*/
 		const READER_CSS = [
-			`.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
-			"html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor}",
+			`.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-focus:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+			"html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor;--dsh-cr-focus:currentColor}",
 			`.${READER_ROOT_CLASS} .dsh-cr-column{box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:0 clamp(20px,5vw,48px)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:26px 18px;padding:4px 0 56px;align-content:start}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-card{display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit}`,
@@ -2865,9 +3731,12 @@ window.__ModuleLoader__.load({
 			".dsh-cr-edit-input{margin-bottom:14px}",
 			".dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}",
-			".dsh-cr-settings-dialog{width:min(440px,100%)}",
-			".dsh-cr-settings{display:flex;flex-direction:column;gap:18px}",
-			".dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0}",
+			".dsh-cr-settings-dialog{width:min(520px,100%)}",
+			".dsh-cr-settings{display:flex;flex-direction:column}",
+			".dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 0}",
+			".dsh-cr-settings-section:first-child{padding-top:0}",
+			".dsh-cr-settings-section:last-child{padding-bottom:0}",
+			".dsh-cr-settings-section+.dsh-cr-settings-section{border-top:.5px solid var(--dsw-alias-border-l3)}",
 			".dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}",
 			".dsh-cr-settings-copy{display:flex;flex-direction:column;gap:2px;min-width:0}",
 			".dsh-cr-settings-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}",
@@ -2921,6 +3790,28 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-dock-btn:disabled{opacity:.38;cursor:default}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-dock-glyph{font-size:13px;line-height:1;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-dock-tip{display:inline-flex;flex:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-wrap{position:relative;display:inline-flex;flex:none;align-items:center}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[aria-expanded='true']{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-on]{color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 62%,var(--dsh-cr-dock-ink-strong))}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-pop{position:absolute;right:0;bottom:0;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;gap:0;width:min(288px,calc(100vw - 40px));padding:4px;border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);pointer-events:auto}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 8px;border-radius:var(--dsw-radius-sm)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row + .dsh-cr-ai-row{border-top:0.5px solid var(--dsw-alias-border-l2);border-radius:0 0 var(--dsw-radius-sm) var(--dsw-radius-sm)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row-hint{font-size:11.5px;line-height:1.55;font-weight:400;color:var(--dsw-alias-label-tertiary)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-row-switch{flex:none;margin-top:1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-trbar{display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:3px;border-radius:999px;background:var(--dsh-cr-dock-fill);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:0 10px 26px color-mix(in srgb,#000 40%,transparent),0 1px 4px color-mix(in srgb,#000 26%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent);color:var(--dsh-cr-dock-ink);pointer-events:auto}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{padding:5px 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:11.5px;line-height:1.3;font-weight:500;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-trbar-btn:hover{color:var(--dsh-cr-dock-ink-strong)}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-trbar-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:-1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-trbar-btn[data-current]{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-tr{margin:0 0 calc(var(--dsh-cr-font-size,17px) * .9);text-indent:2em;font-size:inherit;line-height:inherit;color:var(--dsw-alias-label-tertiary);text-align:justify}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-tr a{color:inherit}`,
+			`.${READER_ROOT_CLASS} .${PAGE_CLASS} [data-cr-emptied]{display:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-group{display:flex;flex:none;align-items:center;gap:2px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-progress{display:flex;flex:none;align-items:center;height:34px;padding:0 8px;color:var(--dsh-cr-dock-ink)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-track{position:relative;width:clamp(72px,13vw,132px);height:4px;border-radius:999px;background:var(--dsh-cr-dock-track);cursor:pointer;touch-action:none}`,
@@ -2962,6 +3853,7 @@ window.__ModuleLoader__.load({
 			"::highlight(dsh-cr-underline){text-decoration:underline 1.5px solid;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}",
 			"::highlight(dsh-cr-wavy){text-decoration:underline 1.5px wavy;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}",
 			"::highlight(dsh-cr-highlight){background-color:color-mix(in srgb,var(--dsh-cr-highlight,var(--dsw-alias-state-warn-primary)) 24%,transparent);color:inherit}",
+			"::highlight(dsh-cr-focus){text-decoration:underline 2px dashed;text-decoration-color:var(--dsh-cr-focus,var(--dsw-alias-brand-primary));text-decoration-skip-ink:none;text-underline-offset:.42em}",
 			`.${READER_ROOT_CLASS} .dsh-cr-notes-head{display:flex;align-items:center;margin-bottom:16px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-header-notes{padding-bottom:10px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-notes-kinds{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}`,
@@ -3020,12 +3912,20 @@ window.__ModuleLoader__.load({
 			"@container (max-width:600px){",
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-group{display:none}`,
 			"}",
+			"@container (max-width:420px){",
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn{padding:0 9px;font-size:12px}`,
+			"}",
+			"@container (max-width:360px){",
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn{padding:0 7px;font-size:11.5px;letter-spacing:0}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-bar-sep{margin:0 1px}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-dock{padding:0 8px}`,
+			"}",
 			"@media (max-width:760px){",
 			`.${READER_ROOT_CLASS} .${PAGE_CLASS}{padding-left:18px;padding-right:18px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-note{max-height:70%}`,
 			"}",
 			"@media (prefers-reduced-motion:reduce){",
-			`.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more{transition:none!important}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more,.${READER_ROOT_CLASS} .dsh-cr-ai-btn,.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{transition:none!important}`,
 			"}",
 			wallpaperCss(READER_ROOT_CLASS)
 		].join("\n");
@@ -3090,6 +3990,37 @@ window.__ModuleLoader__.load({
 			"hr",
 			"img"
 		]);
+		/**
+		* The character range of every block of a chapter's text.
+		*
+		* Derived from the finished text rather than collected as the walk goes, so this
+		* list is always exactly the split the Host's projection makes — a block the page
+		* drew as one paragraph but the text has no newline for cannot become a block
+		* here, and the two halves cannot disagree about how many paragraphs a chapter
+		* has. A translation is paired by this index, which is why it is computed from
+		* the same string the Host translated.
+		*
+		* @param text - a chapter's reading-order text.
+		*/
+		function blocksOfText(text) {
+			const blocks = [];
+			let start = 0;
+			for (;;) {
+				const end = text.indexOf("\n", start);
+				if (end < 0) {
+					if (start < text.length) blocks.push({
+						start,
+						end: text.length
+					});
+					return blocks;
+				}
+				if (end > start) blocks.push({
+					start,
+					end
+				});
+				start = end + 1;
+			}
+		}
 		/**
 		* Build the offset map for one rendered chapter.
 		*
@@ -3158,9 +4089,11 @@ window.__ModuleLoader__.load({
 			for (const child of root.childNodes) visit(child);
 			flush();
 			if (parts.length > 0 && parts[parts.length - 1] === "\n") parts.pop();
+			const text = parts.join("");
 			return {
-				text: parts.join(""),
-				runs
+				text,
+				runs,
+				blocks: blocksOfText(text)
 			};
 		}
 		/**
@@ -3280,9 +4213,11 @@ window.__ModuleLoader__.load({
 				parts.push(raw);
 				length += raw.length;
 			}
+			const text = parts.join("");
 			return {
-				text: parts.join(""),
-				runs
+				text,
+				runs,
+				blocks: blocksOfText(text)
 			};
 		}
 		/**
@@ -3453,6 +4388,14 @@ window.__ModuleLoader__.load({
 			"wavy",
 			"highlight"
 		];
+		/**
+		* The registry name the AI companion's marks are painted under.
+		*
+		* A name of its own rather than one of the note kinds: the two are drawn from
+		* different sources — notes from `notes.json`, focus from `focus.json` — and a
+		* shared name would make one clear the other.
+		*/
+		const FOCUS_NAME = "dsh-cr-focus";
 		/** Whether this browser can paint a range without wrapping it. */
 		function canHighlight() {
 			return typeof CSS !== "undefined" && CSS.highlights !== void 0 && typeof Highlight === "function";
@@ -3503,6 +4446,34 @@ window.__ModuleLoader__.load({
 		function clearNotes() {
 			if (!canHighlight()) return;
 			for (const kind of KINDS$1) CSS.highlights.delete(HIGHLIGHT_NAME[kind]);
+		}
+		/**
+		* Paint the AI companion's marks for one chapter.
+		*
+		* Called with the same map the notes are drawn against, and after them, so the
+		* focus line sits over a passage that is also underlined: the model and the
+		* reader can both find the same sentence worth marking, and neither should erase
+		* the other. The registry name is cleared first, because a chapter that is
+		* replaced by one without marks would otherwise keep drawing the old ranges.
+		*
+		* @param map - the chapter's offset map.
+		* @param spans - the marks, as character offsets into the chapter's text.
+		*/
+		function paintFocus(map, spans) {
+			if (!canHighlight()) return;
+			CSS.highlights.delete(FOCUS_NAME);
+			if (spans.length === 0) return;
+			const ranges = [];
+			for (const span of spans) {
+				const range = rangeOfOffsets(map, span.start, span.end);
+				if (range !== null) ranges.push(range);
+			}
+			if (ranges.length > 0) CSS.highlights.set(FOCUS_NAME, new Highlight(...ranges));
+		}
+		/** Remove the AI companion's marks without touching the notes'. */
+		function clearFocus() {
+			if (!canHighlight()) return;
+			CSS.highlights.delete(FOCUS_NAME);
 		}
 		/**
 		* The note under one point of the page, if any.
@@ -3600,6 +4571,163 @@ window.__ModuleLoader__.load({
 			const selection = window.getSelection();
 			if (selection === null) return;
 			selection.removeAllRanges();
+		}
+		// src/client/translation-layer.ts
+		/**
+		* The paragraph a translation is drawn under, in `both` mode.
+		*
+		* The reading page is assigned with `dangerouslySetInnerHTML`, so a translation
+		* cannot be rendered by React into the middle of it — the chapter is one string
+		* and React owns the subtree only as that string. This module places the
+		* translation beside the paragraph it belongs to instead, as a sibling element
+		* inserted straight into the page's DOM.
+		*
+		* That is safe for the same reason the highlight layer is: the marks are painted
+		* with the CSS Custom Highlight API over ranges, and a sibling inserted *after* a
+		* paragraph changes no range that was already built. The offset map is built from
+		* the original markup before this runs and is keyed on the chapter, so the
+		* inserted text is not mapped and cannot become a note's anchor either — the
+		* selection reader refuses anything inside `data-cr-translation` for that reason.
+		*
+		* Pairing is by index: block `i` of the chapter's text and block `i` of the
+		* translation are the same paragraph, and both halves derive their block lists
+		* from the same string. A block whose translation is empty is skipped rather
+		* than drawn as an empty paragraph, which is what a model returning a blank line
+		* for a heading would otherwise leave on the page.
+		*/
+		/** The attribute every inserted paragraph carries, for lookup and for cleanup. */
+		const MARK = "data-cr-translation";
+		/**
+		* The page-level element one node sits under.
+		*
+		* A chapter's block may be a `<p>`, a `<li>`, or a run inside a `<p>` that a
+		* `<br>` split — but whatever the markup, the thing to insert after is the
+		* outermost element that does not leave the page.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param node - a node inside the block.
+		*/
+		function blockElementOf(page, node) {
+			let current = node;
+			while (current !== null && current !== page) {
+				if (current.parentElement === page) return current;
+				current = current.parentElement;
+			}
+			return null;
+		}
+		/**
+		* Every text node the range touches, in document order.
+		*
+		* Walks from the range's common ancestor rather than taking `startContainer`'s
+		* subtree: a block may start in one element and end in another (a paragraph
+		* split by a `<br>`, a list item holding an inline link), and the common
+		* ancestor is the smallest node containing all of it.
+		*
+		* @param range - the range to test nodes against.
+		*/
+		function textNodesIn(range) {
+			const container = range.commonAncestorContainer;
+			const root = container.nodeType === Node.ELEMENT_NODE ? container : container.parentNode;
+			if (root === null) return [];
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			const nodes = [];
+			for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) if (range.intersectsNode(node)) nodes.push(node);
+			return nodes;
+		}
+		/**
+		* Replace each block's characters with its translation, in place.
+		*
+		* This is what `only` mode draws: the chapter keeps its own markup — images,
+		* figures, captions, rules, links, ruby — and only the words change. The
+		* alternative, rebuilding the page from the translated strings, is what used to
+		* lose every illustration: a picture contributes no characters to
+		* `Chapter.text`, so a chapter rebuilt block by block has no block to put the
+		* picture on and drops it.
+		*
+		* Only **text nodes** are written, never `textContent` on an element: assigning
+		* the latter to a `<figure>` would delete the `<img>` inside it. A block whose
+		* range touches no text node is an image-only block, and stays exactly as the
+		* book drew it.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param map - that chapter's offset map, built from the pristine markup.
+		* @param texts - one translated block per block of `Chapter.text`.
+		* @returns the undo that puts the chapter's own words back.
+		*/
+		function replaceBlockTexts(page, map, texts) {
+			const original = /* @__PURE__ */ new Map();
+			const hidden = [];
+			const count = Math.min(texts.length, map.blocks.length);
+			for (let index = 0; index < count; index += 1) {
+				const block = map.blocks[index];
+				const text = texts[index];
+				if (block === void 0 || text === void 0) continue;
+				const value = text.trim();
+				if (value === "") continue;
+				const range = rangeOfOffsets(map, block.start, block.end);
+				if (range === null) continue;
+				const nodes = textNodesIn(range);
+				const first = nodes[0];
+				if (first === void 0) continue;
+				for (const node of nodes) if (!original.has(node)) original.set(node, node.data);
+				const from = first === range.startContainer ? range.startOffset : 0;
+				const lastIndex = nodes.length - 1;
+				first.replaceData(from, Math.max(0, (lastIndex === 0 && first === range.endContainer ? range.endOffset : first.length) - from), lastIndex === 0 ? value : "");
+				if (lastIndex === 0) continue;
+				for (const node of nodes.slice(1, lastIndex)) node.deleteData(0, node.length);
+				const last = nodes[lastIndex];
+				if (last !== void 0) {
+					const keep = last === range.endContainer ? Math.min(range.endOffset, last.length) : last.length;
+					last.deleteData(0, keep);
+				}
+			}
+			for (const element of [...page.querySelectorAll("a, em, i, strong, b, u, s, sub, sup, small, mark, code, span, ruby, rt, rp")]) {
+				if (element.children.length > 0 || element.textContent !== "") continue;
+				element.dataset.crEmptied = "";
+				hidden.push(element);
+			}
+			return () => {
+				for (const [node, data] of original) node.data = data;
+				for (const element of hidden) delete element.dataset.crEmptied;
+			};
+		}
+		/**
+		* Draw one chapter's translations beside its paragraphs./**
+		* Draw one chapter's translations beside its paragraphs.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param map - that chapter's offset map, built from the markup before this ran.
+		* @param texts - one translated block per block of `Chapter.text`.
+		* @returns the cleanup that removes everything this call inserted.
+		*/
+		function insertTranslations(page, map, texts) {
+			const inserted = [];
+			let previousElement = null;
+			let previousAnchor = null;
+			const count = Math.min(texts.length, map.blocks.length);
+			for (let index = 0; index < count; index += 1) {
+				const block = map.blocks[index];
+				const text = texts[index];
+				if (block === void 0 || text === void 0) continue;
+				const value = text.trim();
+				if (value === "") continue;
+				const range = rangeOfOffsets(map, block.start, block.end);
+				if (range === null) continue;
+				const element = blockElementOf(page, range.startContainer);
+				if (element === null) continue;
+				const paragraph = document.createElement("p");
+				paragraph.className = "dsh-cr-tr";
+				paragraph.setAttribute(MARK, "");
+				paragraph.textContent = value;
+				const anchor = element === previousElement && previousAnchor !== null && previousAnchor.parentNode !== null && previousAnchor !== null ? previousAnchor : element;
+				anchor.parentNode?.insertBefore(paragraph, anchor.nextSibling);
+				inserted.push(paragraph);
+				previousElement = element;
+				previousAnchor = paragraph;
+			}
+			return () => {
+				for (const paragraph of inserted) paragraph.remove();
+			};
 		}
 		// src/client/selection-bar.tsx
 		/**
@@ -4208,6 +5336,72 @@ window.__ModuleLoader__.load({
 		*/
 		const SELECTION_SETTLE_MS = 120;
 		/**
+		* The offset map of the page as it stands right now.
+		*
+		* The layout effect that keeps {@link ReadingView}'s `mapRef` current runs when
+		* the chapter renders, but the page's DOM is replaced whenever React re-assigns
+		* `dangerouslySetInnerHTML` — and a translation arriving is a render. A map read
+		* from the ref at that point describes nodes that are no longer on the page, so
+		* the translation effects build their own instead.
+		*
+		* The ref's map is still used when it matches: the text comparison is cheap and
+		* a rebuild walks every node, which is what the ref exists to avoid in the
+		* first place.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param chapter - the chapter it should hold.
+		*/
+		function currentMap(page, chapter) {
+			const existing = mapCache.get(page);
+			if (existing !== void 0 && existing.chapter === chapter.index && existing.margin === countTranslations(page)) return existing.map;
+			const map = buildMapOf(page, chapter);
+			mapCache.set(page, {
+				chapter: chapter.index,
+				margin: countTranslations(page),
+				map
+			});
+			return map;
+		}
+		/** How many translation paragraphs this plugin has inserted into a page. */
+		function countTranslations(page) {
+			return page.querySelectorAll("[data-cr-translation]").length;
+		}
+		/**
+		* Build an offset map for a page, keeping this plugin's own insertions out of it.
+		*
+		* The only thing this plugin inserts into a page is a translation paragraph, and
+		* those are siblings of the paragraphs they belong to — so they sit *inside* the
+		* element a map walks. Folding their text into the map would make it disagree
+		* with `Chapter.text` and send the chapter down the raw-offset fallback, whose
+		* text has no line breaks and therefore no divisible blocks; a second run of the
+		* insertion would then find one block instead of twenty-nine.
+		*
+		* The clone exists only to be measured. Its runs name the clone's text nodes,
+		* so they are discarded: what is taken from it is the block *ranges*, which are
+		* character offsets and identical in the real page.
+		*
+		* @param page - the element holding the chapter's markup.
+		* @param chapter - the chapter it holds.
+		*/
+		function buildMapOf(page, chapter) {
+			if (!(countTranslations(page) > 0)) {
+				const folded = buildTextMap(page);
+				return folded.text === chapter.text ? folded : buildRawTextMap(page);
+			}
+			const copy = page.cloneNode(true);
+			for (const element of [...copy.querySelectorAll("[data-cr-translation]")]) element.remove();
+			const folded = buildTextMap(copy);
+			const pristine = folded.text === chapter.text ? folded : buildRawTextMap(copy);
+			const real = buildTextMap(page);
+			return {
+				text: pristine.text,
+				runs: real.runs,
+				blocks: pristine.blocks
+			};
+		}
+		/** The last map built for a page element, keyed by that element. */
+		const mapCache = /* @__PURE__ */ new WeakMap();
+		/**
 		* Rewrite a stored image name to the address this package serves it on.
 		*
 		* The Host stored each image under its own content hash, so a chapter's markup
@@ -4231,6 +5425,9 @@ window.__ModuleLoader__.load({
 			const [loading, setLoading] = (0, react.useState)(true);
 			const [progress, setProgress] = (0, react.useState)(0);
 			const [tocOpen, setTocOpen] = (0, react.useState)(false);
+			/** Whether the AI companion's popover is up. It lives here because the panel is a
+			* child of the dock, not of the bar the button sits in. */
+			const [companionOpen, setCompanionOpen] = (0, react.useState)(false);
 			/**
 			* Every note of this book.
 			*
@@ -4249,9 +5446,40 @@ window.__ModuleLoader__.load({
 			const [sheet, setSheet] = (0, react.useState)(null);
 			/** One line of feedback, shown as a toast. */
 			const [notice, setNotice] = (0, react.useState)(null);
+			/**
+			* The AI companion's marks for the chapter on screen.
+			*
+			* Keyed to the chapter they were located in rather than replaced blindly, so a
+			* slow answer that arrives after the reader has turned the page is dropped
+			* instead of drawn over the new chapter's text.
+			*/
+			const [focusMarks, setFocusMarks] = (0, react.useState)(null);
+			/** Whether the marks are still being found for the chapter on screen. */
+			const [focusPhase, setFocusPhase] = (0, react.useState)("idle");
+			/**
+			* The translation of the chapter on screen, keyed to the chapter it belongs to.
+			*
+			* `null` is both "not asked for" and "asked for, still running": the phase below
+			* distinguishes them, and the page draws the original until a translation for
+			* *this* chapter arrives. A translation whose chapter index no longer matches is
+			* dropped rather than drawn, for the same reason the focus marks are.
+			*/
+			const [translated, setTranslated] = (0, react.useState)(null);
+			/**
+			* Whether a translation is still being fetched for the chapter on screen.
+			*
+			* Separate from the marks' phase because the two answer at very different
+			* speeds, and the control reports whichever is busy — see `companionPhase`.
+			*/
+			const [translationPhase, setTranslationPhase] = (0, react.useState)("idle");
+			preferences.translationMode === "only" && preferences.translateReading && translated !== null && chapter !== null && (translated.chapterIndex, chapter.index);
 			const scrollerRef = (0, react.useRef)(null);
 			const pageRef = (0, react.useRef)(null);
 			const dockRef = (0, react.useRef)(null);
+			/** The AI companion's button, which the popover aligns to. */
+			const companionRef = (0, react.useRef)(null);
+			/** The dock's capsule, so the popover opens above whatever rows are up. */
+			const barRef = (0, react.useRef)(null);
 			/**
 			* The reading view's own box.
 			*
@@ -4395,6 +5623,235 @@ window.__ModuleLoader__.load({
 				notes,
 				t
 			]);
+			/**
+			* Ask for one chapter's marks, and remember the in-flight call.
+			*
+			* `fetchFocus` rejects on nothing — every failure comes back as `{ok:false}` —
+			* so the only thing to remember is the promise, which a page turn cancels by
+			* ignoring. A duplicate request for a chapter already being fetched is
+			* returned rather than sent: the prefetch for chapter n+1 and the page turn
+			* into it would otherwise be two model calls for the same text.
+			*/
+			const focusCalls = (0, react.useRef)(/* @__PURE__ */ new Map());
+			(0, react.useEffect)(() => {
+				focusCalls.current.clear();
+			}, [book.id, preferences.focusReading]);
+			const requestFocus = (0, react.useCallback)((index) => {
+				const pending = focusCalls.current.get(index);
+				if (pending !== void 0) return pending;
+				const call = fetchFocus(book.id, index).finally(() => {
+					focusCalls.current.delete(index);
+				});
+				focusCalls.current.set(index, call);
+				return call;
+			}, [book.id]);
+			/**
+			* Ask for the chapter's focus marks whenever the switch is on.
+			*
+			* The chapter is analysed as soon as it is on screen rather than as it is
+			* scrolled into view: the answer is a property of the chapter, the reader
+			* asked for the whole of it, and a line that appeared halfway down a
+			* paragraph the reader had already passed would be a mark they never saw.
+			*
+			* The answer is applied only to the chapter it was asked for. A model call
+			* takes seconds, and a reader turning pages while it runs must not have the
+			* previous chapter's marks drawn over the new one.
+			*/
+			(0, react.useEffect)(() => {
+				if (!preferences.focusReading || chapter === null) {
+					setFocusMarks(null);
+					setFocusPhase("idle");
+					return;
+				}
+				const index = chapter.index;
+				let live = true;
+				setFocusPhase("working");
+				requestFocus(index).then((answer) => {
+					if (!live) return;
+					if (answer.ok !== true) {
+						setFocusPhase("idle");
+						setNotice({
+							id: Date.now(),
+							text: t("focus.error").replace("{error}", answer.error)
+						});
+						setFocusMarks(null);
+						return;
+					}
+					setFocusMarks({
+						chapterIndex: index,
+						spans: answer.focus.spans
+					});
+					setFocusPhase("idle");
+					if (index + 1 < chapter.count && focusCalls.current.size === 0) requestFocus(index + 1).catch(() => void 0);
+				});
+				return () => {
+					live = false;
+				};
+			}, [
+				book.id,
+				chapter,
+				preferences.focusReading,
+				requestFocus,
+				t
+			]);
+			/** Paint the focus marks, on the map the notes were painted against. */
+			(0, react.useEffect)(() => {
+				const map = mapRef.current;
+				if (map === null || focusMarks === null || chapter === null || focusMarks.chapterIndex !== chapter.index) {
+					clearFocus();
+					return;
+				}
+				paintFocus(map, focusMarks.spans);
+			}, [chapter, focusMarks]);
+			/**
+			* Draw the paired translations, in `both` mode.
+			*
+			* Runs after the map is built and after the marks are painted, and inserts
+			* paragraphs beside the chapter's own — see `translation-layer.ts` for why the
+			* insertion is DOM rather than React. Every path out of this effect removes
+			* what it inserted, so switching the mode back to `original`, changing the
+			* chapter, or receiving a new translation cannot leave a stale paragraph
+			* under a paragraph that has moved.
+			*
+			* `only` and `original` both insert nothing: the first rewrites the chapter's
+			* own text nodes in place (see the next effect), and the second is the book as
+			* imported.
+			*/
+			(0, react.useEffect)(() => {
+				const page = pageRef.current;
+				if (page === null || translated === null || chapter === null) return;
+				if (!preferences.translateReading) return;
+				if (preferences.translationMode !== "both") return;
+				if (translated.chapterIndex !== chapter.index) return;
+				return insertTranslations(page, currentMap(page, chapter), translated.blocks);
+			}, [
+				chapter,
+				translated,
+				preferences.translateReading,
+				preferences.translationMode
+			]);
+			/**
+			* Draw the translation *instead of* the chapter's words, in `only` mode.
+			*
+			* The chapter keeps its own markup: the pictures, their captions and the
+			* rules between sections stay where the book put them, and only the text
+			* nodes are rewritten. That distinction is the whole point — a chapter rebuilt
+			* from the translated strings has no block for a picture, because a picture
+			* contributes no characters to `Chapter.text` and so has no entry in the
+			* translation at all.
+			*
+			* The effect restores the original words on the way out, which is what makes
+			* switching back to `original` or `both` show the book again: React owns the
+			* markup as one `innerHTML` string, and it has not changed, so React will not
+			* re-render the subtree to undo this.
+			*/
+			(0, react.useEffect)(() => {
+				const page = pageRef.current;
+				if (page === null || translated === null || chapter === null) return;
+				if (!preferences.translateReading) return;
+				if (preferences.translationMode !== "only") return;
+				if (translated.chapterIndex !== chapter.index) return;
+				return replaceBlockTexts(page, currentMap(page, chapter), translated.blocks);
+			}, [
+				chapter,
+				translated,
+				preferences.translateReading,
+				preferences.translationMode
+			]);
+			/**
+			* The language this reader's translations are written in.
+			*
+			* The reader's own name when they typed one, and otherwise the language the
+			* reading interface is in. The interface's language is read off
+			* `<html lang>`, which the shell's locale service keeps current — `zh` becomes
+			* `zh-CN` there — because the `t` seat answers translated strings and cannot
+			* say which language it answered in. Resolved here rather than stored, so a
+			* reader who switches DSH's language gets the next chapter in the new one.
+			*/
+			const translationLanguage = (0, react.useMemo)(() => {
+				const named = (preferences.translationLanguage ?? "").trim();
+				if (named !== "") return named;
+				const tag = typeof document === "undefined" ? "" : document.documentElement.lang;
+				return tag === "" ? "en" : tag;
+			}, [preferences.translationLanguage]);
+			/**
+			* The same language as a name, for the popover's copy.
+			*
+			* The tag the translation is requested by is `zh-CN`, which is exactly right
+			* for the Host and unreadable on screen. `Intl.DisplayNames` is CLDR's own
+			* answer to "what is this language called, in the language the reader is
+			* reading in", so the popover says 简体中文 to a Chinese reader and Japanese to
+			* one reading in English. A tag the engine has no name for — or an engine
+			* without `Intl.DisplayNames` — keeps the tag rather than showing nothing,
+			* because a technical name is still true and a blank is not.
+			*/
+			const translationLanguageName = (0, react.useMemo)(() => {
+				const tag = translationLanguage;
+				if (typeof Intl.DisplayNames !== "function") return tag;
+				try {
+					const ui = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
+					return new Intl.DisplayNames([ui], { type: "language" }).of(tag) ?? tag;
+				} catch {
+					return tag;
+				}
+			}, [translationLanguage]);
+			(0, react.useEffect)(() => {
+				setTranslated(null);
+				setTranslationPhase("idle");
+			}, [
+				book.id,
+				chapter?.index,
+				translationLanguage
+			]);
+			/**
+			* Ask for the chapter's translation whenever the switch is on.
+			*
+			* The two features share one phase in the control — it says "a model is
+			* working" — but they run on separate effects: a translation is far slower
+			* than the marks, and waiting for the slower one to finish before drawing the
+			* dashes would hide an answer the reader had already received.
+			*/
+			(0, react.useEffect)(() => {
+				if (!preferences.translateReading || chapter === null) return;
+				const index = chapter.index;
+				const language = translationLanguage;
+				let live = true;
+				setTranslationPhase("working");
+				fetchTranslation(book.id, index, language).then((answer) => {
+					if (!live) return;
+					if (answer.ok !== true) {
+						setTranslationPhase("idle");
+						setNotice({
+							id: Date.now(),
+							text: t("translate.error").replace("{error}", answer.error)
+						});
+						return;
+					}
+					setTranslated({
+						chapterIndex: index,
+						blocks: answer.translation.blocks
+					});
+					setTranslationPhase("idle");
+				});
+				return () => {
+					live = false;
+				};
+			}, [
+				book.id,
+				chapter,
+				preferences.translateReading,
+				translationLanguage,
+				t
+			]);
+			/**
+			* What the control's text says, when the two features disagree.
+			*
+			* `working` if either is running: the shimmer is the product's word for "a
+			* model is working", and it is true while any call this control caused is
+			* still in flight. Neither finishing early nor the other failing turns it off
+			* while the other is still running.
+			*/
+			const companionPhase = focusPhase === "working" || translationPhase === "working" ? "working" : "idle";
 			/**
 			* Read how far into the chapter the viewport currently sits.
 			*
@@ -4923,6 +6380,16 @@ window.__ModuleLoader__.load({
 					rect
 				});
 			}, [noteAtPoint]);
+			/**
+			* Whether the mode bar is on screen.
+			*
+			* Only while a translation of this chapter is on the page: the bar chooses how
+			* something is shown, and a bar over the book with no translation behind it
+			* would offer three answers to a question nobody asked. `original` keeps it up
+			* — that is the mode a reader switches back *to* — so the condition is "this
+			* chapter has a translation", not "a translation is being drawn".
+			*/
+			const translateBar = preferences.translateReading && translated !== null && chapter !== null && translated.chapterIndex === chapter.index;
 			const style = {
 				"--dsh-cr-font-size": `${preferences.fontSize}px`,
 				"--dsh-cr-line-height": String(preferences.lineHeight)
@@ -5020,74 +6487,121 @@ window.__ModuleLoader__.load({
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: "dsh-cr-dock",
 						ref: dockRef,
-						children: [tocOpen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TocPanel, {
-							t,
-							outline,
-							current: chapter === null ? null : chapter.index,
-							onSelect: selectChapter
-						}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-							className: "dsh-cr-bar",
-							role: "toolbar",
-							"aria-label": t("reader.toolbar"),
-							children: [
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("reader.back"),
-									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { size: 16 }),
-									onClick: onBack
+						children: [
+							translateBar ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+								className: "dsh-cr-trbar",
+								role: "group",
+								"aria-label": t("translate.view"),
+								children: TRANSLATION_MODES.map((mode) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "dsh-cr-trbar-btn",
+									"data-current": preferences.translationMode === mode ? "" : void 0,
+									"aria-pressed": preferences.translationMode === mode,
+									onClick: () => onPreferences({
+										...preferences,
+										translationMode: mode
+									}),
+									children: t(MODE_LABEL[mode])
+								}, mode))
+							}) : null,
+							tocOpen ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TocPanel, {
+								t,
+								outline,
+								current: chapter === null ? null : chapter.index,
+								onSelect: selectChapter
+							}) : null,
+							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-bar",
+								role: "toolbar",
+								"aria-label": t("reader.toolbar"),
+								ref: barRef,
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("reader.back"),
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { size: 16 }),
+										onClick: onBack
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("reader.contents"),
+										buttonRef: contentsRef,
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconList, { size: 16 }),
+										expanded: tocOpen,
+										disabled: outline.filter((entry) => Number.isInteger(entry?.chapterIndex)).length <= 1,
+										onClick: () => setTocOpen((open) => !open)
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										className: "dsh-cr-progress-group",
+										children: [
+											/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+											/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChapterProgress, {
+												t,
+												value: progress,
+												title: chapterTitle(t, chapter, progress),
+												onSeek: seekTo
+											}),
+											/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {})
+										]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("font.smaller"),
+										glyph: "A−",
+										disabled: fontSizeIndex <= 0,
+										onClick: () => stepFont(FONT_SIZES[Math.max(0, fontSizeIndex - 1)] ?? preferences.fontSize)
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("font.larger"),
+										glyph: "A+",
+										disabled: fontSizeIndex >= FONT_SIZES.length - 1,
+										onClick: () => stepFont(FONT_SIZES[Math.min(FONT_SIZES.length - 1, fontSizeIndex + 1)] ?? preferences.fontSize)
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("reader.previous"),
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 16 }),
+										disabled: chapter === null || chapter.index <= 0,
+										onClick: () => {
+											if (chapter !== null) goto(chapter.index - 1);
+										}
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
+										label: t("reader.next"),
+										icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowRight, { size: 16 }),
+										disabled: chapter === null || chapter.index + 1 >= chapter.count,
+										onClick: () => {
+											if (chapter !== null) goto(chapter.index + 1);
+										}
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, { className: "dsh-cr-bar-sep-ai" }),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompanionControl, {
+										t,
+										focus: preferences.focusReading,
+										translate: preferences.translateReading,
+										phase: companionPhase,
+										open: companionOpen,
+										buttonRef: companionRef,
+										onToggle: () => setCompanionOpen((wasOpen) => !wasOpen)
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompanionPanel, {
+								t,
+								focus: preferences.focusReading,
+								translate: preferences.translateReading,
+								language: translationLanguageName,
+								open: companionOpen,
+								triggerRef: companionRef,
+								onFocus: (next) => onPreferences({
+									...preferences,
+									focusReading: next
 								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("reader.contents"),
-									buttonRef: contentsRef,
-									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconList, { size: 16 }),
-									expanded: tocOpen,
-									disabled: outline.filter((entry) => Number.isInteger(entry?.chapterIndex)).length <= 1,
-									onClick: () => setTocOpen((open) => !open)
+								onTranslate: (next) => onPreferences({
+									...preferences,
+									translateReading: next
 								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-									className: "dsh-cr-progress-group",
-									children: [
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChapterProgress, {
-											t,
-											value: progress,
-											title: chapterTitle(t, chapter, progress),
-											onSeek: seekTo
-										}),
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {})
-									]
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("font.smaller"),
-									glyph: "A−",
-									disabled: fontSizeIndex <= 0,
-									onClick: () => stepFont(FONT_SIZES[Math.max(0, fontSizeIndex - 1)] ?? preferences.fontSize)
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("font.larger"),
-									glyph: "A+",
-									disabled: fontSizeIndex >= FONT_SIZES.length - 1,
-									onClick: () => stepFont(FONT_SIZES[Math.min(FONT_SIZES.length - 1, fontSizeIndex + 1)] ?? preferences.fontSize)
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(BarSeparator, {}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("reader.previous"),
-									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowLeft, { size: 16 }),
-									disabled: chapter === null || chapter.index <= 0,
-									onClick: () => {
-										if (chapter !== null) goto(chapter.index - 1);
-									}
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DockButton, {
-									label: t("reader.next"),
-									icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconArrowRight, { size: 16 }),
-									disabled: chapter === null || chapter.index + 1 >= chapter.count,
-									onClick: () => {
-										if (chapter !== null) goto(chapter.index + 1);
-									}
-								})
-							]
-						})]
+								onClose: () => setCompanionOpen(false)
+							})
+						]
 					}),
 					notice === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Toast, {
 						text: notice.text,
@@ -5129,10 +6643,16 @@ window.__ModuleLoader__.load({
 			if (chapter === null) return percent;
 			return `${t("reader.chapterOf").replace("{index}", String(chapter.index + 1)).replace("{count}", String(chapter.count))} · ${percent}`;
 		}
+		/** The dictionary key each translation mode is drawn under. */
+		const MODE_LABEL = {
+			only: "translate.mode.only",
+			original: "translate.mode.original",
+			both: "translate.mode.both"
+		};
 		/** A hairline between two groups of dock controls. */
-		function BarSeparator() {
+		function BarSeparator(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: "dsh-cr-bar-sep",
+				className: props.className === void 0 ? "dsh-cr-bar-sep" : `dsh-cr-bar-sep ${props.className}`,
 				"aria-hidden": "true"
 			});
 		}
@@ -5175,6 +6695,185 @@ window.__ModuleLoader__.load({
 						})
 					})
 				})
+			});
+		}
+		/**
+		* The AI reading companion: its name, and the two switches behind it.
+		*
+		* A button that says what it is and opens a small popover holding both
+		* features. The button's text is the name, so the reader never has to hover to
+		* learn what the control is, and there is deliberately no tooltip: the popover
+		* is one press away and says everything the bubble used to.
+		*
+		* ## The three states of the text
+		*
+		*   - **off**: both switches are off, and the name is painted in the bar's dim
+		*     ink. Nothing is running, and nothing competes with the marks that are.
+		*   - **working**: a model call is in flight, and the name runs the shell's own
+		*     shimmer — the same sweep the transcript's reasoning rows use while a model
+		*     thinks. That is the whole reason the effect is worth having: it is the
+		*     product's existing word for "a model is working", not a second animation.
+		*   - **on**: a switch is on and nothing is running, so the name is painted in
+		*     the theme's accent. A cached chapter answers with no call, so it never
+		*     leaves this state; a chapter the model still has to read puts the text
+		*     back into `working` until the answer is on the page.
+		*
+		* The shimmer is `@dsh-cool/ui`'s `TextShimmer`, which is the shell's own
+		* component: it keeps the text selectable and announces it once, drawing the
+		* sweep over an inert duplicate. Reimplementing the sweep here would have been a
+		* second speed and a second mask to keep in step with the transcript's.
+		*
+		* The switches themselves live in {@link CompanionPanel}, which has to be a
+		* sibling of the bar rather than a child of it — see that component for why.
+		*/
+		function CompanionControl(props) {
+			const { t, focus, translate, phase, open, buttonRef, onToggle } = props;
+			const on = focus || translate;
+			const busy = phase === "working";
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+				type: "button",
+				ref: buttonRef,
+				className: "dsh-cr-ai-btn",
+				"data-on": on || void 0,
+				"data-busy": busy || void 0,
+				"aria-expanded": open,
+				"aria-haspopup": "dialog",
+				"aria-busy": busy || void 0,
+				onClick: onToggle,
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
+					active: busy,
+					className: "dsh-cr-ai-text",
+					children: t("focus.label")
+				})
+			});
+		}
+		/**
+		* The companion's popover: two switches over the dock.
+		*
+		* ## Why it is not drawn inside the bar
+		*
+		* The bar carries a `backdrop-filter`, and a filtered element is a *backdrop
+		* root*: a blur inside it samples the bar itself, which is nearly empty, and
+		* never the page behind. A translucent panel drawn there therefore stops being
+		* glass and becomes plain 70% white — the prose shows through it at full
+		* contrast, and two rows of labels over a line of text are unreadable. That was
+		* the bug this shape fixes.
+		*
+		* So the panel is a sibling of the bar inside the dock, which carries no filter
+		* of its own. Its blur then samples the page the way every menu in DSH does, and
+		* `MenuSurface`'s material looks like the material.
+		*
+		* ## Where it sits
+		*
+		* Measured against the trigger rather than centred on the dock: the trigger is
+		* the control the reader just pressed, so the panel's trailing edge lines up
+		* with it, and it opens upward from the capsule. The translation mode bar, when
+		* it is up, pushes it one bar higher — that bar is a sibling, so its height is
+		* read rather than guessed.
+		*
+		* Escape and an outside press both close it, and Escape puts the keyboard back
+		* on the trigger: the panel unmounts, and focus left on a removed node falls to
+		* the page body, where the next Tab restarts from the top of the document.
+		*/
+		function CompanionPanel(props) {
+			const { t, focus, translate, language, open, triggerRef, onFocus, onTranslate, onClose } = props;
+			const panelRef = (0, react.useRef)(null);
+			const [box, setBox] = (0, react.useState)(null);
+			(0, _deepseek_ai_dsh_client_ui_primitives.useDismissOnOutsidePointer)(triggerRef, open, onClose, panelRef);
+			(0, react.useEffect)(() => {
+				if (!open) return;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					onClose();
+					triggerRef.current?.focus();
+				};
+				document.addEventListener("keydown", onKeyDown);
+				return () => document.removeEventListener("keydown", onKeyDown);
+			}, [
+				open,
+				onClose,
+				triggerRef
+			]);
+			(0, react.useLayoutEffect)(() => {
+				if (!open) {
+					setBox(null);
+					return;
+				}
+				const place = () => {
+					const trigger = triggerRef.current;
+					const dock = trigger === null ? null : trigger.closest(".dsh-cr-dock");
+					if (trigger === null || dock === null) return;
+					const triggerBox = trigger.getBoundingClientRect();
+					const dockBox = dock.getBoundingClientRect();
+					const rows = [...dock.children].filter((row) => !row.classList.contains("dsh-cr-ai-pop")).map((row) => row.getBoundingClientRect().top);
+					const top = rows.length === 0 ? dockBox.top : Math.min(...rows);
+					setBox({
+						right: Math.round(dockBox.right - triggerBox.right),
+						bottom: Math.round(dockBox.bottom - top + 10)
+					});
+				};
+				place();
+				window.addEventListener("resize", place);
+				const dock = triggerRef.current?.closest(".dsh-cr-dock");
+				const observer = dock === void 0 || dock === null ? null : new ResizeObserver(place);
+				if (dock !== void 0 && dock !== null) observer?.observe(dock);
+				return () => {
+					window.removeEventListener("resize", place);
+					observer?.disconnect();
+				};
+			}, [open, triggerRef]);
+			if (!open || box === null) return null;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.MenuSurface, {
+				ref: panelRef,
+				className: "dsh-cr-ai-pop",
+				role: "dialog",
+				"aria-label": t("focus.label"),
+				style: {
+					right: box.right,
+					bottom: box.bottom
+				},
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompanionRow, {
+					label: t("focus.focusLabel"),
+					hint: t("focus.focusHint"),
+					checked: focus,
+					onChange: onFocus
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(CompanionRow, {
+					label: t("focus.translateLabel"),
+					hint: language === "" ? t("focus.translateHint") : t("focus.translateHintLanguage").replace("{language}", language),
+					checked: translate,
+					onChange: onTranslate
+				})]
+			});
+		}
+		/**
+		* One switch in the companion's popover.
+		*
+		* The row is the shell's field shape — a title, a hint under it, and the switch
+		* on the trailing edge — restated here rather than taken from
+		* `SettingsValueField`, which is a text field. The hint is the sentence that
+		* says what the switch does, so it carries the shell's own secondary label
+		* colour instead of a colour invented for this panel.
+		*/
+		function CompanionRow(props) {
+			const { label, hint, checked, onChange } = props;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cr-ai-row",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cr-ai-row-copy",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-ai-row-label",
+						children: label
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cr-ai-row-hint",
+						children: hint
+					})]
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Switch, {
+					checked,
+					label,
+					className: "dsh-cr-ai-row-switch",
+					onChange
+				})]
 			});
 		}
 		/**
@@ -6214,6 +7913,25 @@ window.__ModuleLoader__.load({
 		* here that reports a result.
 		*/
 		/**
+		* The picker's sentences, read from this plugin's dictionary.
+		*
+		* `@dsh-cool/ui` has no locale seat of its own, so the component is handed its
+		* copy rather than shipping a second language setting beside the page's.
+		*/
+		function pickerLabels(t) {
+			return {
+				label: t("shelf.model"),
+				unknown: t("shelf.model.unknown"),
+				search: t("shelf.model.search"),
+				searchEmpty: t("shelf.model.searchEmpty"),
+				empty: t("shelf.model.empty"),
+				unavailable: t("shelf.model.unavailable"),
+				effort: t("shelf.model.effort"),
+				effortLoading: t("shelf.model.effortLoading"),
+				effortFailed: t("shelf.model.effortFailed")
+			};
+		}
+		/**
 		* Hand one blob to the browser's own download machinery.
 		*
 		* @param blob - the archive.
@@ -6275,12 +7993,64 @@ window.__ModuleLoader__.load({
 		* @returns the modal, open for as long as it is mounted.
 		*/
 		function ShelfSettings(props) {
-			const { t, hideTitles, onHideTitles, onRestored, onClose } = props;
+			const { t, hideTitles, onHideTitles, language, onLanguage, onRestored, onClose } = props;
 			const [exporting, setExporting] = (0, react.useState)(false);
 			const [importing, setImporting] = (0, react.useState)(false);
 			/** The one line the backup section reports, and how it reads. */
 			const [notice, setNotice] = (0, react.useState)(null);
 			const fileRef = (0, react.useRef)(null);
+			/**
+			* The model the AI companion calls, as the dialog found it.
+			*
+			* `null` is a state rather than "not loaded": it is how the colophon follows
+			* DSH's current default until a reader pins a route. `settings` being null is
+			* the separate "not read yet" state, which is what keeps an empty picker from
+			* claiming the deployment has no models before it has been asked.
+			*/
+			const [settings, setSettings] = (0, react.useState)(null);
+			/** The one line the model section reports when a write fails. */
+			const [modelError, setModelError] = (0, react.useState)(null);
+			const [savingModel, setSavingModel] = (0, react.useState)(false);
+			(0, react.useEffect)(() => {
+				let live = true;
+				fetchModelSettings().then((answer) => {
+					if (!live) return;
+					if (answer.ok !== true) {
+						setModelError(t("shelf.model.failed").replace("{error}", answer.error));
+						return;
+					}
+					setSettings({
+						model: answer.model,
+						defaultModel: answer.defaultModel,
+						groups: answer.groups
+					});
+				});
+				return () => {
+					live = false;
+				};
+			}, [t]);
+			/**
+			* Write the chosen route, and keep the field on what the Host stored.
+			*
+			* The write is optimistic in neither direction: the field shows the new route
+			* only after the Host has answered, so a refused save leaves the picker naming
+			* the route that is actually in force.
+			*/
+			const chooseModel = (0, react.useCallback)((next) => {
+				setSavingModel(true);
+				setModelError(null);
+				saveModelSettings(next).then((answer) => {
+					setSavingModel(false);
+					if (answer.ok !== true) {
+						setModelError(t("shelf.model.failed").replace("{error}", answer.error));
+						return;
+					}
+					setSettings((current) => current === null ? current : {
+						...current,
+						model: answer.model
+					});
+				});
+			}, [t]);
 			const busy = exporting || importing;
 			const exportNow = async () => {
 				if (busy) return;
@@ -6327,6 +8097,41 @@ window.__ModuleLoader__.load({
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: "dsh-cr-settings",
 					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+							className: "dsh-cr-settings-section",
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-label",
+									children: t("shelf.model")
+								}),
+								settings === null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-settings-hint",
+									children: t("shelf.model.loading")
+								}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ModelPicker, {
+									id: "dsh-cr-settings-model",
+									labels: pickerLabels(t),
+									groups: settings.groups,
+									value: settings.model,
+									defaultRoute: settings.defaultModel,
+									disabled: savingModel,
+									onChange: (route) => chooseModel(route),
+									onReadEfforts: async (route) => {
+										const answer = await fetchModelEfforts(route.provider, route.model);
+										if (answer.ok === false) return {
+											ok: false,
+											error: answer.error
+										};
+										return answer;
+									}
+								}),
+								modelError === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: "dsh-cr-settings-notice",
+									"data-tone": "bad",
+									role: "alert",
+									children: modelError
+								})
+							]
+						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
 							className: "dsh-cr-settings-section",
 							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -6346,6 +8151,26 @@ window.__ModuleLoader__.load({
 									onChange: onHideTitles
 								})]
 							})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+							className: "dsh-cr-settings-section",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
+								className: "dsh-cr-settings-copy",
+								htmlFor: "dsh-cr-settings-language",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-label",
+									children: t("shelf.language")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-hint",
+									children: t("shelf.language.hint")
+								})]
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
+								id: "dsh-cr-settings-language",
+								value: language,
+								placeholder: t("shelf.language.placeholder"),
+								maxLength: 60,
+								onChange: (event) => onLanguage(event.target.value)
+							})]
 						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
 							className: "dsh-cr-settings-section",
@@ -7253,6 +9078,11 @@ window.__ModuleLoader__.load({
 						onHideTitles: (next) => setPreferences((current) => ({
 							...current,
 							hideTitles: next
+						})),
+						language: preferences.translationLanguage,
+						onLanguage: (next) => setPreferences((current) => ({
+							...current,
+							translationLanguage: next
 						})),
 						onRestored: (payload) => {
 							if (payload.restored > 0) refresh();

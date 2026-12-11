@@ -21,6 +21,7 @@
  */
 
 import type { NoteView } from './api.js'
+import type { FocusSpan } from '../shared/contract.js'
 import { rangeOfOffsets, type TextMap } from './text-map.js'
 
 /**
@@ -37,6 +38,15 @@ const HIGHLIGHT_NAME: Readonly<Record<NoteView['kind'], string>> = {
 
 /** The kinds, in the order the registry is written. */
 const KINDS: readonly NoteView['kind'][] = ['underline', 'wavy', 'highlight']
+
+/**
+ * The registry name the AI companion's marks are painted under.
+ *
+ * A name of its own rather than one of the note kinds: the two are drawn from
+ * different sources — notes from `notes.json`, focus from `focus.json` — and a
+ * shared name would make one clear the other.
+ */
+const FOCUS_NAME = 'dsh-cr-focus'
 
 /** Whether this browser can paint a range without wrapping it. */
 export function canHighlight(): boolean {
@@ -86,6 +96,48 @@ export function paintNotes(map: TextMap, notes: readonly NoteView[], chapterInde
 export function clearNotes(): void {
   if (!canHighlight()) return
   for (const kind of KINDS) CSS.highlights.delete(HIGHLIGHT_NAME[kind])
+}
+
+/**
+ * Paint the AI companion's marks for one chapter.
+ *
+ * Called with the same map the notes are drawn against, and after them, so the
+ * focus line sits over a passage that is also underlined: the model and the
+ * reader can both find the same sentence worth marking, and neither should erase
+ * the other. The registry name is cleared first, because a chapter that is
+ * replaced by one without marks would otherwise keep drawing the old ranges.
+ *
+ * @param map - the chapter's offset map.
+ * @param spans - the marks, as character offsets into the chapter's text.
+ */
+export function paintFocus(map: TextMap, spans: readonly FocusSpan[]): void {
+  if (!canHighlight()) return
+  CSS.highlights.delete(FOCUS_NAME)
+  if (spans.length === 0) return
+  const ranges: Range[] = []
+  for (const span of spans) {
+    const range = rangeOfOffsets(map, span.start, span.end)
+    if (range !== null) ranges.push(range)
+  }
+  if (ranges.length > 0) CSS.highlights.set(FOCUS_NAME, new Highlight(...ranges))
+}
+
+/** Remove the AI companion's marks without touching the notes'. */
+export function clearFocus(): void {
+  if (!canHighlight()) return
+  CSS.highlights.delete(FOCUS_NAME)
+}
+
+/**
+ * Clear the marks this module drew, notes and focus alike.
+ *
+ * Kept as one call because a chapter change replaces both at once: the notes of
+ * the next chapter are painted by the effect that follows, and a focus set left
+ * behind would draw the previous chapter's dashes under the new text.
+ */
+export function clearAllMarks(): void {
+  clearNotes()
+  clearFocus()
 }
 
 /**

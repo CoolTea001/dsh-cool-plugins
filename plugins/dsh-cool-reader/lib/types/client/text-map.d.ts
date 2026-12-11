@@ -47,7 +47,36 @@ export interface TextMap {
     /** The reading-order text, which should equal `Chapter.text`. */
     text: string;
     runs: readonly TextRun[];
+    /**
+     * The character range of each block, in reading order.
+     *
+     * A block is one line of {@link text}, so this is the DOM side of the pairing a
+     * translation uses: block `i` of the chapter and block `i` of this list are the
+     * same paragraph. Built from the finished text by {@link blocksOfText}, so the
+     * count always matches the Host's own split.
+     */
+    blocks: readonly BlockRange[];
 }
+/** One block's characters, as a range into {@link TextMap.text}. */
+export interface BlockRange {
+    /** Character offset this block starts at. */
+    start: number;
+    /** Just past this block's last character. The newline after it is not included. */
+    end: number;
+}
+/**
+ * The character range of every block of a chapter's text.
+ *
+ * Derived from the finished text rather than collected as the walk goes, so this
+ * list is always exactly the split the Host's projection makes — a block the page
+ * drew as one paragraph but the text has no newline for cannot become a block
+ * here, and the two halves cannot disagree about how many paragraphs a chapter
+ * has. A translation is paired by this index, which is why it is computed from
+ * the same string the Host translated.
+ *
+ * @param text - a chapter's reading-order text.
+ */
+export declare function blocksOfText(text: string): BlockRange[];
 /**
  * Build the offset map for one rendered chapter.
  *

@@ -65,7 +65,7 @@ const READER_CSS = [
   // `html.ct-bg-on ::highlight(...)` matches nothing — measured, not assumed —
   // and the wallpaper case has to be expressed as a value the `html` marker
   // changes rather than as a selector it gates.
-  `.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
+  `.${READER_ROOT_CLASS}{--dsh-cr-mark:var(--dsw-alias-brand-primary);--dsh-cr-focus:var(--dsw-alias-brand-primary);--dsh-cr-highlight:var(--dsw-alias-state-warn-primary);--dsh-cr-cover-radius:7px;--dsh-cr-cover-serif:'Songti SC','Noto Serif SC','Source Han Serif SC',STSong,SimSun,Georgia,serif;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.6}`,
   // `dsh-cool-theme` marks a document whose appearance carries a wallpaper with
   // `ct-bg-on`. The reading surface is transparent, so on such a page a note's
   // line is drawn over a photograph: the accent colour measures about 1:1
@@ -79,7 +79,7 @@ const READER_CSS = [
   // stayed accent-coloured on a wallpaper — measured, not assumed. Matching the
   // root's own class under the marker outranks it while still being one
   // declaration.
-  'html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor}',
+  'html.ct-bg-on .dsh-cr-root{--dsh-cr-mark:currentColor;--dsh-cr-focus:currentColor}',
 
   // 2. Library.
 
@@ -352,15 +352,31 @@ const READER_CSS = [
   '.dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}',
   '.dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}',
 
-  // 4c. The shelf's settings dialog.
+  // 4c. The settings dialog.
   //
-  // Two sections, each a small block under the header: the title switch, then
-  // the backup pair. The card, its header and its footer are the shell's; this
-  // sheet decides only how the blocks sit and how the one line of feedback looks
-  // under the buttons it belongs to.
-  '.dsh-cr-settings-dialog{width:min(440px,100%)}',
-  '.dsh-cr-settings{display:flex;flex-direction:column;gap:18px}',
-  '.dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0}',
+  // Three sections, each a block under the header: the model picker, the title
+  // switch, then the backup pair. The card, its header and its footer are the
+  // shell's; this sheet decides only how wide the card is, how the blocks sit,
+  // and how the one line of feedback looks under the buttons it belongs to.
+  //
+  // 520px rather than the 440 a two-field form wanted: the model picker's field
+  // prints `provider / model / effort` on one line, and at 440 the longest real
+  // route already ended in an ellipsis — the one value the reader opened the
+  // dialog to read. The cap is the shell's own comfortable dialog measure, and
+  // `100%` keeps a narrow window from being told what to do.
+  '.dsh-cr-settings-dialog{width:min(520px,100%)}',
+  // The sections are separated by a hairline rather than by space alone: three
+  // settings of different heights read as one run of text at this measure, and the
+  // line is what says where one answer ends.
+  //
+  // The rule is drawn on the following sibling so the first section never carries
+  // a line above it, and it spans the body's full width instead of the section's
+  // inset — a line that stopped short of the rows would read as a table cell.
+  '.dsh-cr-settings{display:flex;flex-direction:column}',
+  '.dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 0}',
+  '.dsh-cr-settings-section:first-child{padding-top:0}',
+  '.dsh-cr-settings-section:last-child{padding-bottom:0}',
+  '.dsh-cr-settings-section+.dsh-cr-settings-section{border-top:.5px solid var(--dsw-alias-border-l3)}',
   // The switch's row is the one place the copy and the control sit side by side:
   // the hint is the label's own explanation, so the two read as one item and the
   // switch takes the trailing edge rather than a line of its own.
@@ -542,6 +558,91 @@ const READER_CSS = [
   // need it most; a wrapper with no size of its own keeps the bar's own layout
   // exactly as the buttons set it.
   `.${READER_ROOT_CLASS} .dsh-cr-dock-tip{display:inline-flex;flex:none}`,
+  // The AI companion: the one control in the bar that is text rather than a
+  // glyph. The capsule is a dark surface in both appearances, so everything here
+  // is mixed toward the dock's own ink rather than read from a page token.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-wrap{position:relative;display:inline-flex;flex:none;align-items:center}`,
+  // The button's own text is the control's name. Its default ink is the bar's
+  // dim tone, so a reader scanning the capsule finds it as one more quiet
+  // control; the accent appears only when the companion is actually on, which is
+  // what makes "there is a model in this book" visible without opening anything.
+  //
+  // The accent is the business blue rather than `brand-primary`: the dock is dark
+  // in both appearances, and `brand-primary` is near-black in the light one, so
+  // it would put dark text on a dark fill. The business blue is the same hue in
+  // both, and is mixed toward the dock's ink so a 12.5px label stays legible.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:1px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[aria-expanded='true']{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
+  // On, but idle: the accent. Working: the shimmer's own gradient supplies the
+  // motion, so the base colour stays the accent and the sweep is the only thing
+  // moving — two animations on one label would fight.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-on]{color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 62%,var(--dsh-cr-dock-ink-strong))}`,
+  // `TextShimmer` draws its own overlay; the button only has to keep the label
+  // from being selectable by a stray drag across the dock, which would otherwise
+  // put a caret in a control.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none}`,
+  // The popover. Its material is the shell's `MenuSurface` — the translucent
+  // fill, the 40px backdrop blur and the prominent elevation are that
+  // component's, so this panel is the same glass as every menu in the product
+  // rather than a second one tuned by hand. What is set here is only the box
+  // this particular form needs: a width that fits two sentences, and the 12px
+  // card radius of a compact menu.
+  //
+  // It is positioned against the dock from the trigger's own box, and it is
+  // mounted as a **sibling of the bar** rather than inside it. That is the
+  // important part: the bar carries a `backdrop-filter`, so it is a backdrop
+  // root, and a blur inside it samples the capsule — nearly empty — instead of
+  // the page. The glass then stops being glass and the prose shows through the
+  // labels, which is exactly the fault this placement fixes.
+  //
+  // Absolute against the dock rather than fixed against the viewport: the
+  // reader's root is a size container, which is a containing block for
+  // positioned descendants, so viewport coordinates land in the wrong space the
+  // moment the panel is not at the window's origin.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-pop{position:absolute;right:0;bottom:0;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;gap:0;width:min(288px,calc(100vw - 40px));padding:4px;border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);pointer-events:auto}`,
+  // The rows take the shell's menu-row metrics: 13px label, secondary hint, the
+  // same 8px inset a menu item has, and a l2 hairline between two rows.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 8px;border-radius:var(--dsw-radius-sm)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row + .dsh-cr-ai-row{border-top:0.5px solid var(--dsw-alias-border-l2);border-radius:0 0 var(--dsw-radius-sm) var(--dsw-radius-sm)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row-copy{display:flex;flex-direction:column;gap:3px;min-width:0}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row-hint{font-size:11.5px;line-height:1.55;font-weight:400;color:var(--dsw-alias-label-tertiary)}`,
+  // The switch is the shell's, so only its room beside the copy is set here: it
+  // must not shrink when a description wraps to three lines.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-row-switch{flex:none;margin-top:1px}`,
+
+  // The translation mode bar: a second, smaller capsule above the dock.
+  //
+  // It is a row of three plain words rather than a segmented control, because the
+  // shell's segmented control paints from page tokens and this surface is the
+  // dock's own dark fill. The current choice is marked by a filled pill, so the
+  // state is visible without reading three buttons.
+  `.${READER_ROOT_CLASS} .dsh-cr-trbar{display:flex;align-items:center;gap:2px;box-sizing:border-box;padding:3px;border-radius:999px;background:var(--dsh-cr-dock-fill);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:0 10px 26px color-mix(in srgb,#000 40%,transparent),0 1px 4px color-mix(in srgb,#000 26%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent);color:var(--dsh-cr-dock-ink);pointer-events:auto}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{padding:5px 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:11.5px;line-height:1.3;font-weight:500;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-trbar-btn:hover{color:var(--dsh-cr-dock-ink-strong)}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-trbar-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:-1px}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-trbar-btn[data-current]{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
+
+  // The paired translation, inserted beside each paragraph in `both` mode.
+  //
+  // The translation is set at the body's own size and line height, with the
+  // paragraph's own indent and margin: it is the same text in another language,
+  // so it reads as the next paragraph rather than as a caption under the first.
+  // A smaller size was tried and it made every paragraph pair look like a
+  // quotation with an attribution — the reader could not tell the sentence of
+  // record from the gloss without checking the language.
+  //
+  // Only the colour drops a level, which is what tells the two apart at a glance
+  // without altering either one's shape. The margin is inherited from the page's
+  // own `p` rule, so the pair is spaced as two paragraphs of the same chapter.
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-tr{margin:0 0 calc(var(--dsh-cr-font-size,17px) * .9);text-indent:2em;font-size:inherit;line-height:inherit;color:var(--dsw-alias-label-tertiary);text-align:justify}`,
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} .dsh-cr-tr a{color:inherit}`,
+  // An inline element the `only` mode emptied — a link whose whole label was
+  // replaced by the paragraph's translation — would otherwise keep a tab stop
+  // and a fragment target on nothing.
+  `.${READER_ROOT_CLASS} .${PAGE_CLASS} [data-cr-emptied]{display:none}`,
 
   // The chapter's own progress: a bare 4px track, no readout beside it. The band
   // around the track is the pointer's real target, because a 4px line cannot be
@@ -737,6 +838,10 @@ const READER_CSS = [
   '::highlight(dsh-cr-underline){text-decoration:underline 1.5px solid;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}',
   '::highlight(dsh-cr-wavy){text-decoration:underline 1.5px wavy;text-decoration-color:var(--dsh-cr-mark,currentColor);text-decoration-skip-ink:none;text-underline-offset:.35em}',
   '::highlight(dsh-cr-highlight){background-color:color-mix(in srgb,var(--dsh-cr-highlight,var(--dsw-alias-state-warn-primary)) 24%,transparent);color:inherit}',
+  // The AI companion's mark. Dashed so it is told apart from the reader's own
+  // underline by shape rather than by colour alone — the two can sit on the same
+  // sentence, and a reader has to be able to tell which line they drew.
+  '::highlight(dsh-cr-focus){text-decoration:underline 2px dashed;text-decoration-color:var(--dsh-cr-focus,var(--dsw-alias-brand-primary));text-decoration-skip-ink:none;text-underline-offset:.42em}',
 
   // The notes page. Its header reuses the shelf's, so the two pages read as one
   // panel's states rather than as two pages that happen to be the same plugin.
@@ -932,6 +1037,27 @@ const READER_CSS = [
   '@container (max-width:600px){',
   `.${READER_ROOT_CLASS} .dsh-cr-progress-group{display:none}`,
   '}',
+  // Below the width where the progress track has gone, the companion's label is
+  // what tightens before anything else does: it is the one control whose text is
+  // as wide as its name, and a space saved here is a space the two page arrows
+  // keep. The popover is unaffected — it is sized against the viewport, not the
+  // capsule.
+  '@container (max-width:420px){',
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn{padding:0 9px;font-size:12px}`,
+  '}',
+  // Past this, the remaining dividers give up their margins before the label
+  // gives up its room: a line with 2px either side still separates, and the
+  // label is the control a press has to land on. Measured: the capsule starts
+  // clipping its own content at about 340px without this. The label never
+  // truncates here — a shortened name would be a different name — so what gives
+  // way is the letter-spacing and then the padding.
+  '@container (max-width:360px){',
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn{padding:0 7px;font-size:11.5px;letter-spacing:0}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-bar-sep{margin:0 1px}`,
+  // The dock's own 16px gutters shrink too, so the last few pixels come from the
+  // frame rather than from the label the reader has to press.
+  `.${READER_ROOT_CLASS} .dsh-cr-dock{padding:0 8px}`,
+  '}',
   '@media (max-width:760px){',
   `.${READER_ROOT_CLASS} .${PAGE_CLASS}{padding-left:18px;padding-right:18px}`,
   // The sheet cannot sit beside the prose in a pane this narrow without covering
@@ -941,7 +1067,7 @@ const READER_CSS = [
   // A reader who prefers reduced motion is not given a sliding fill or a
   // softened capsule.
   '@media (prefers-reduced-motion:reduce){',
-  `.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more{transition:none!important}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more,.${READER_ROOT_CLASS} .dsh-cr-ai-btn,.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{transition:none!important}`,
   '}',
 
   // 10. The wallpaper hand-off. `dsh-cool-theme` paints a fixed layer behind the

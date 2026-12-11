@@ -21,6 +21,32 @@ const plugin = await import('../lib/index.js')
 
 /** Routes the plugin registered, keyed by path. */
 const routes = new Map()
+/**
+ * The model the focus route calls.
+ *
+ * A stand-in rather than a real provider: the point of the probe is the contract
+ * around the call — what is quoted, what is located, what is cached — and a live
+ * model would make the answer a different test every run. Each entry names the
+ * quote the fake answers with on the chapter it is asked about.
+ */
+const modelCalls = []
+let modelAnswer = { quotes: [] }
+const llm = {
+  listProviders: () => [{ id: 'fake', name: 'Fake Provider' }],
+  listModels: async () => [{ id: 'probe-model', name: 'Probe Model' }, { id: 'second-model', name: 'Second Model' }],
+  resolveModelInfo: async () => ({ reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } }),
+  stream(options) {
+    modelCalls.push(options)
+    const text = typeof modelAnswer === 'function'
+      ? modelAnswer(options)
+      : JSON.stringify(modelAnswer)
+    return (async function* () {
+      yield { type: 'text-delta', text }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
+  },
+}
+
 const ctx = {
   effect: (factory) => {
     const dispose = factory()
@@ -28,14 +54,19 @@ const ctx = {
       if (typeof dispose === 'function') dispose()
     }
   },
-  get: (name) => (name === 'webServer'
-    ? {
-        register: ({ path, handler }) => {
-          routes.set(path, handler)
-          return () => routes.delete(path)
-        },
-      }
-    : undefined),
+  get: (name) => {
+    if (name === 'llm') return llm
+    if (name === 'agentDefaultModel') {
+      return { currentSelection: () => ({ provider: 'fake', model: 'probe-model' }) }
+    }
+    if (name !== 'webServer') return undefined
+    return {
+      register: ({ path, handler }) => {
+        routes.set(path, handler)
+        return () => routes.delete(path)
+      },
+    }
+  },
 }
 plugin.apply(ctx)
 
@@ -1070,6 +1101,100 @@ const zeroSession = await call(plugin.API_PATHS.session, {
 })
 check('an empty session is refused', zeroSession.status === 400, String(zeroSession.status))
 
+// 21d. The AI reading companion: the model quotes, the Host locates, the answer
+//      is stored and reused, and the caps hold against a model that overreaches.
+//
+//      The fixture is long on purpose. The share cap is a share of a real
+//      chapter, and a five-sentence chapter cannot show it clipping anything.
+const focusQuote = '这一段必须被完整地标记出来'
+const focusText = [
+  '第一章 专注',
+  '',
+  `　　${'前面还有一些铺垫的文字。'.repeat(40)}${focusQuote}。${'后面也还有不少内容。'.repeat(40)}`,
+  '',
+].join('\n')
+const focusImport = await call(plugin.API_PATHS.import, {
+  url: `${plugin.API_PATHS.import}?name=focus-fixture.txt`,
+  body: Buffer.from(focusText, 'utf8'),
+})
+const focusBook = focusImport.json?.results?.[0]?.book?.id ?? ''
+const focusChapter = 0
+const focusChapterText = (await call(plugin.API_PATHS.chapter, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter }),
+})).json?.chapter?.text ?? ''
+
+// The fake model returns a passage the chapter really contains, so this checks
+// the whole path — prompt, call, parse, locate, store — and not just the parser.
+modelAnswer = { quotes: [focusQuote] }
+const firstFocus = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter }),
+})
+check('the focus route marks a quoted passage', firstFocus.json?.ok === true && firstFocus.json.focus.spans.length === 1, JSON.stringify(firstFocus.json).slice(0, 240))
+const span = firstFocus.json?.focus?.spans?.[0]
+check(
+  'the mark covers the words the model quoted',
+  span !== undefined && focusChapterText.slice(span.start, span.end) === focusQuote,
+  JSON.stringify(span),
+)
+check('the call recorded the route that produced it', firstFocus.json?.focus?.model === 'fake/probe-model', String(firstFocus.json?.focus?.model))
+
+// A second ask is served from the stored record: a chapter a reader returns to
+// must not spend another model call.
+const callsBefore = modelCalls.length
+const secondFocus = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter }),
+})
+check('a stored answer costs no second call', modelCalls.length === callsBefore, `${callsBefore} → ${modelCalls.length}`)
+check('a stored answer is the same answer', JSON.stringify(secondFocus.json?.focus?.spans) === JSON.stringify(firstFocus.json?.focus?.spans), JSON.stringify(secondFocus.json?.focus?.spans))
+
+// `refresh` is the reader turning the switch on again, and it asks the model.
+modelCalls.length = 0
+await call(plugin.API_PATHS.focus, { body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter, refresh: true }) })
+check('refresh asks the model again', modelCalls.length === 1, String(modelCalls.length))
+
+// A quote that is not in the chapter is dropped rather than approximated.
+modelAnswer = { quotes: ['这句话并不在这一章里', focusQuote] }
+const partly = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter, refresh: true }),
+})
+check('a quote that is not in the chapter is dropped', partly.json?.focus?.spans?.length === 1, JSON.stringify(partly.json?.focus?.spans))
+
+// A model that marks most of the chapter is clipped to the share cap.
+modelAnswer = { quotes: [focusChapterText] }
+const overreaching = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter, refresh: true }),
+})
+const coveredChars = (overreaching.json?.focus?.spans ?? []).reduce((total, entry) => total + (entry.end - entry.start), 0)
+check(
+  'an answer over the share cap is clipped',
+  coveredChars <= Math.floor(focusChapterText.length * 0.3) && (overreaching.json?.focus?.spans ?? []).length === 0,
+  `${coveredChars}/${focusChapterText.length}`,
+)
+
+// An answer with nothing readable is an error, not an empty set of marks: the
+// page must be able to tell "nothing to mark" from "the call went wrong".
+modelAnswer = () => '抱歉，我无法完成这个请求。'
+const unreadable = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter, refresh: true }),
+})
+check('an unreadable answer is an error', unreadable.json?.ok === false, JSON.stringify(unreadable.json).slice(0, 200))
+
+// Nothing worth marking is a successful empty answer, and it is stored.
+modelAnswer = { quotes: [] }
+const nothing = await call(plugin.API_PATHS.focus, {
+  body: JSON.stringify({ bookId: focusBook, chapterIndex: focusChapter, refresh: true }),
+})
+check('an empty answer is a success with no spans', nothing.json?.ok === true && nothing.json.focus.spans.length === 0, JSON.stringify(nothing.json).slice(0, 200))
+
+const missingBook = await call(plugin.API_PATHS.focus, { body: JSON.stringify({ bookId: 'nope', chapterIndex: 0 }) })
+check('a focus request for an unknown book is refused', missingBook.status === 400, String(missingBook.status))
+
+// Deleting a book takes the model calls spent on it with it.
+await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: focusBook }) })
+const goneFocus = await call(plugin.API_PATHS.focus, { body: JSON.stringify({ bookId: focusBook, chapterIndex: 0 }) })
+check('deleting a book removes its focus marks', goneFocus.status === 400 || goneFocus.status === 404, String(goneFocus.status))
+
+
 // Deleting a book takes its reading time with it.
 await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: statsBook }) })
 const statsAfterDelete = await call(plugin.API_PATHS.stats, { method: 'GET' })
@@ -1078,6 +1203,146 @@ check(
   statsAfterDelete.json?.days?.some((entry) => entry.day === '2026-03-01') !== true,
   JSON.stringify(statsAfterDelete.json?.days),
 )
+
+
+
+// 21e. The model settings: the catalog the picker draws, the route stored when
+//      one is pinned, and the effort list one route offers.
+const modelRead = await call(plugin.API_PATHS.model, { method: 'GET' })
+check('the model route lists the catalog', modelRead.json?.ok === true && modelRead.json.groups.length === 1, JSON.stringify(modelRead.json).slice(0, 200))
+check('the catalog names the models', modelRead.json?.groups?.[0]?.models?.length === 2, JSON.stringify(modelRead.json?.groups?.[0]?.models))
+check('an unpinned plugin follows the default', modelRead.json?.model === null, String(modelRead.json?.model))
+check('the default route is reported', modelRead.json?.defaultModel?.provider === 'fake', JSON.stringify(modelRead.json?.defaultModel))
+
+const pinned = await call(plugin.API_PATHS.model, {
+  body: JSON.stringify({ model: { provider: 'fake', model: 'second-model', reasoningEffort: 'high' } }),
+})
+check('a pinned route is stored', pinned.json?.ok === true && pinned.json.model.model === 'second-model', JSON.stringify(pinned.json))
+const afterPin = await call(plugin.API_PATHS.model, { method: 'GET' })
+check('a pinned route is served back', afterPin.json?.model?.reasoningEffort === 'high', JSON.stringify(afterPin.json?.model))
+
+// There is no control that unpicks a route, so a null is refused rather than
+// treated as "clear": the contract would otherwise carry a write nothing can make.
+const cleared = await call(plugin.API_PATHS.model, { body: JSON.stringify({ model: null }) })
+check('a null route is refused', cleared.status === 400, `${cleared.status} ${JSON.stringify(cleared.json)}`)
+
+const badRoute = await call(plugin.API_PATHS.model, { body: JSON.stringify({ model: { provider: '', model: 'x' } }) })
+check('a malformed route is refused', badRoute.status === 400, String(badRoute.status))
+
+const efforts = await call(plugin.API_PATHS.modelEfforts, { body: JSON.stringify({ provider: 'fake', model: 'probe-model' }) })
+check('the effort list is served', efforts.json?.ok === true && efforts.json.efforts.length === 2, JSON.stringify(efforts.json))
+const badEfforts = await call(plugin.API_PATHS.modelEfforts, { body: JSON.stringify({ provider: 'fake' }) })
+check('an effort request without a model is refused', badEfforts.status === 400, String(badEfforts.status))
+
+
+// 22. Backup and restore: the whole library as one archive, and back again.
+//
+//     The two routes are driven with the same bytes the page would send, so this
+//     checks the round trip a reader relies on: export, remove everything, import
+//     the file, and find the library as it was — with the progress and the notes
+//     it carried, and without touching the books that were already there.
+//
+//     One note is written first: the note sections above end with every note on
+//     this book deleted, and a restore can only be shown to carry notes if the
+//     archive was taken while one existed.
+await call(plugin.API_PATHS.note, {
+  body: JSON.stringify({ bookId: notesBook, kind: 'highlight', anchor: passage, text: '备份里的笔记' }),
+})
+const libraryBeforeBackup = (await call(plugin.API_PATHS.library, { method: 'GET' })).json?.books ?? []
+const backup = await call(plugin.API_PATHS.backup, { method: 'GET' })
+check('backup answers an archive', backup.status === 200 && backup.raw.headers['content-type'] === 'application/zip', `${backup.status} ${backup.raw.headers['content-type']}`)
+check(
+  'backup names a download file',
+  /filename\*=UTF-8''cool-reader-\d{4}-\d{2}-\d{2}\.zip/u.test(backup.raw.headers['content-disposition'] ?? ''),
+  backup.raw.headers['content-disposition'],
+)
+check('backup carries bytes', backup.raw.body.length > 0, String(backup.raw.body.length))
+
+const { unzipSync, zipSync, strToU8 } = await import('fflate')
+const backupFiles = unzipSync(backup.raw.body)
+check('backup has a manifest', backupFiles['backup.json'] !== undefined, Object.keys(backupFiles).slice(0, 4).join(', '))
+check(
+  'the manifest names this plugin',
+  JSON.parse(Buffer.from(backupFiles['backup.json']).toString('utf8')).format === 'dsh-cool-reader-backup',
+  Buffer.from(backupFiles['backup.json'] ?? []).toString('utf8'),
+)
+check(
+  'every book on the shelf is in the archive',
+  libraryBeforeBackup.every((book) => backupFiles[`books/${book.id}/meta.json`] !== undefined),
+  Object.keys(backupFiles).filter((name) => name.endsWith('meta.json')).length + ' books',
+)
+
+// Remove every book, then bring the archive back.
+for (const book of libraryBeforeBackup) {
+  await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: book.id }) })
+}
+const emptied = await call(plugin.API_PATHS.library, { method: 'GET' })
+check('the shelf is empty before the restore', emptied.json?.books?.length === 0, String(emptied.json?.books?.length))
+
+const restored = await call(plugin.API_PATHS.restore, { body: backup.raw.body })
+check('restore answers a summary', restored.json?.ok === true, JSON.stringify(restored.json).slice(0, 240))
+check('restore writes every book back', restored.json?.restored === libraryBeforeBackup.length, JSON.stringify(restored.json))
+check('restore reports nothing skipped', restored.json?.skipped === 0, String(restored.json?.skipped))
+check('restore reports no failure', restored.json?.failed?.length === 0, JSON.stringify(restored.json?.failed))
+
+const libraryAfterRestore = (await call(plugin.API_PATHS.library, { method: 'GET' })).json?.books ?? []
+check('the shelf lists the same books', libraryAfterRestore.length === libraryBeforeBackup.length, String(libraryAfterRestore.length))
+const restoredShifted = libraryAfterRestore.find((book) => book.id === shiftedBook?.id)
+const beforeShifted = libraryBeforeBackup.find((book) => book.id === shiftedBook?.id)
+check(
+  'a restored book keeps its reading position',
+  JSON.stringify(restoredShifted?.progress) === JSON.stringify(beforeShifted?.progress),
+  `${JSON.stringify(restoredShifted?.progress)} vs ${JSON.stringify(beforeShifted?.progress)}`,
+)
+check(
+  'a restored book keeps the cover it had',
+  restoredShifted?.coverKind === beforeShifted?.coverKind,
+  `${restoredShifted?.coverKind} vs ${beforeShifted?.coverKind}`,
+)
+
+// A restored book's notes came with it: the archive carries the book's own
+// `notes.json`, so the notes page finds them without a second import.
+check(
+  'the notes book came back',
+  libraryAfterRestore.some((book) => book.id === notesBook),
+  JSON.stringify(libraryAfterRestore.map((book) => book.title)),
+)
+const notesAfterRestore = await call(plugin.API_PATHS.notes, { body: JSON.stringify({ bookId: notesBook }) })
+check(
+  'a restored book keeps its notes',
+  (notesAfterRestore.json?.notes?.length ?? 0) > 0,
+  String(notesAfterRestore.json?.notes?.length),
+)
+
+// A second restore of the same archive changes nothing: every book is already
+// there, and a restore must not overwrite the copy the reader has been using.
+const repeated = await call(plugin.API_PATHS.restore, { body: backup.raw.body })
+check('restoring twice skips every book', repeated.json?.skipped === libraryBeforeBackup.length, JSON.stringify(repeated.json))
+check('restoring twice writes nothing', repeated.json?.restored === 0, String(repeated.json?.restored))
+
+// An empty shelf is a backup of nothing, not a refusal: the dialog's line says
+// there was nothing to bring back.
+for (const book of libraryAfterRestore) {
+  await call(plugin.API_PATHS.remove, { body: JSON.stringify({ bookId: book.id }) })
+}
+const emptyBackup = await call(plugin.API_PATHS.backup, { method: 'GET' })
+const emptyRestore = await call(plugin.API_PATHS.restore, { body: emptyBackup.raw.body })
+check(
+  'an empty shelf backs up and restores as an empty answer',
+  emptyRestore.json?.ok === true && emptyRestore.json.restored === 0 && emptyRestore.json.failed.length === 0,
+  JSON.stringify(emptyRestore.json),
+)
+// Put the shelf back for the foreign-file cases below.
+await call(plugin.API_PATHS.restore, { body: backup.raw.body })
+
+// A ZIP that is not one of ours is refused for what it is, not reported as a
+// library of damaged books.
+const foreign = await call(plugin.API_PATHS.restore, {
+  body: zipSync({ 'hello.txt': strToU8('not a reader backup') }),
+})
+check('a foreign archive is refused with a reason', foreign.status === 400 && /backup/iu.test(foreign.json?.error ?? ''), JSON.stringify(foreign.json).slice(0, 200))
+const notAnArchive = await call(plugin.API_PATHS.restore, { body: Buffer.from('this is not a zip') })
+check('a file that is not an archive is refused', notAnArchive.status === 400, `${notAnArchive.status} ${JSON.stringify(notAnArchive.json).slice(0, 160)}`)
 
 
 // Report.

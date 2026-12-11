@@ -452,6 +452,8 @@ export function ReaderView({ t }: ReaderViewProps): JSX.Element {
           t={t}
           hideTitles={preferences.hideTitles}
           onHideTitles={(next) => setPreferences((current) => ({ ...current, hideTitles: next }))}
+          language={preferences.translationLanguage}
+          onLanguage={(next) => setPreferences((current) => ({ ...current, translationLanguage: next }))}
           onRestored={(payload) => {
             // Only a restore that wrote a book changes the shelf. A restore that
             // skipped every book already had them all, and re-reading the list

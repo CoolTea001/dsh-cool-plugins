@@ -29,26 +29,33 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconArrowLeft, IconArrowRight, IconList, IconUndo2 } from '@dsh-cool/icons'
-import { PanelShadow, Toast, Tooltip, useDismissOnOutsidePointer } from '@dsh-cool/ui'
+import { MenuSurface, PanelShadow, Switch, TextShimmer, Toast, Tooltip, useDismissOnOutsidePointer } from '@dsh-cool/ui'
 import {
+  fetchFocus,
   fetchNotes,
+  fetchTranslation,
   readChapter,
   removeNote as deleteNote,
   saveNote,
   saveProgress,
+  type Answer,
   type BookSummary,
+  type FocusPayload,
+  type FocusSpan,
   type NoteAnchor,
   type NoteKind,
   type NoteView,
   type OutlineEntry,
+  type TranslationPayload,
 } from './api.js'
 import { blockBookAuxClick, followBookLink, scrollToFragment } from './links.js'
-import { FONT_SIZES, type Preferences } from './preferences.js'
-import type { Translate } from './locales.js'
+import { FONT_SIZES, TRANSLATION_MODES, type Preferences, type TranslationMode } from './preferences.js'
+import type { MessageKey, Translate } from './locales.js'
 import { PAGE_CLASS, READING_SHADE_SIZE } from './styles.js'
 import { boxOfOffset, buildRawTextMap, buildTextMap, offsetAtViewportTop, offsetOfPoint, type TextMap } from './text-map.js'
-import { clearNotes, noteAtOffset, paintNotes } from './highlights.js'
+import { clearFocus, clearNotes, noteAtOffset, paintFocus, paintNotes } from './highlights.js'
 import { clearSelection, readSelection, type SelectionRead } from './selection.js'
+import { insertTranslations, replaceBlockTexts } from './translation-layer.js'
 import { SelectionBar } from './selection-bar.js'
 import { NoteSheet } from './note-sheet.js'
 import { trackReading } from './session.js'
@@ -128,6 +135,73 @@ const READING_BAR_OPACITY = 0.55
 const SELECTION_SETTLE_MS = 120
 
 /**
+ * The offset map of the page as it stands right now.
+ *
+ * The layout effect that keeps {@link ReadingView}'s `mapRef` current runs when
+ * the chapter renders, but the page's DOM is replaced whenever React re-assigns
+ * `dangerouslySetInnerHTML` — and a translation arriving is a render. A map read
+ * from the ref at that point describes nodes that are no longer on the page, so
+ * the translation effects build their own instead.
+ *
+ * The ref's map is still used when it matches: the text comparison is cheap and
+ * a rebuild walks every node, which is what the ref exists to avoid in the
+ * first place.
+ *
+ * @param page - the element holding the chapter's markup.
+ * @param chapter - the chapter it should hold.
+ */
+function currentMap(page: HTMLElement, chapter: LoadedChapter): TextMap {
+  const existing = mapCache.get(page)
+  if (existing !== undefined && existing.chapter === chapter.index && existing.margin === countTranslations(page)) {
+    return existing.map
+  }
+  const map = buildMapOf(page, chapter)
+  mapCache.set(page, { chapter: chapter.index, margin: countTranslations(page), map })
+  return map
+}
+
+/** How many translation paragraphs this plugin has inserted into a page. */
+function countTranslations(page: HTMLElement): number {
+  return page.querySelectorAll('[data-cr-translation]').length
+}
+
+/**
+ * Build an offset map for a page, keeping this plugin's own insertions out of it.
+ *
+ * The only thing this plugin inserts into a page is a translation paragraph, and
+ * those are siblings of the paragraphs they belong to — so they sit *inside* the
+ * element a map walks. Folding their text into the map would make it disagree
+ * with `Chapter.text` and send the chapter down the raw-offset fallback, whose
+ * text has no line breaks and therefore no divisible blocks; a second run of the
+ * insertion would then find one block instead of twenty-nine.
+ *
+ * The clone exists only to be measured. Its runs name the clone's text nodes,
+ * so they are discarded: what is taken from it is the block *ranges*, which are
+ * character offsets and identical in the real page.
+ *
+ * @param page - the element holding the chapter's markup.
+ * @param chapter - the chapter it holds.
+ */
+function buildMapOf(page: HTMLElement, chapter: LoadedChapter): TextMap {
+  const withInsertions = countTranslations(page) > 0
+  if (!withInsertions) {
+    const folded = buildTextMap(page)
+    return folded.text === chapter.text ? folded : buildRawTextMap(page)
+  }
+  const copy = page.cloneNode(true) as HTMLElement
+  for (const element of [...copy.querySelectorAll('[data-cr-translation]')]) element.remove()
+  const folded = buildTextMap(copy)
+  const pristine = folded.text === chapter.text ? folded : buildRawTextMap(copy)
+  // The ranges are shared, so the real page's runs supply the DOM side while the
+  // clone supplies the offsets.
+  const real = buildTextMap(page)
+  return { text: pristine.text, runs: real.runs, blocks: pristine.blocks }
+}
+
+/** The last map built for a page element, keyed by that element. */
+const mapCache = new WeakMap<HTMLElement, { chapter: number; margin: number; map: TextMap }>()
+
+/**
  * Rewrite a stored image name to the address this package serves it on.
  *
  * The Host stored each image under its own content hash, so a chapter's markup
@@ -162,6 +236,9 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   // property of this window at this font size.
   const [progress, setProgress] = useState(0)
   const [tocOpen, setTocOpen] = useState(false)
+  /** Whether the AI companion's popover is up. It lives here because the panel is a
+   * child of the dock, not of the bar the button sits in. */
+  const [companionOpen, setCompanionOpen] = useState(false)
   /**
    * Every note of this book.
    *
@@ -180,9 +257,59 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   const [sheet, setSheet] = useState<{ note: NoteView; rect: DOMRect } | null>(null)
   /** One line of feedback, shown as a toast. */
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(null)
+  /**
+   * The AI companion's marks for the chapter on screen.
+   *
+   * Keyed to the chapter they were located in rather than replaced blindly, so a
+   * slow answer that arrives after the reader has turned the page is dropped
+   * instead of drawn over the new chapter's text.
+   */
+  const [focusMarks, setFocusMarks] = useState<{ chapterIndex: number; spans: FocusSpan[] } | null>(null)
+  /** Whether the marks are still being found for the chapter on screen. */
+  const [focusPhase, setFocusPhase] = useState<'idle' | 'working'>('idle')
+  /**
+   * The translation of the chapter on screen, keyed to the chapter it belongs to.
+   *
+   * `null` is both "not asked for" and "asked for, still running": the phase below
+   * distinguishes them, and the page draws the original until a translation for
+   * *this* chapter arrives. A translation whose chapter index no longer matches is
+   * dropped rather than drawn, for the same reason the focus marks are.
+   */
+  const [translated, setTranslated] = useState<{ chapterIndex: number; blocks: string[] } | null>(null)
+  /**
+   * Whether a translation is still being fetched for the chapter on screen.
+   *
+   * Separate from the marks' phase because the two answer at very different
+   * speeds, and the control reports whichever is busy — see `companionPhase`.
+   */
+  const [translationPhase, setTranslationPhase] = useState<'idle' | 'working'>('idle')
+  /**
+   * Whether the page is drawing the translation in place of the original.
+   *
+   * `only` is the one mode that changes the page's own markup rather than
+   * inserting beside it: the reader asked to see the translated chapter, so the
+   * chapter's paragraphs are replaced wholesale. The markup is rebuilt from the
+   * translation as plain paragraphs — not from the original HTML run through a
+   * string replacement — because a translated block is text, not markup, and any
+   * emphasis inside the original would have no counterpart in it.
+   *
+   * A translation that has not arrived yet leaves the original on the page:
+   * blanking a chapter because a model call is still running would be a reader
+   * staring at nothing.
+   */
+  const translationOnly =
+    preferences.translationMode === 'only' &&
+    preferences.translateReading &&
+    translated !== null &&
+    chapter !== null &&
+    translated.chapterIndex === chapter.index
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const pageRef = useRef<HTMLDivElement | null>(null)
   const dockRef = useRef<HTMLDivElement | null>(null)
+  /** The AI companion's button, which the popover aligns to. */
+  const companionRef = useRef<HTMLButtonElement | null>(null)
+  /** The dock's capsule, so the popover opens above whatever rows are up. */
+  const barRef = useRef<HTMLDivElement | null>(null)
   /**
    * The reading view's own box.
    *
@@ -302,6 +429,10 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
   const mapWarning = useRef(false)
   useLayoutEffect(() => {
     const page = pageRef.current
+    // The map is built in every mode, including `only`: that mode rewrites the
+    // chapter's text nodes rather than its markup, so the page is still the
+    // book's own and still maps. It is measured before any translation is
+    // applied — this is a layout effect and the replacement runs after paint.
     if (chapter === null || page === null) {
       mapRef.current = null
       return
@@ -338,6 +469,240 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
     if (missed > 0) setNotice({ id: Date.now(), text: t('note.error.missed').replace('{count}', String(missed)) })
     return () => clearNotes()
   }, [chapter, notes, t])
+
+  /**
+   * Ask for one chapter's marks, and remember the in-flight call.
+   *
+   * `fetchFocus` rejects on nothing — every failure comes back as `{ok:false}` —
+   * so the only thing to remember is the promise, which a page turn cancels by
+   * ignoring. A duplicate request for a chapter already being fetched is
+   * returned rather than sent: the prefetch for chapter n+1 and the page turn
+   * into it would otherwise be two model calls for the same text.
+   */
+  const focusCalls = useRef(new Map<number, Promise<Answer<FocusPayload>>>())
+  // Keyed by chapter alone, so the map is emptied when the book changes: chapter
+  // 3 of the next book is not the call already in flight for chapter 3 of this one.
+  useEffect(() => {
+    focusCalls.current.clear()
+  }, [book.id, preferences.focusReading])
+  const requestFocus = useCallback(
+    (index: number): Promise<Answer<FocusPayload>> => {
+      const pending = focusCalls.current.get(index)
+      if (pending !== undefined) return pending
+      const call = fetchFocus(book.id, index).finally(() => {
+        focusCalls.current.delete(index)
+      })
+      focusCalls.current.set(index, call)
+      return call
+    },
+    [book.id],
+  )
+
+  /**
+   * Ask for the chapter's focus marks whenever the switch is on.
+   *
+   * The chapter is analysed as soon as it is on screen rather than as it is
+   * scrolled into view: the answer is a property of the chapter, the reader
+   * asked for the whole of it, and a line that appeared halfway down a
+   * paragraph the reader had already passed would be a mark they never saw.
+   *
+   * The answer is applied only to the chapter it was asked for. A model call
+   * takes seconds, and a reader turning pages while it runs must not have the
+   * previous chapter's marks drawn over the new one.
+   */
+  useEffect(() => {
+    if (!preferences.focusReading || chapter === null) {
+      setFocusMarks(null)
+      setFocusPhase('idle')
+      return
+    }
+    const index = chapter.index
+    let live = true
+    setFocusPhase('working')
+    void requestFocus(index).then((answer) => {
+      if (!live) return
+      if (answer.ok !== true) {
+        // The switch stays on: this was a failed call, not a refusal, and the
+        // next chapter change asks again.
+        setFocusPhase('idle')
+        setNotice({ id: Date.now(), text: t('focus.error').replace('{error}', answer.error) })
+        setFocusMarks(null)
+        return
+      }
+      setFocusMarks({ chapterIndex: index, spans: answer.focus.spans })
+      setFocusPhase('idle')
+      // The chapter after this one, while the reader is still in this one: a
+      // page turn then finds its marks already located, so the dashed line is
+      // there on arrival instead of seconds later.
+      //
+      // Only when nothing else is in flight. A reader holding the page arrow
+      // crosses five chapters in a second, and without this guard each crossing
+      // would start a model call that the next one never waits for — six
+      // requests billed for one reader arriving at chapter six. This call's own
+      // entry is already gone (it is removed before this handler runs), so an
+      // empty map means the prefetch is the only thing that would run.
+      if (index + 1 < chapter.count && focusCalls.current.size === 0) {
+        void requestFocus(index + 1).catch(() => undefined)
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [book.id, chapter, preferences.focusReading, requestFocus, t])
+
+
+  /** Paint the focus marks, on the map the notes were painted against. */
+  useEffect(() => {
+    const map = mapRef.current
+    if (map === null || focusMarks === null || chapter === null || focusMarks.chapterIndex !== chapter.index) {
+      clearFocus()
+      return
+    }
+    paintFocus(map, focusMarks.spans)
+  }, [chapter, focusMarks])
+
+  /**
+   * Draw the paired translations, in `both` mode.
+   *
+   * Runs after the map is built and after the marks are painted, and inserts
+   * paragraphs beside the chapter's own — see `translation-layer.ts` for why the
+   * insertion is DOM rather than React. Every path out of this effect removes
+   * what it inserted, so switching the mode back to `original`, changing the
+   * chapter, or receiving a new translation cannot leave a stale paragraph
+   * under a paragraph that has moved.
+   *
+   * `only` and `original` both insert nothing: the first rewrites the chapter's
+   * own text nodes in place (see the next effect), and the second is the book as
+   * imported.
+   */
+  useEffect(() => {
+    const page = pageRef.current
+    if (page === null || translated === null || chapter === null) return
+    if (!preferences.translateReading) return
+    if (preferences.translationMode !== 'both') return
+    if (translated.chapterIndex !== chapter.index) return
+    return insertTranslations(page, currentMap(page, chapter), translated.blocks)
+  }, [chapter, translated, preferences.translateReading, preferences.translationMode])
+
+  /**
+   * Draw the translation *instead of* the chapter's words, in `only` mode.
+   *
+   * The chapter keeps its own markup: the pictures, their captions and the
+   * rules between sections stay where the book put them, and only the text
+   * nodes are rewritten. That distinction is the whole point — a chapter rebuilt
+   * from the translated strings has no block for a picture, because a picture
+   * contributes no characters to `Chapter.text` and so has no entry in the
+   * translation at all.
+   *
+   * The effect restores the original words on the way out, which is what makes
+   * switching back to `original` or `both` show the book again: React owns the
+   * markup as one `innerHTML` string, and it has not changed, so React will not
+   * re-render the subtree to undo this.
+   */
+  useEffect(() => {
+    const page = pageRef.current
+    if (page === null || translated === null || chapter === null) return
+    if (!preferences.translateReading) return
+    if (preferences.translationMode !== 'only') return
+    if (translated.chapterIndex !== chapter.index) return
+    return replaceBlockTexts(page, currentMap(page, chapter), translated.blocks)
+  }, [chapter, translated, preferences.translateReading, preferences.translationMode])
+
+  /**
+   * The language this reader's translations are written in.
+   *
+   * The reader's own name when they typed one, and otherwise the language the
+   * reading interface is in. The interface's language is read off
+   * `<html lang>`, which the shell's locale service keeps current — `zh` becomes
+   * `zh-CN` there — because the `t` seat answers translated strings and cannot
+   * say which language it answered in. Resolved here rather than stored, so a
+   * reader who switches DSH's language gets the next chapter in the new one.
+   */
+  const translationLanguage = useMemo((): string => {
+    // Read defensively: `Preferences` is stored in `localStorage` and written by
+    // an older build of this page too, so a field this version added may be
+    // missing at runtime even though the type says otherwise.
+    const named = (preferences.translationLanguage ?? '').trim()
+    if (named !== '') return named
+    const tag = typeof document === 'undefined' ? '' : document.documentElement.lang
+    return tag === '' ? 'en' : tag
+  }, [preferences.translationLanguage])
+
+  /**
+   * The same language as a name, for the popover's copy.
+   *
+   * The tag the translation is requested by is `zh-CN`, which is exactly right
+   * for the Host and unreadable on screen. `Intl.DisplayNames` is CLDR's own
+   * answer to "what is this language called, in the language the reader is
+   * reading in", so the popover says 简体中文 to a Chinese reader and Japanese to
+   * one reading in English. A tag the engine has no name for — or an engine
+   * without `Intl.DisplayNames` — keeps the tag rather than showing nothing,
+   * because a technical name is still true and a blank is not.
+   */
+  const translationLanguageName = useMemo((): string => {
+    const tag = translationLanguage
+    if (typeof Intl.DisplayNames !== 'function') return tag
+    try {
+      const ui = typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en'
+      return new Intl.DisplayNames([ui], { type: 'language' }).of(tag) ?? tag
+    } catch {
+      return tag
+    }
+  }, [translationLanguage])
+
+  // A phase change from one chapter's translation must not leave the previous
+  // chapter's blocks on the page, so the answer is dropped the moment the chapter
+  // changes. The request that is still in flight is not aborted — its answer is
+  // ignored by the index check — because cancelling would throw away a model call
+  // the reader has already paid for and is likely to page back onto.
+  useEffect(() => {
+    setTranslated(null)
+    setTranslationPhase('idle')
+  }, [book.id, chapter?.index, translationLanguage])
+
+  /**
+   * Ask for the chapter's translation whenever the switch is on.
+   *
+   * The two features share one phase in the control — it says "a model is
+   * working" — but they run on separate effects: a translation is far slower
+   * than the marks, and waiting for the slower one to finish before drawing the
+   * dashes would hide an answer the reader had already received.
+   */
+  useEffect(() => {
+    if (!preferences.translateReading || chapter === null) return
+    const index = chapter.index
+    const language = translationLanguage
+    let live = true
+    setTranslationPhase('working')
+    void fetchTranslation(book.id, index, language).then((answer) => {
+      if (!live) return
+      if (answer.ok !== true) {
+        setTranslationPhase('idle')
+        setNotice({ id: Date.now(), text: t('translate.error').replace('{error}', answer.error) })
+        return
+      }
+      // Blocks are stored per block of the chapter's text, so a record of a
+      // different length cannot have been produced from this chapter — the hash
+      // check on the Host already refuses that, and this is the page's own guard
+      // against drawing a list whose indices do not name its paragraphs.
+      setTranslated({ chapterIndex: index, blocks: answer.translation.blocks })
+      setTranslationPhase('idle')
+    })
+    return () => {
+      live = false
+    }
+  }, [book.id, chapter, preferences.translateReading, translationLanguage, t])
+
+  /**
+   * What the control's text says, when the two features disagree.
+   *
+   * `working` if either is running: the shimmer is the product's word for "a
+   * model is working", and it is true while any call this control caused is
+   * still in flight. Neither finishing early nor the other failing turns it off
+   * while the other is still running.
+   */
+  const companionPhase: 'idle' | 'working' =
+    focusPhase === 'working' || translationPhase === 'working' ? 'working' : 'idle'
 
   /**
    * Read how far into the chapter the viewport currently sits.
@@ -982,6 +1347,21 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
     setSheet({ note: hit, rect })
   }, [noteAtPoint])
 
+  /**
+   * Whether the mode bar is on screen.
+   *
+   * Only while a translation of this chapter is on the page: the bar chooses how
+   * something is shown, and a bar over the book with no translation behind it
+   * would offer three answers to a question nobody asked. `original` keeps it up
+   * — that is the mode a reader switches back *to* — so the condition is "this
+   * chapter has a translation", not "a translation is being drawn".
+   */
+  const translateBar =
+    preferences.translateReading &&
+    translated !== null &&
+    chapter !== null &&
+    translated.chapterIndex === chapter.index
+
   const style = {
     '--dsh-cr-font-size': `${preferences.fontSize}px`,
     '--dsh-cr-line-height': String(preferences.lineHeight),
@@ -1095,6 +1475,27 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
       )}
 
       <div className="dsh-cr-dock" ref={dockRef}>
+        {/* The translation mode bar sits above the dock rather than inside it:
+            it only exists while a translation is on the page, and giving it a
+            row of the capsule would move every other control each time a
+            chapter arrived translated. */}
+        {translateBar ? (
+          <div className="dsh-cr-trbar" role="group" aria-label={t('translate.view')}>
+            {TRANSLATION_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="dsh-cr-trbar-btn"
+                data-current={preferences.translationMode === mode ? '' : undefined}
+                aria-pressed={preferences.translationMode === mode}
+                onClick={() => onPreferences({ ...preferences, translationMode: mode })}
+              >
+                {t(MODE_LABEL[mode])}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         {tocOpen ? (
           <TocPanel
             t={t}
@@ -1104,7 +1505,7 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
           />
         ) : null}
 
-        <div className="dsh-cr-bar" role="toolbar" aria-label={t('reader.toolbar')}>
+        <div className="dsh-cr-bar" role="toolbar" aria-label={t('reader.toolbar')} ref={barRef}>
           <DockButton label={t('reader.back')} icon={<IconUndo2 size={16} />} onClick={onBack} />
           <BarSeparator />
           <DockButton
@@ -1154,7 +1555,37 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
               if (chapter !== null) goto(chapter.index + 1)
             }}
           />
+          {/* The divider is named because the narrow layouts drop it: once the
+              control beside it is only a switch, the line costs more than the
+              grouping it explains. */}
+          <BarSeparator className="dsh-cr-bar-sep-ai" />
+          <CompanionControl
+            t={t}
+            focus={preferences.focusReading}
+            translate={preferences.translateReading}
+            phase={companionPhase}
+            open={companionOpen}
+            buttonRef={companionRef}
+            onToggle={() => setCompanionOpen((wasOpen) => !wasOpen)}
+          />
         </div>
+
+        {/* The panel is a sibling of the bar, not a child: the bar's own
+            `backdrop-filter` would make it the panel's backdrop root and its
+            blur would sample the capsule instead of the page. It stays inside
+            the dock because the dock is what it positions against. See
+            `CompanionPanel`. */}
+        <CompanionPanel
+          t={t}
+          focus={preferences.focusReading}
+          translate={preferences.translateReading}
+          language={translationLanguageName}
+          open={companionOpen}
+          triggerRef={companionRef}
+          onFocus={(next) => onPreferences({ ...preferences, focusReading: next })}
+          onTranslate={(next) => onPreferences({ ...preferences, translateReading: next })}
+          onClose={() => setCompanionOpen(false)}
+        />
       </div>
 
       {notice === null ? null : (
@@ -1206,9 +1637,16 @@ function chapterTitle(t: Translate, chapter: LoadedChapter | null, progress: num
   return `${label} · ${percent}`
 }
 
+/** The dictionary key each translation mode is drawn under. */
+const MODE_LABEL: Readonly<Record<TranslationMode, MessageKey>> = {
+  only: 'translate.mode.only',
+  original: 'translate.mode.original',
+  both: 'translate.mode.both',
+}
+
 /** A hairline between two groups of dock controls. */
-function BarSeparator(): JSX.Element {
-  return <span className="dsh-cr-bar-sep" aria-hidden="true" />
+function BarSeparator(props: { className?: string }): JSX.Element {
+  return <span className={props.className === undefined ? 'dsh-cr-bar-sep' : `dsh-cr-bar-sep ${props.className}`} aria-hidden="true" />
 }
 
 /**
@@ -1259,6 +1697,237 @@ function DockButton(props: {
         </button>
       </span>
     </Tooltip>
+  )
+}
+
+/**
+ * The AI reading companion: its name, and the two switches behind it.
+ *
+ * A button that says what it is and opens a small popover holding both
+ * features. The button's text is the name, so the reader never has to hover to
+ * learn what the control is, and there is deliberately no tooltip: the popover
+ * is one press away and says everything the bubble used to.
+ *
+ * ## The three states of the text
+ *
+ *   - **off**: both switches are off, and the name is painted in the bar's dim
+ *     ink. Nothing is running, and nothing competes with the marks that are.
+ *   - **working**: a model call is in flight, and the name runs the shell's own
+ *     shimmer — the same sweep the transcript's reasoning rows use while a model
+ *     thinks. That is the whole reason the effect is worth having: it is the
+ *     product's existing word for "a model is working", not a second animation.
+ *   - **on**: a switch is on and nothing is running, so the name is painted in
+ *     the theme's accent. A cached chapter answers with no call, so it never
+ *     leaves this state; a chapter the model still has to read puts the text
+ *     back into `working` until the answer is on the page.
+ *
+ * The shimmer is `@dsh-cool/ui`'s `TextShimmer`, which is the shell's own
+ * component: it keeps the text selectable and announces it once, drawing the
+ * sweep over an inert duplicate. Reimplementing the sweep here would have been a
+ * second speed and a second mask to keep in step with the transcript's.
+ *
+ * The switches themselves live in {@link CompanionPanel}, which has to be a
+ * sibling of the bar rather than a child of it — see that component for why.
+ */
+function CompanionControl(props: {
+  t: Translate
+  focus: boolean
+  translate: boolean
+  phase: 'idle' | 'working'
+  open: boolean
+  buttonRef: React.Ref<HTMLButtonElement>
+  onToggle: () => void
+}): JSX.Element {
+  const { t, focus, translate, phase, open, buttonRef, onToggle } = props
+  // The name carries the accent whenever the companion is on at all — either
+  // switch is enough, because either one means a model is part of this reader's
+  // session. Off is the bar's own ink, which keeps "nothing is set up here" from
+  // competing with the marks that are.
+  const on = focus || translate
+  const busy = phase === 'working'
+
+  return (
+    <button
+      type="button"
+      ref={buttonRef}
+      className="dsh-cr-ai-btn"
+      data-on={on || undefined}
+      data-busy={busy || undefined}
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      aria-busy={busy || undefined}
+      onClick={onToggle}
+    >
+      {/* The shell's own "text is working" sweep, which is the same animation
+          the transcript's reasoning rows run. It draws its own inert duplicate
+          and disappears under `prefers-reduced-motion`, so the two states are
+          one element rather than two layouts. */}
+      <TextShimmer active={busy} className="dsh-cr-ai-text">
+        {t('focus.label')}
+      </TextShimmer>
+    </button>
+  )
+}
+
+/**
+ * The companion's popover: two switches over the dock.
+ *
+ * ## Why it is not drawn inside the bar
+ *
+ * The bar carries a `backdrop-filter`, and a filtered element is a *backdrop
+ * root*: a blur inside it samples the bar itself, which is nearly empty, and
+ * never the page behind. A translucent panel drawn there therefore stops being
+ * glass and becomes plain 70% white — the prose shows through it at full
+ * contrast, and two rows of labels over a line of text are unreadable. That was
+ * the bug this shape fixes.
+ *
+ * So the panel is a sibling of the bar inside the dock, which carries no filter
+ * of its own. Its blur then samples the page the way every menu in DSH does, and
+ * `MenuSurface`'s material looks like the material.
+ *
+ * ## Where it sits
+ *
+ * Measured against the trigger rather than centred on the dock: the trigger is
+ * the control the reader just pressed, so the panel's trailing edge lines up
+ * with it, and it opens upward from the capsule. The translation mode bar, when
+ * it is up, pushes it one bar higher — that bar is a sibling, so its height is
+ * read rather than guessed.
+ *
+ * Escape and an outside press both close it, and Escape puts the keyboard back
+ * on the trigger: the panel unmounts, and focus left on a removed node falls to
+ * the page body, where the next Tab restarts from the top of the document.
+ */
+function CompanionPanel(props: {
+  t: Translate
+  focus: boolean
+  translate: boolean
+  language: string
+  open: boolean
+  triggerRef: React.MutableRefObject<HTMLButtonElement | null>
+  onFocus: (next: boolean) => void
+  onTranslate: (next: boolean) => void
+  onClose: () => void
+}): JSX.Element | null {
+  const { t, focus, translate, language, open, triggerRef, onFocus, onTranslate, onClose } = props
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const [box, setBox] = useState<{ right: number; bottom: number } | null>(null)
+
+  // Closing on an outside press treats the trigger as inside, or pressing it a
+  // second time would close the panel on `pointerdown` and reopen it on `click`.
+  useDismissOnOutsidePointer(triggerRef, open, onClose, panelRef)
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onClose()
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose, triggerRef])
+
+  // Measured from the trigger and the bar, and re-measured on resize: the dock
+  // is centred in the pane, so a window drag moves the trigger without any
+  // state in this component changing.
+  useLayoutEffect(() => {
+    if (!open) {
+      setBox(null)
+      return
+    }
+    const place = (): void => {
+      const trigger = triggerRef.current
+      // The dock is the panel's positioning context, not the viewport: the
+      // reader's own root is a size container, and a size container is a
+      // containing block for positioned descendants, so viewport coordinates
+      // would be applied in the wrong space as soon as this panel sits anywhere
+      // but at the window's origin.
+      const dock = trigger === null ? null : trigger.closest('.dsh-cr-dock')
+      if (trigger === null || dock === null) return
+      const triggerBox = trigger.getBoundingClientRect()
+      const dockBox = dock.getBoundingClientRect()
+      // The top of the dock's *content* is the top of the highest row showing —
+      // the capsule, and the translation mode bar above it when that is up. It
+      // is read from the rows rather than from the dock's own top, because the
+      // dock is a flex column whose box also includes the gap between rows.
+      // The panel is a child of the dock too, and its own top is what is being
+      // computed here: including it would feed this measurement back into
+      // itself. Every other child is one of the dock's rows.
+      const rows = [...dock.children]
+        .filter((row) => !row.classList.contains('dsh-cr-ai-pop'))
+        .map((row) => row.getBoundingClientRect().top)
+      const top = rows.length === 0 ? dockBox.top : Math.min(...rows)
+      setBox({
+        right: Math.round(dockBox.right - triggerBox.right),
+        bottom: Math.round(dockBox.bottom - top + 10),
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    // A row arriving above the capsule — the translation mode bar after a
+    // chapter's translation lands — moves the panel's ceiling without any prop
+    // or state in this component changing, so the dock's own box is watched.
+    const dock = triggerRef.current?.closest('.dsh-cr-dock')
+    const observer = dock === undefined || dock === null ? null : new ResizeObserver(place)
+    if (dock !== undefined && dock !== null) observer?.observe(dock)
+    return () => {
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+    }
+  }, [open, triggerRef])
+
+  if (!open || box === null) return null
+  return (
+    <MenuSurface
+      ref={panelRef}
+      className="dsh-cr-ai-pop"
+      role="dialog"
+      aria-label={t('focus.label')}
+      style={{ right: box.right, bottom: box.bottom }}
+    >
+      <CompanionRow
+        label={t('focus.focusLabel')}
+        hint={t('focus.focusHint')}
+        checked={focus}
+        onChange={onFocus}
+      />
+      <CompanionRow
+        label={t('focus.translateLabel')}
+        hint={language === ''
+          ? t('focus.translateHint')
+          : t('focus.translateHintLanguage').replace('{language}', language)}
+        checked={translate}
+        onChange={onTranslate}
+      />
+    </MenuSurface>
+  )
+}
+
+/**
+ * One switch in the companion's popover.
+ *
+ * The row is the shell's field shape — a title, a hint under it, and the switch
+ * on the trailing edge — restated here rather than taken from
+ * `SettingsValueField`, which is a text field. The hint is the sentence that
+ * says what the switch does, so it carries the shell's own secondary label
+ * colour instead of a colour invented for this panel.
+ */
+function CompanionRow(props: {
+  label: string
+  hint: string
+  checked: boolean
+  onChange: (next: boolean) => void
+}): JSX.Element {
+  const { label, hint, checked, onChange } = props
+  return (
+    <div className="dsh-cr-ai-row">
+      <div className="dsh-cr-ai-row-copy">
+        <span className="dsh-cr-ai-row-label">{label}</span>
+        <span className="dsh-cr-ai-row-hint">{hint}</span>
+      </div>
+      <Switch checked={checked} label={label} className="dsh-cr-ai-row-switch" onChange={onChange} />
+    </div>
   )
 }
 

@@ -234,6 +234,182 @@ export interface NotePayload {
 export interface NoteDeletePayload {
     ok: true;
 }
+/**
+ * One passage the AI reading companion asked the reader to slow down on.
+ *
+ * The offsets are the same character positions a note uses, so a highlight is
+ * drawn from them the same way.
+ */
+export interface FocusSpan {
+    /** Character offset of the first marked character in `Chapter.text`. */
+    start: number;
+    /** Character offset just past the last marked character. */
+    end: number;
+}
+/**
+ * One chapter's focus marks, as the Host stores and serves them.
+ *
+ * `textHash` is what makes the record reusable: a chapter's text never changes
+ * after import, so the hash is a cheap way to refuse a record that was written
+ * for a different chapter than the one being read now.
+ */
+export interface FocusRecord {
+    /** Index into the book's outline. */
+    chapterIndex: number;
+    /** Hash of the `Chapter.text` these spans were located in. */
+    textHash: string;
+    /** Model route that produced them, so a changed model can be told apart. */
+    model: string;
+    /** The marked passages, in reading order and never overlapping. */
+    spans: FocusSpan[];
+    /** ISO instant the record was written. */
+    generatedAt: string;
+}
+/** The focus answer. */
+export interface FocusPayload {
+    ok: true;
+    /** The marks for the chapter asked about. Empty when nothing was worth marking. */
+    focus: FocusRecord;
+}
+/**
+ * Most of a chapter the focus marks may cover, as a share of its characters.
+ *
+ * A ceiling rather than a target: a model that answers with most of the chapter
+ * has marked nothing, because a page that is nearly all dashed reads as a page
+ * with no marks at all. 0.3 is high enough for the "one dense paragraph plus two
+ * sentences" shape of a good answer and tight enough to make a whole-page answer
+ * visibly wrong.
+ */
+export declare const MAX_FOCUS_SHARE = 0.3;
+/**
+ * Chapter length below which {@link MAX_FOCUS_SHARE} is not applied, in characters.
+ *
+ * Thirty percent of a short chapter is smaller than the sentence the model would
+ * legitimately mark, so the share rule would reject every answer to it and report
+ * "nothing to focus on" about a passage it was told to focus on. A chapter under
+ * this length is short enough to read at a glance anyway, so the span count is
+ * the whole cap. 400 characters is roughly one page at the default size.
+ */
+export declare const MIN_SHARE_CHAPTER_CHARS = 400;
+/**
+ * Most passages one chapter may carry.
+ *
+ * A count cap beside the share cap, because six ten-character marks can be a
+ * useful list where six paragraphs is not — and because the page draws each one,
+ * so an unbounded answer is an unbounded paint.
+ */
+export declare const MAX_FOCUS_SPANS = 12;
+/**
+ * Shortest passage worth marking, in characters.
+ *
+ * Below this a mark lands on a word or a fragment of one, and a dashed line under
+ * three characters reads as a rendering fault rather than as a hint.
+ */
+export declare const MIN_FOCUS_SPAN_CHARS = 8;
+/**
+ * One chapter's translation, as the Host stores and serves it.
+ *
+ * `blocks` is aligned with the chapter's own block list — `Chapter.text` split
+ * on newlines — rather than holding offsets: the two halves derive the block
+ * boundaries from the same string with the same rule, so an index is enough to
+ * pair a translation with the paragraph it belongs to, and a re-import that
+ * changed the text is refused by `textHash` before any index is trusted.
+ *
+ * `language` is stored because a reader may ask for another one: a record for
+ * French is not an answer to a request for Japanese, and the hash alone cannot
+ * tell them apart.
+ */
+export interface TranslationRecord {
+    /** Index into the book's outline. */
+    chapterIndex: number;
+    /** Hash of the `Chapter.text` these blocks were produced from. */
+    textHash: string;
+    /** The language the blocks were translated into, as the reader named it. */
+    language: string;
+    /** Model route that produced them, so a changed model can be told apart. */
+    model: string;
+    /** One translated block per block of `Chapter.text`, in reading order. */
+    blocks: string[];
+    /** ISO instant the record was written. */
+    generatedAt: string;
+}
+/** The translation answer. */
+export interface TranslationPayload {
+    ok: true;
+    translation: TranslationRecord;
+}
+/**
+ * Longest language name a translation request may carry, in characters.
+ *
+ * The reader types this rather than picking it from a list, so it is bounded
+ * where it is used: a language is a name or a tag — `简体中文`, `Japanese`,
+ * `pt-BR` — and a paragraph pasted in by mistake is refused before it becomes
+ * the model's instruction.
+ */
+export declare const MAX_TRANSLATION_LANGUAGE_CHARS = 60;
+/**
+ * Most blocks one chapter may be split into for translation.
+ *
+ * A book projected as one paragraph per line is already at a few hundred blocks
+ * a chapter; past this the answer is being assembled from so many pieces that a
+ * silent misalignment between request and response becomes likely, so the
+ * chapter is refused rather than translated in a shape that cannot be checked.
+ */
+export declare const MAX_TRANSLATION_BLOCKS = 600;
+/**
+ * The model route this plugin's AI features are told to use, or null to follow
+ * DSH's current default.
+ *
+ * Null is a state rather than an absence: a reader who has never chosen a model
+ * follows whatever DSH is set to, and that default is what the settings dialog
+ * shows them. Choosing one pins it for this plugin — the Host does not write
+ * DSH's own selection, because a book's companion is not the conversation's
+ * model.
+ */
+export interface FocusModel {
+    /** Registered provider id. */
+    provider: string;
+    /** Provider-owned model id. */
+    model: string;
+    /** Adapter-owned reasoning level, when the route pins one. */
+    reasoningEffort?: string;
+}
+/**
+ * One provider's models, as the picker lists them.
+ *
+ * The same shape `@dsh-cool/ui` reads, restated here because the wire contract is
+ * this package's alone: the Host normalizes what `ctx.llm` answers, and the page
+ * never sees the service directly.
+ */
+export interface FocusModelGroup {
+    provider: string;
+    name: string;
+    models: readonly {
+        id: string;
+        name: string;
+    }[];
+}
+/** The settings answer: what the picker draws and what is stored. */
+export interface ModelSettingsPayload {
+    ok: true;
+    /** The route this plugin stores, or null while it follows DSH's default. */
+    model: FocusModel | null;
+    /** DSH's current default route, or null when it names none. */
+    defaultModel: FocusModel | null;
+    /** Every route that may be picked. */
+    groups: readonly FocusModelGroup[];
+}
+/** The answer to a settings write. */
+export interface ModelSettingsSaved {
+    ok: true;
+    model: FocusModel | null;
+}
+/** The answer to an effort read. */
+export interface FocusEffortsPayload {
+    ok: boolean;
+    error?: string;
+    efforts?: readonly string[];
+}
 /** One entry in the table of contents. */
 export interface OutlineEntry {
     /** Index of the chapter this entry points at. */
@@ -411,6 +587,10 @@ export declare const API_PATHS: {
     readonly noteRemove: "/dsh-cool-reader/api/note/delete";
     readonly session: "/dsh-cool-reader/api/session";
     readonly stats: "/dsh-cool-reader/api/stats";
+    readonly focus: "/dsh-cool-reader/api/focus";
+    readonly translate: "/dsh-cool-reader/api/translate";
+    readonly model: "/dsh-cool-reader/api/model";
+    readonly modelEfforts: "/dsh-cool-reader/api/model/efforts";
     readonly backup: "/dsh-cool-reader/api/backup";
     readonly restore: "/dsh-cool-reader/api/restore";
 };

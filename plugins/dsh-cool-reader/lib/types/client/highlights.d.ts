@@ -20,6 +20,7 @@
  * wallpaper shows through.
  */
 import type { NoteView } from './api.js';
+import type { FocusSpan } from '../shared/contract.js';
 import { type TextMap } from './text-map.js';
 /** Whether this browser can paint a range without wrapping it. */
 export declare function canHighlight(): boolean;
@@ -44,6 +45,29 @@ export declare function canHighlight(): boolean;
 export declare function paintNotes(map: TextMap, notes: readonly NoteView[], chapterIndex: number): number;
 /** Remove every mark this module drew. */
 export declare function clearNotes(): void;
+/**
+ * Paint the AI companion's marks for one chapter.
+ *
+ * Called with the same map the notes are drawn against, and after them, so the
+ * focus line sits over a passage that is also underlined: the model and the
+ * reader can both find the same sentence worth marking, and neither should erase
+ * the other. The registry name is cleared first, because a chapter that is
+ * replaced by one without marks would otherwise keep drawing the old ranges.
+ *
+ * @param map - the chapter's offset map.
+ * @param spans - the marks, as character offsets into the chapter's text.
+ */
+export declare function paintFocus(map: TextMap, spans: readonly FocusSpan[]): void;
+/** Remove the AI companion's marks without touching the notes'. */
+export declare function clearFocus(): void;
+/**
+ * Clear the marks this module drew, notes and focus alike.
+ *
+ * Kept as one call because a chapter change replaces both at once: the notes of
+ * the next chapter are painted by the effect that follows, and a focus set left
+ * behind would draw the previous chapter's dashes under the new text.
+ */
+export declare function clearAllMarks(): void;
 /**
  * The note under one point of the page, if any.
  *

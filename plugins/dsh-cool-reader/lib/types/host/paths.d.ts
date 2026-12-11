@@ -19,6 +19,14 @@ export declare function metaPath(id: string): string;
 /** One chapter's document, named by its zero-padded index. */
 export declare function chapterPath(id: string, index: number): string;
 /**
+ * This plugin's own settings, beside the books rather than inside one.
+ *
+ * One file for the whole library because the choices here are about the plugin
+ * and not about a book: which model the AI companion calls, and nothing that
+ * would change what a shelf holds.
+ */
+export declare function settingsPath(): string;
+/**
  * One book's notes.
  *
  * Inside the book's own directory rather than in a store of its own, so that
@@ -36,6 +44,23 @@ export declare function notesPath(id: string): string;
 export declare function readingPath(id: string): string;
 /** The directory holding a book's stored images. */
 export declare function assetsDir(id: string): string;
+/**
+ * The AI reading companion's marks for a book.
+ *
+ * Beside `notes.json` and for the same reason: it is a record about one book,
+ * and removing the book must remove the model calls spent on it.
+ */
+export declare function focusPath(id: string): string;
+/**
+ * The AI reading companion's translations for a book.
+ *
+ * Beside `focus.json` and for the same reason: it is a record about one book,
+ * and removing the book must remove the model calls spent on it. One file for
+ * the whole book, holding one record per chapter: the chapter and the language
+ * are both in the record, so asking for another language replaces this chapter's
+ * entry rather than accumulating a copy of the book per language.
+ */
+export declare function translationPath(id: string): string;
 /**
  * The cover the source file declared.
  *

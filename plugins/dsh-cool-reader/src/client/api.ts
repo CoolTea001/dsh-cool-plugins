@@ -17,6 +17,11 @@ import {
   type Chapter,
   type CoverPayload,
   type EditPayload,
+  type FocusEffortsPayload,
+  type FocusModel,
+  type FocusPayload,
+  type ModelSettingsPayload,
+  type ModelSettingsSaved,
   type ImportPayload,
   type ImportResult,
   type LibraryPayload,
@@ -30,10 +35,11 @@ import {
   type SessionDraft,
   type SessionPayload,
   type StatsPayload,
+  type TranslationPayload,
 } from '../shared/contract.js'
 
 /** Any answer: the success payload, or the one failure shape. */
-type Answer<T> = T | { ok: false; error: string }
+export type Answer<T> = T | { ok: false; error: string }
 
 /** Read one JSON answer from a GET route. */
 async function getJson<T>(url: string): Promise<Answer<T>> {
@@ -119,6 +125,72 @@ export function readChapter(bookId: string, chapterIndex: number): Promise<Answe
   next: string | null
 }>> {
   return postJson(API_PATHS.chapter, { bookId, chapterIndex })
+}
+
+/**
+ * Ask for one chapter's AI focus marks.
+ *
+ * The Host serves its stored answer unless `refresh` is set, so a chapter the
+ * reader returns to costs no model call. A mark set that was produced by an
+ * older prompt is replaced only when the reader asks for it again.
+ *
+ * @param bookId - the book being read.
+ * @param chapterIndex - the chapter to mark.
+ * @param refresh - ask the model again instead of taking the stored answer.
+ */
+export function fetchFocus(bookId: string, chapterIndex: number, refresh = false): Promise<Answer<FocusPayload>> {
+  return postJson<FocusPayload>(API_PATHS.focus, { bookId, chapterIndex, refresh })
+}
+
+/**
+ * Ask for one chapter's translation.
+ *
+ * `refresh` skips the Host's cache, which is what the page sets when the reader
+ * asked for a chapter that has already been translated to be translated again —
+ * after naming a different language, or after a model change they want applied.
+ *
+ * @param bookId - the book being read.
+ * @param chapterIndex - the chapter on screen.
+ * @param language - the language to translate into, as the reader named it.
+ * @param refresh - whether to bypass the stored record.
+ */
+export function fetchTranslation(
+  bookId: string,
+  chapterIndex: number,
+  language: string,
+  refresh = false,
+): Promise<Answer<TranslationPayload>> {
+  return postJson<TranslationPayload>(API_PATHS.translate, { bookId, chapterIndex, language, refresh })
+}
+
+/**
+ * Read the model settings: the pinned route, DSH's default, and the catalog.
+ *
+ * Read on every open of the dialog rather than cached: models appear, disappear,
+ * and become available as providers are configured, and a list read before a
+ * sign-in would offer routes the Host cannot call.
+ */
+export function fetchModelSettings(): Promise<Answer<ModelSettingsPayload>> {
+  return getJson<ModelSettingsPayload>(API_PATHS.model)
+}
+
+/**
+ * Store the route the AI companion calls.
+ *
+ * @param model - the route to pin.
+ */
+export function saveModelSettings(model: FocusModel): Promise<Answer<ModelSettingsSaved>> {
+  return postJson<ModelSettingsSaved>(API_PATHS.model, { model })
+}
+
+/**
+ * Ask the Host which reasoning levels one route offers.
+ *
+ * Read per model rather than shipped with the catalog: effort metadata is
+ * adapter-owned, and a row's level control is the only thing that needs it.
+ */
+export function fetchModelEfforts(provider: string, model: string): Promise<Answer<FocusEffortsPayload>> {
+  return postJson<FocusEffortsPayload>(API_PATHS.modelEfforts, { provider, model })
 }
 
 /** Record a reading position. */
@@ -342,6 +414,8 @@ export function assetUrl(bookId: string, name: string): string {
 export type {
   BookSummary,
   Chapter,
+  FocusPayload,
+  FocusSpan,
   ImportResult,
   Note,
   NoteAnchor,
@@ -350,4 +424,5 @@ export type {
   NoteView,
   OutlineEntry,
   ReadingDay,
+  TranslationPayload,
 } from '../shared/contract.js'

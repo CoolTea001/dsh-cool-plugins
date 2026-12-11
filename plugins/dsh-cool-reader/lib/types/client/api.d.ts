@@ -9,9 +9,9 @@
  * sent as its own body, so a 30 MB EPUB is not base64-inflated on the page
  * thread before it reaches the Host.
  */
-import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload, type RestorePayload, type SessionDraft, type SessionPayload, type StatsPayload } from '../shared/contract.js';
+import { type BookSummary, type Chapter, type CoverPayload, type EditPayload, type FocusEffortsPayload, type FocusModel, type FocusPayload, type ModelSettingsPayload, type ModelSettingsSaved, type ImportResult, type LibraryPayload, type NoteDeletePayload, type NoteDraft, type NotePayload, type NotesPayload, type OpenPayload, type ProgressPayload, type RestorePayload, type SessionDraft, type SessionPayload, type StatsPayload, type TranslationPayload } from '../shared/contract.js';
 /** Any answer: the success payload, or the one failure shape. */
-type Answer<T> = T | {
+export type Answer<T> = T | {
     ok: false;
     error: string;
 };
@@ -33,6 +33,52 @@ export declare function readChapter(bookId: string, chapterIndex: number): Promi
     previous: string | null;
     next: string | null;
 }>>;
+/**
+ * Ask for one chapter's AI focus marks.
+ *
+ * The Host serves its stored answer unless `refresh` is set, so a chapter the
+ * reader returns to costs no model call. A mark set that was produced by an
+ * older prompt is replaced only when the reader asks for it again.
+ *
+ * @param bookId - the book being read.
+ * @param chapterIndex - the chapter to mark.
+ * @param refresh - ask the model again instead of taking the stored answer.
+ */
+export declare function fetchFocus(bookId: string, chapterIndex: number, refresh?: boolean): Promise<Answer<FocusPayload>>;
+/**
+ * Ask for one chapter's translation.
+ *
+ * `refresh` skips the Host's cache, which is what the page sets when the reader
+ * asked for a chapter that has already been translated to be translated again —
+ * after naming a different language, or after a model change they want applied.
+ *
+ * @param bookId - the book being read.
+ * @param chapterIndex - the chapter on screen.
+ * @param language - the language to translate into, as the reader named it.
+ * @param refresh - whether to bypass the stored record.
+ */
+export declare function fetchTranslation(bookId: string, chapterIndex: number, language: string, refresh?: boolean): Promise<Answer<TranslationPayload>>;
+/**
+ * Read the model settings: the pinned route, DSH's default, and the catalog.
+ *
+ * Read on every open of the dialog rather than cached: models appear, disappear,
+ * and become available as providers are configured, and a list read before a
+ * sign-in would offer routes the Host cannot call.
+ */
+export declare function fetchModelSettings(): Promise<Answer<ModelSettingsPayload>>;
+/**
+ * Store the route the AI companion calls.
+ *
+ * @param model - the route to pin.
+ */
+export declare function saveModelSettings(model: FocusModel): Promise<Answer<ModelSettingsSaved>>;
+/**
+ * Ask the Host which reasoning levels one route offers.
+ *
+ * Read per model rather than shipped with the catalog: effort metadata is
+ * adapter-owned, and a row's level control is the only thing that needs it.
+ */
+export declare function fetchModelEfforts(provider: string, model: string): Promise<Answer<FocusEffortsPayload>>;
 /** Record a reading position. */
 export declare function saveProgress(bookId: string, chapterIndex: number, offset: number): Promise<Answer<ProgressPayload>>;
 /**
@@ -140,5 +186,5 @@ export declare function coverUrl(book: BookSummary, prefer?: 'source'): string |
 /** The address of one stored image inside a book. */
 export declare function assetUrl(bookId: string, name: string): string;
 /** Re-export the types the views read, so a view imports from one module. */
-export type { BookSummary, Chapter, ImportResult, Note, NoteAnchor, NoteDraft, NoteKind, NoteView, OutlineEntry, ReadingDay, } from '../shared/contract.js';
+export type { BookSummary, Chapter, FocusPayload, FocusSpan, ImportResult, Note, NoteAnchor, NoteDraft, NoteKind, NoteView, OutlineEntry, ReadingDay, TranslationPayload, } from '../shared/contract.js';
 //# sourceMappingURL=api.d.ts.map

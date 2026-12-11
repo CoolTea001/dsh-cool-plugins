@@ -7,6 +7,16 @@ import { XMLParser } from "fast-xml-parser";
 import sanitizeHtml from "sanitize-html";
 import { marked } from "marked";
 // src/shared/contract.ts
+/**
+* Most of a chapter the focus marks may cover, as a share of its characters.
+*
+* A ceiling rather than a target: a model that answers with most of the chapter
+* has marked nothing, because a page that is nearly all dashed reads as a page
+* with no marks at all. 0.3 is high enough for the "one dense paragraph plus two
+* sentences" shape of a good answer and tight enough to make a whole-page answer
+* visibly wrong.
+*/
+const MAX_FOCUS_SHARE = .3;
 /** Every route below this prefix is owned by this plugin. */
 const API_PREFIX = "/dsh-cool-reader/api";
 /** Route paths, kept in one place so both halves address the same surface. */
@@ -25,6 +35,10 @@ const API_PATHS = {
 	noteRemove: `${API_PREFIX}/note/delete`,
 	session: `${API_PREFIX}/session`,
 	stats: `${API_PREFIX}/stats`,
+	focus: `${API_PREFIX}/focus`,
+	translate: `${API_PREFIX}/translate`,
+	model: `${API_PREFIX}/model`,
+	modelEfforts: `${API_PREFIX}/model/efforts`,
 	backup: `${API_PREFIX}/backup`,
 	restore: `${API_PREFIX}/restore`
 };
@@ -241,6 +255,16 @@ function chapterPath(id, index) {
 	return join(bookDir(id), `chapter-${String(index).padStart(4, "0")}.json`);
 }
 /**
+* This plugin's own settings, beside the books rather than inside one.
+*
+* One file for the whole library because the choices here are about the plugin
+* and not about a book: which model the AI companion calls, and nothing that
+* would change what a shelf holds.
+*/
+function settingsPath() {
+	return join(dataRoot(), "settings.json");
+}
+/**
 * One book's notes.
 *
 * Inside the book's own directory rather than in a store of its own, so that
@@ -263,6 +287,27 @@ function readingPath(id) {
 /** The directory holding a book's stored images. */
 function assetsDir(id) {
 	return join(bookDir(id), "assets");
+}
+/**
+* The AI reading companion's marks for a book.
+*
+* Beside `notes.json` and for the same reason: it is a record about one book,
+* and removing the book must remove the model calls spent on it.
+*/
+function focusPath(id) {
+	return join(bookDir(id), "focus.json");
+}
+/**
+* The AI reading companion's translations for a book.
+*
+* Beside `focus.json` and for the same reason: it is a record about one book,
+* and removing the book must remove the model calls spent on it. One file for
+* the whole book, holding one record per chapter: the chapter and the language
+* are both in the record, so asking for another language replaces this chapter's
+* entry rather than accumulating a copy of the book per language.
+*/
+function translationPath(id) {
+	return join(bookDir(id), "translation.json");
 }
 /**
 * The cover the source file declared.
@@ -3032,6 +3077,743 @@ async function readStats() {
 		})).sort((left, right) => left.day.localeCompare(right.day))
 	};
 }
+// src/host/focus.ts
+/**
+* The focus store: one `focus.json` inside each book's directory.
+*
+* The AI reading companion marks passages a reader should slow down on, and the
+* page draws them as a dashed line. Two decisions shape this module:
+*
+* 1. **The model quotes, this module locates.** The prompt asks for the passages
+*    themselves, not for character offsets. A language model cannot count
+*    characters in a chapter it was handed, so an offset from one lands near
+*    enough to the passage to look right and far enough to be wrong — and a line
+*    drawn under the wrong sentence is worse than no line. The quote is found in
+*    `Chapter.text` here.
+* 2. **The record is cached, keyed by a hash of the chapter's text.** Analysing a
+*    chapter costs a model call and several seconds; a reader who turns the
+*    switch off and on again, or comes back tomorrow, should not pay that twice.
+*    A re-import that changed the text changes the hash, so a stale record is
+*    refused rather than drawn against offsets that no longer mean anything.
+*
+* The caps in `contract.ts` are enforced here rather than trusted from the
+* model: an answer that covers a third of the chapter has marked nothing, and
+* the page would happily draw every span it was given.
+*/
+/** The version this module writes. */
+const FOCUS_FILE_VERSION = 1;
+/** Hash of the chapter text a record was located in. */
+function textHashOf$1(text) {
+	return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16);
+}
+/** Whether a value is a span this version can draw. */
+function isSpan(value) {
+	if (value === null || typeof value !== "object") return false;
+	const span = value;
+	return Number.isInteger(span.start) && Number.isInteger(span.end) && span.start >= 0 && span.end > span.start;
+}
+/** Whether a value is a record this version understands. */
+function isRecord$1(value) {
+	if (value === null || typeof value !== "object") return false;
+	const record = value;
+	return Number.isInteger(record.chapterIndex) && typeof record.textHash === "string" && typeof record.model === "string" && typeof record.generatedAt === "string" && Array.isArray(record.spans) && record.spans.every(isSpan);
+}
+/**
+* Read every focus record this book has.
+*
+* A document that is missing or malformed reads as "nothing analysed yet", which
+* costs one model call and never costs the reader the book.
+*
+* @param bookId - the book to read.
+*/
+async function readFileOf$1(bookId) {
+	const file = await readJson(focusPath(bookId));
+	if (file === null || file.version !== FOCUS_FILE_VERSION || !Array.isArray(file.chapters)) return [];
+	return file.chapters.filter(isRecord$1);
+}
+/**
+* One chapter's stored marks, when they were located in the text on screen.
+*
+* @param bookId - the book being read.
+* @param chapterIndex - the chapter being read.
+* @param text - that chapter's current text, hashed to check the record.
+* @returns the record, or null when this chapter has none for this text.
+*/
+async function readFocus(bookId, chapterIndex, text) {
+	const record = (await readFileOf$1(bookId)).find((entry) => entry.chapterIndex === chapterIndex) ?? null;
+	if (record === null) return null;
+	return record.textHash === textHashOf$1(text) ? record : null;
+}
+/**
+* Write one chapter's marks, replacing whatever this chapter had.
+*
+* @param bookId - the book being read.
+* @param record - the marks to keep.
+*/
+async function writeFocus(bookId, record) {
+	const records = (await readFileOf$1(bookId)).filter((entry) => entry.chapterIndex !== record.chapterIndex);
+	records.push(record);
+	records.sort((left, right) => left.chapterIndex - right.chapterIndex);
+	const file = {
+		version: FOCUS_FILE_VERSION,
+		chapters: records
+	};
+	await writeFileAtomic(focusPath(bookId), JSON.stringify(file));
+}
+/**
+* Locate the model's quotes in the chapter and enforce the caps.
+*
+* The quotes arrive as the model wrote them, so each one is folded to one line
+* before it is searched for: a chapter's projection collapsed its own whitespace,
+* and a quote carrying a line break would not be found in it otherwise.
+*
+* A quote that occurs more than once is placed at its first occurrence. Choosing
+* between occurrences would need the surrounding words, which the model was not
+* asked for, and the first is the one a reader is most likely to still be in
+* front of.
+*
+* @param chapter - the chapter being marked.
+* @param quotes - the passages the model named, in its own order.
+* @param model - the route that produced them, recorded for the file.
+* @returns the record to store, with a possibly empty span list.
+*/
+function locateQuotes(chapter, quotes, model) {
+	const found = [];
+	const seen = /* @__PURE__ */ new Set();
+	for (const raw of quotes) {
+		if (typeof raw !== "string") continue;
+		const quote = collapseWhitespace(raw);
+		if (quote.length < 8 || seen.has(quote)) continue;
+		const start = chapter.text.indexOf(quote);
+		if (start < 0) continue;
+		seen.add(quote);
+		found.push({
+			start,
+			end: start + quote.length
+		});
+	}
+	found.sort((left, right) => left.start - right.start || right.end - left.end);
+	const spans = [];
+	let covered = 0;
+	let cursor = -1;
+	const budget = chapter.text.length < 400 ? Number.POSITIVE_INFINITY : Math.floor(chapter.text.length * MAX_FOCUS_SHARE);
+	for (const span of found) {
+		if (spans.length >= 12) break;
+		if (span.start < cursor) continue;
+		if (covered + (span.end - span.start) > budget) continue;
+		spans.push(span);
+		covered += span.end - span.start;
+		cursor = span.end;
+	}
+	return {
+		chapterIndex: chapter.index,
+		textHash: textHashOf$1(chapter.text),
+		model,
+		spans,
+		generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+}
+// src/host/models.ts
+/**
+* Read DSH's current default model selection.
+*
+* The service is optional because a composition can be built without it, and its
+* answer is untrusted because it is a Config-backed read: a selection naming no
+* provider or no model is the same answer as no service at all, which is what the
+* dialog words as "no default model".
+*
+* @param ctx - the Host plugin context.
+* @returns the route to call, or null when there is none.
+*/
+function defaultSelection(ctx) {
+	const service = ctx.get("agentDefaultModel");
+	if (service === void 0 || typeof service.currentSelection !== "function") return null;
+	try {
+		const selection = service.currentSelection();
+		const provider = selection?.provider;
+		const model = selection?.model;
+		if (typeof provider !== "string" || provider === "") return null;
+		if (typeof model !== "string" || model === "") return null;
+		const effort = selection?.reasoningEffort;
+		return {
+			provider,
+			model,
+			...typeof effort === "string" && effort !== "" ? { reasoningEffort: effort } : {}
+		};
+	} catch {
+		return null;
+	}
+}
+/**
+* Read every registered provider's model catalog for the picker.
+*
+* One provider at a time, because the catalog is adapter-owned: a provider whose
+* endpoint is unreachable, whose credential is missing, or whose adapter answers
+* with an unusable list is left out rather than taking every other provider's
+* rows with it. The dialog can still be used — the default and every provider
+* that did answer remain selectable — and an empty catalog is drawn as its own
+* empty state rather than as a failed request.
+*
+* @param ctx - the Host plugin context.
+* @returns provider groups in registration order, each in catalog order.
+*/
+async function readModelGroups(ctx) {
+	const llm = ctx.get("llm");
+	if (llm === void 0 || typeof llm.listProviders !== "function" || typeof llm.listModels !== "function") return [];
+	let providers;
+	try {
+		const listed = llm.listProviders();
+		if (!Array.isArray(listed)) return [];
+		providers = listed;
+	} catch {
+		return [];
+	}
+	return (await Promise.all(providers.map(async (provider) => {
+		const id = provider?.id;
+		if (typeof id !== "string" || id === "") return void 0;
+		const name = typeof provider?.name === "string" && provider.name !== "" ? provider.name : id;
+		try {
+			const models = await llm.listModels?.(id);
+			if (!Array.isArray(models)) return void 0;
+			const options = models.filter((model) => typeof model?.id === "string" && model.id !== "" && typeof model?.name === "string" && model.name !== "").map((model) => ({
+				id: model.id,
+				name: model.name
+			}));
+			return options.length === 0 ? void 0 : {
+				provider: id,
+				name,
+				models: options
+			};
+		} catch {
+			return;
+		}
+	}))).filter((group) => group !== void 0);
+}
+/**
+* Read the reasoning levels one exact route offers.
+*
+* Effort metadata is adapter-owned and resolved per model, which is why the
+* picker asks when a row's control is opened rather than shipping every model's
+* list with the catalog. A failed read is reported instead of flattened into an
+* empty list: a row that could not be asked must not look like a model offering
+* nothing to choose.
+*
+* @param ctx - the Host plugin context.
+* @param provider - the registered provider route.
+* @param model - the provider-owned model id.
+*/
+async function readModelEfforts(ctx, provider, model) {
+	const llm = ctx.get("llm");
+	if (llm === void 0 || typeof llm.resolveModelInfo !== "function") return {
+		ok: false,
+		error: "model service unavailable"
+	};
+	try {
+		const info = await llm.resolveModelInfo(provider, model);
+		const declared = Array.isArray(info?.reasoning?.efforts) ? info.reasoning.efforts : [];
+		const efforts = [];
+		for (const effort of declared) {
+			const id = effort?.id;
+			if (typeof id !== "string" || id === "" || efforts.includes(id)) continue;
+			efforts.push(id);
+		}
+		return {
+			ok: true,
+			efforts
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			error: error instanceof Error ? error.message : String(error)
+		};
+	}
+}
+/** Whether a value is a route this plugin would have stored. */
+function isFocusModel(value) {
+	if (value === null || typeof value !== "object") return false;
+	const route = value;
+	if (typeof route.provider !== "string" || route.provider === "") return false;
+	if (typeof route.model !== "string" || route.model === "") return false;
+	return route.reasoningEffort === void 0 || typeof route.reasoningEffort === "string";
+}
+// src/host/llm.ts
+/**
+* The route to call: the one the reader pinned, or DSH's own default.
+*
+* @param ctx - the Host plugin context.
+* @param pinned - the settings dialog's stored route, or null to follow DSH.
+* @throws when neither exists: the companion can be turned on without a model
+*   configured, and the page words this failure rather than staying silent.
+*/
+function resolveModel(ctx, pinned) {
+	if (pinned !== null) return pinned;
+	const fallback = defaultSelection(ctx);
+	if (fallback === null) throw new Error("no default model is configured");
+	return fallback;
+}
+/** One opaque id per call, used only as the provider's routing header. */
+function sessionId(feature) {
+	return `cool-reader-${feature}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+/** Render one failed stream chunk as an error message. */
+function failureMessage(chunk) {
+	const failure = chunk.reason?.failure;
+	const code = failure?.code === void 0 ? "" : ` (${failure.code})`;
+	return `${chunk.reason?.kind === "aborted" ? "the model call was cancelled" : "the model call failed"}${code}: ${failure?.message ?? "unknown error"}`;
+}
+/**
+* Run one model call and return its complete text.
+*
+* The stream is drained into one string; a terminal `error` or `aborted` chunk
+* becomes a thrown error, and a stream that ends without a terminal chunk is a
+* failure rather than a silent empty answer — a truncated answer that looked
+* like a complete one is the failure this drain exists to catch.
+*
+* @param ctx - the Host plugin context.
+* @param pinned - the route the settings dialog stored, or null to follow DSH.
+* @param feature - the record prefix for the call's opaque session id.
+* @param request - the prompt, its ceiling and its deadline.
+* @throws when no model is configured, the call fails, or it times out.
+*/
+async function complete(ctx, pinned, feature, request) {
+	const llm = ctx.get("llm");
+	if (llm === void 0) throw new Error("the LLM service is not available");
+	const { provider, model, reasoningEffort } = resolveModel(ctx, pinned);
+	const controller = new AbortController();
+	const timer = setTimeout(() => {
+		controller.abort();
+	}, request.timeoutMs);
+	let text = "";
+	let finished = false;
+	try {
+		for await (const chunk of llm.stream({
+			provider,
+			model,
+			...reasoningEffort === void 0 ? {} : { reasoningEffort },
+			system: request.system,
+			messages: [{
+				role: "user",
+				content: [{
+					type: "text",
+					text: request.user
+				}]
+			}],
+			temperature: request.temperature ?? .2,
+			maxTokens: request.maxTokens,
+			signal: controller.signal,
+			sessionId: sessionId(feature)
+		})) {
+			if (chunk.type === "text-delta" && typeof chunk.text === "string") text += chunk.text;
+			if (chunk.type !== "finish") continue;
+			finished = true;
+			if (chunk.reason?.kind === "error" || chunk.reason?.kind === "aborted") throw new Error(failureMessage(chunk));
+			if (chunk.reason?.kind !== "stop") throw new Error(`the model finished with ${chunk.reason?.kind ?? "an unknown reason"}`);
+		}
+	} finally {
+		clearTimeout(timer);
+	}
+	if (!finished) throw new Error("the model stream ended before its final chunk");
+	return {
+		text: text.trim(),
+		model: `${provider}/${model}`
+	};
+}
+// src/host/analyse.ts
+/**
+* The AI reading companion's analysis: one model call per chapter.
+*
+* The Host asks the model that DSH is already using for its default selection to
+* name the passages a reader should slow down on, and turns the answer into the
+* character offsets the page draws.
+*
+* The prompt asks for JSON because the answer is a list of quotations, and the
+* parser here is deliberately forgiving in one direction only: a quote that
+* cannot be found in the chapter is dropped, and a malformed answer is an error
+* rather than an empty set of marks. "The model found nothing" and "the model
+* answered something this module could not read" look the same on the page —
+* no dashes — and only one of them is worth a reader waiting through twice.
+*/
+/** Longest one chapter's analysis may run before it is cancelled. */
+const ANALYSIS_TIMEOUT_MS = 12e4;
+/**
+* Upper bound on the model's answer, in tokens.
+*
+* The answer is a list of short quotations, so a few hundred tokens covers the
+* twelve spans the caps allow; the ceiling is generous so a model that thinks
+* before answering is not cut off mid-object.
+*/
+const MAX_TOKENS$1 = 4e3;
+/** Characters of the chapter sent to the model. */
+const MAX_CHAPTER_CHARS$1 = 4e4;
+/**
+* The system message: what to quote, and what a useful answer looks like.
+*
+* It states the caps rather than leaving them to the clip, because a model that
+* is told "at most a third" writes fewer, denser passages — and the clip is a
+* guard against a bad answer, not a way to shape a good one.
+*/
+const SYSTEM_PROMPT$1 = [
+	"你是阅读辅助工具。读者正在读一章书，你要标出其中最值得放慢速度细读的片段。",
+	"只返回 JSON，不要任何解释、代码块标记或前后缀。返回形如：",
+	"{\"quotes\": [\"原文片段一\", \"原文片段二\"]}",
+	"规则：",
+	"1. 每个片段必须是从章节中逐字复制的连续原文，不要改写、不要加省略号、不要拼接不相邻的句子。",
+	"2. 片段可以是句子、几个句子或一整段，按内容的重要性决定，通常 1 到 4 个片段。",
+	`3. 所有片段的总长度不超过全章文字的 ${Math.round(MAX_FOCUS_SHARE * 100)}%，且不超过 12 个片段。`,
+	"4. 只标出真正的关键处：核心论点、转折、定义、因果链、容易被略读但影响理解的地方。不要标每一个段落。",
+	"5. 如果这一章没有值得特别标注的部分，返回 {\"quotes\": []}。"
+].join("\n");
+/**
+* The user message: the chapter, with a little context about where it sits.
+*
+* @param bookTitle - the book's title, for a model that benefits from the frame.
+* @param chapter - the chapter to mark.
+*/
+function userPrompt$1(bookTitle, chapter) {
+	const title = chapter.title === "" ? `第 ${chapter.index + 1} 章` : chapter.title;
+	const body = chapter.text.length > MAX_CHAPTER_CHARS$1 ? chapter.text.slice(0, MAX_CHAPTER_CHARS$1) : chapter.text;
+	return [
+		`《${bookTitle}》`,
+		`章节：${title}`,
+		"",
+		"正文：",
+		body
+	].join("\n");
+}
+/**
+* Pull the quote list out of whatever the model returned.
+*
+* Models wrap JSON in a code fence, or prefix it with a sentence even when told
+* not to, so the first array or object in the answer is what gets parsed. A
+* top-level array of strings is accepted beside the documented object shape.
+*
+* @param raw - the model's complete answer.
+* @returns the quotes, or null when the answer carried no readable list.
+*/
+function parseQuotes(raw) {
+	const fenced = raw.replace(/^```(?:json)?\s*/iu, "").replace(/```\s*$/u, "").trim();
+	const start = fenced.search(/[[{]/u);
+	if (start < 0) return null;
+	const end = Math.max(fenced.lastIndexOf("]"), fenced.lastIndexOf("}"));
+	if (end <= start) return null;
+	let parsed;
+	try {
+		parsed = JSON.parse(fenced.slice(start, end + 1));
+	} catch {
+		return null;
+	}
+	if (Array.isArray(parsed)) return parsed.filter((entry) => typeof entry === "string");
+	if (parsed !== null && typeof parsed === "object") {
+		const quotes = parsed.quotes;
+		if (Array.isArray(quotes)) return quotes.filter((entry) => typeof entry === "string");
+	}
+	return null;
+}
+/**
+* Ask the default model which passages of one chapter to mark.
+*
+* @param ctx - the Host plugin context.
+* @param pinned - the route the settings dialog stored, or null to follow DSH.
+* @param bookTitle - the book's title.
+* @param chapter - the chapter to analyse.
+* @returns the quotes and the route that produced them.
+* @throws when no model is configured, the call fails, or the answer is unreadable.
+*/
+async function analyseChapter(ctx, pinned, bookTitle, chapter) {
+	const { text, model } = await complete(ctx, pinned, "focus", {
+		system: SYSTEM_PROMPT$1,
+		user: userPrompt$1(bookTitle, chapter),
+		maxTokens: MAX_TOKENS$1,
+		timeoutMs: ANALYSIS_TIMEOUT_MS
+	});
+	const quotes = parseQuotes(text);
+	if (quotes === null) throw new Error("the model answered without a readable quote list");
+	return {
+		quotes,
+		model
+	};
+}
+/**
+* The store record one analysis produces.
+*
+* Kept here rather than in the route so the location rules stay in one place:
+* the route knows about HTTP, and this module knows what a quote means.
+*
+* @param chapter - the chapter that was analysed.
+* @param answer - what the model returned.
+*/
+function recordOf(chapter, answer) {
+	return locateQuotes(chapter, answer.quotes, answer.model);
+}
+// src/host/translations.ts
+/**
+* The translation store: one `translation.json` inside each book's directory.
+*
+* The companion translates a chapter block by block, and the page draws each
+* translation under the paragraph it belongs to. Three decisions shape this
+* module:
+*
+* 1. **A block is a line of `Chapter.text`.** The projection this plugin stores
+*    already separates paragraphs with newlines, and the page splits the rendered
+*    chapter with the same rule, so a block index pairs a translation with its
+*    paragraph without either half storing an offset. The pairing is checked
+*    against the text hash rather than trusted.
+* 2. **The record is cached, keyed by that hash and by the language.** A chapter
+*    costs one model call and several seconds; a reader who turns the switch off
+*    and on again, or comes back tomorrow, should not pay that twice. Asking for
+*    another language does not reuse the old blocks, so the language is part of
+*    the key.
+* 3. **An answer of the wrong shape is refused, not trimmed.** A block list that
+*    does not line up one-to-one with the chapter shifts every translation after
+*    the mistake onto the wrong paragraph, and a page where every translation is
+*    under the wrong paragraph is worse than a page with none.
+*/
+/** The version this module writes. */
+const TRANSLATION_FILE_VERSION = 1;
+/**
+* The chapter's blocks, as the page splits them.
+*
+* `Chapter.text` separates blocks with a single newline and folds every run of
+* spaces inside one, so the split is total: every block is non-empty, and joining
+* the result with `\n` gives the text back. The page's own split in `reading.tsx`
+* states the same rule on the rendered page.
+*
+* @param text - the chapter's reading-order text.
+*/
+function blocksOf(text) {
+	return text.split("\n").filter((block) => block !== "");
+}
+/** Hash of the chapter text a record was produced from. */
+function textHashOf(text) {
+	return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16);
+}
+/** Whether a value is a record this version understands. */
+function isRecord(value) {
+	if (value === null || typeof value !== "object") return false;
+	const record = value;
+	return Number.isInteger(record.chapterIndex) && typeof record.textHash === "string" && typeof record.language === "string" && typeof record.model === "string" && Array.isArray(record.blocks) && record.blocks.every((block) => typeof block === "string") && typeof record.generatedAt === "string";
+}
+/**
+* Read every translation record this book has.
+*
+* A document that is missing or malformed reads as "nothing translated yet",
+* which costs one model call and never costs the reader the book.
+*
+* @param bookId - the book to read.
+*/
+async function readFileOf(bookId) {
+	const file = await readJson(translationPath(bookId));
+	if (file === null || file.version !== TRANSLATION_FILE_VERSION || !Array.isArray(file.chapters)) return [];
+	return file.chapters.filter(isRecord);
+}
+/**
+* One chapter's stored translation, when it was produced from the text on screen
+* and in the language asked for.
+*
+* @param bookId - the book being read.
+* @param chapterIndex - the chapter being read.
+* @param text - that chapter's current text, hashed to check the record.
+* @param language - the language the reader asked for.
+* @returns the record, or null when this chapter has none for this text.
+*/
+async function readTranslation(bookId, chapterIndex, text, language) {
+	const record = (await readFileOf(bookId)).find((entry) => entry.chapterIndex === chapterIndex) ?? null;
+	if (record === null) return null;
+	if (record.language !== language) return null;
+	return record.textHash === textHashOf(text) ? record : null;
+}
+/**
+* Write one chapter's translation, replacing whatever this chapter had.
+*
+* @param bookId - the book being read.
+* @param record - the translation to keep.
+*/
+async function writeTranslation(bookId, record) {
+	const records = (await readFileOf(bookId)).filter((entry) => entry.chapterIndex !== record.chapterIndex);
+	records.push(record);
+	records.sort((left, right) => left.chapterIndex - right.chapterIndex);
+	const file = {
+		version: TRANSLATION_FILE_VERSION,
+		chapters: records
+	};
+	await writeFileAtomic(translationPath(bookId), JSON.stringify(file));
+}
+/**
+* Turn a model's answer into the record to store.
+*
+* The answer is one translated block per line rather than JSON: a chapter's own
+* text is full of quotes and braces, and a model asked to wrap them in JSON
+* produces a document that fails to parse more often than it produces a
+* paragraph list. Blank lines are dropped, and the two ways a model annotates a
+* list — leading numbering and a leading bullet — are stripped so they do not
+* become part of the translation.
+*
+* @param chapter - the chapter that was translated.
+* @param language - the language the reader asked for.
+* @param model - the route that produced the blocks, recorded for the file.
+* @param raw - the model's complete answer.
+* @param expected - how many blocks the chapter has.
+* @throws when the answer holds a different number of blocks than the chapter.
+*/
+function recordTranslation(chapter, language, model, raw, expected) {
+	const blocks = raw.replace(/^```(?:[a-z-]+)?\s*/iu, "").replace(/```\s*$/u, "").split("\n").map((line) => line.replace(/^\s*(?:\d+\s*[.、)．]|[-*•])\s*/u, "").trim()).filter((line) => line !== "");
+	if (blocks.length !== expected) throw new Error(`the model answered ${blocks.length} paragraphs for a chapter of ${expected}`);
+	return {
+		chapterIndex: chapter.index,
+		textHash: textHashOf(chapter.text),
+		language,
+		model,
+		blocks,
+		generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+}
+// src/host/translate.ts
+/**
+* Longest one chapter's translation may run before it is cancelled.
+*
+* Longer than the analysis call's two minutes: a whole chapter is being
+* rewritten rather than a dozen quotations located, and a book the reader is
+* already reading is worth waiting on.
+*/
+const TRANSLATION_TIMEOUT_MS = 24e4;
+/**
+* Upper bound on the answer, in tokens.
+*
+* A translated chapter is roughly as long as the original in tokens, so the
+* ceiling is generous: 40,000 characters of a dense script can need most of this.
+*/
+const MAX_TOKENS = 16e3;
+/** Characters of the chapter sent to the model. */
+const MAX_CHAPTER_CHARS = 4e4;
+/**
+* The system message.
+*
+* The one-line-per-paragraph rule is what makes the block pairing checkable:
+* every output line is one input paragraph, in order, with nothing added or
+* dropped. The prompt says so twice — the count and the discipline — because
+* "translate these paragraphs" alone invites a model to fold a short dialogue
+* line into the narration beside it.
+*/
+const SYSTEM_PROMPT = [
+	"你是翻译工具。读者在读一本书，你要把这一章的若干段文字翻译成读者指定的语言。",
+	"输出规则：",
+	"1. 输入有多少段，输出就有多少行，一行一段，顺序与输入完全一致。",
+	"2. 不要添加原文没有的内容，不要合并段落，不要拆分段落，不要添加解释、标题或编号。",
+	"3. 只输出译文本身，不要代码块标记，不要任何前后缀。",
+	"4. 人名、地名与专有名词按通行的译法翻译；数字与标点按目标语言的习惯书写。",
+	"5. 如果某段本来就是目标语言，原样输出该段。"
+].join("\n");
+/**
+* The user message: the language, then the chapter's blocks one per line.
+*
+* @param language - the language the reader asked for, as they named it.
+* @param chapter - the chapter to translate.
+* @param blocks - its blocks, in reading order.
+*/
+function userPrompt(language, chapter, blocks) {
+	const title = chapter.title === "" ? "" : `章节：${chapter.title}\n`;
+	return [
+		`目标语言：${language}`,
+		title,
+		`共 ${blocks.length} 段，请逐行翻译：`,
+		blocks.join("\n")
+	].join("\n").slice(0, MAX_CHAPTER_CHARS);
+}
+/**
+* Translate one chapter.
+*
+* @param ctx - the Host plugin context.
+* @param pinned - the route the settings dialog stored, or null to follow DSH.
+* @param language - the language the reader asked for.
+* @param chapter - the chapter to translate.
+* @returns the record to store.
+* @throws when no model is configured, the call fails, or the answer holds a
+*   different number of blocks than the chapter.
+*/
+async function translateChapter(ctx, pinned, language, chapter) {
+	const blocks = blocksOf(chapter.text);
+	if (blocks.length === 0) throw new Error("this chapter is empty");
+	const answer = await complete(ctx, pinned, "translate", {
+		system: SYSTEM_PROMPT,
+		user: userPrompt(language, chapter, blocks),
+		maxTokens: MAX_TOKENS,
+		timeoutMs: TRANSLATION_TIMEOUT_MS,
+		temperature: .1
+	});
+	return recordTranslation(chapter, language, answer.model, answer.text, blocks.length);
+}
+// src/host/settings.ts
+/** The version this module writes. */
+const SETTINGS_VERSION = 1;
+/**
+* Read the pinned route.
+*
+* A document that is missing, malformed, or written for another version reads as
+* "no choice yet", which is the state a first-time reader is in: following the
+* default costs nothing, and refusing to open the settings dialog because one
+* field is odd would cost the reader the feature.
+*/
+async function readFile$1() {
+	const file = await readJson(settingsPath());
+	if (file === null || file.version !== SETTINGS_VERSION) return { version: SETTINGS_VERSION };
+	return file;
+}
+/**
+* The pinned route, or null while this plugin follows DSH's default.
+*
+* @returns the stored route, when it is one this version would have written.
+*/
+async function readPinnedModel() {
+	const file = await readFile$1();
+	return isFocusModel(file.model) ? file.model : null;
+}
+/**
+* Every answer the settings dialog needs, read together.
+*
+* The catalog is fetched per open rather than cached: models appear, disappear,
+* and become available as providers are configured, and a list read before a
+* sign-in would offer routes the Host cannot call.
+*
+* @param ctx - the Host plugin context.
+*/
+async function readModelSettings(ctx) {
+	const [groups, pinned] = await Promise.all([readModelGroups(ctx), readPinnedModel()]);
+	return {
+		ok: true,
+		model: pinned,
+		defaultModel: defaultSelection(ctx),
+		groups
+	};
+}
+/**
+* Store the pinned route.
+*
+* @param model - the route to pin.
+*/
+async function writePinnedModel(model) {
+	const file = {
+		version: SETTINGS_VERSION,
+		model
+	};
+	await writeFileAtomic(settingsPath(), JSON.stringify(file));
+	return {
+		ok: true,
+		model
+	};
+}
+/**
+* The reasoning levels one route offers.
+*
+* Read on demand by the picker's per-row control, as the adapter resolves effort
+* metadata one model at a time.
+*
+* @param ctx - the Host plugin context.
+* @param provider - the registered provider id.
+* @param model - the provider-owned model id.
+*/
+function readEfforts(ctx, provider, model) {
+	return readModelEfforts(ctx, provider, model);
+}
 // src/host/routes.ts
 /**
 * Longest JSON body any route here accepts.
@@ -3482,6 +4264,151 @@ async function handleSession(body, res) {
 	}
 	sendJson(res, 200, { ok: true });
 }
+/**
+* Serve, or produce, one chapter's AI focus marks.
+*
+* Two behaviours behind one route because the page asks the same question —
+* "what should I slow down on here" — and the difference between "already
+* known" and "ask the model" is the Host's business, not the page's. `refresh`
+* is what the page sets when the reader has just turned the switch on and the
+* stored answer is for an older version of the prompt.
+*
+* A chapter with nothing worth marking is a successful answer with no spans, and
+* it is stored like any other: the model found nothing, and asking again would
+* spend another call to find nothing again.
+*/
+async function handleFocus(ctx, body, res) {
+	const id = body.bookId;
+	const index = body.chapterIndex;
+	if (!isBookId(id) || typeof index !== "number" || !Number.isInteger(index)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown chapter"
+		});
+		return;
+	}
+	const chapter = await readChapter(id, index);
+	if (chapter === null) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this chapter is no longer available"
+		});
+		return;
+	}
+	if (body.refresh !== true) {
+		const stored = await readFocus(id, index, chapter.text);
+		if (stored !== null) {
+			sendJson(res, 200, {
+				ok: true,
+				focus: stored
+			});
+			return;
+		}
+	}
+	const meta = await readMeta(id);
+	const record = recordOf(chapter, await analyseChapter(ctx, await readPinnedModel(), meta?.title ?? chapter.title, chapter));
+	await writeFocus(id, record);
+	sendJson(res, 200, {
+		ok: true,
+		focus: record
+	});
+}
+/**
+* Serve, or produce, one chapter's translation.
+*
+* The same two behaviours as the focus route, keyed by the language as well as
+* the book and chapter: a record for French is not an answer to a request for
+* Japanese, so the cache is only used when it names the language asked for. A
+* `refresh` skips the cache, which is what the page sets when the reader asked
+* for a chapter to be translated again.
+*
+* The block count is checked against the chapter inside `translateChapter`: an
+* answer that does not line up one-to-one with the chapter is refused here with
+* the reason, rather than stored in a shape the page would draw under the wrong
+* paragraphs.
+*/
+async function handleTranslate(ctx, body, res) {
+	const id = body.bookId;
+	const index = body.chapterIndex;
+	const language = typeof body.language === "string" ? body.language.trim() : "";
+	if (!isBookId(id) || typeof index !== "number" || !Number.isInteger(index)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown chapter"
+		});
+		return;
+	}
+	if (language === "" || language.length > 60) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "unknown language"
+		});
+		return;
+	}
+	const chapter = await readChapter(id, index);
+	if (chapter === null) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "this chapter is no longer available"
+		});
+		return;
+	}
+	if (body.refresh !== true) {
+		const stored = await readTranslation(id, index, chapter.text, language);
+		if (stored !== null) {
+			sendJson(res, 200, {
+				ok: true,
+				translation: stored
+			});
+			return;
+		}
+	}
+	const record = await translateChapter(ctx, await readPinnedModel(), language, chapter);
+	await writeTranslation(id, record);
+	sendJson(res, 200, {
+		ok: true,
+		translation: record
+	});
+}
+/**
+* Answer the model settings: what is pinned, what DSH's default is, and every
+* route the picker may offer.
+*/
+async function handleModelSettings(ctx, res) {
+	sendJson(res, 200, await readModelSettings(ctx));
+}
+/**
+* Store the model route this plugin calls.
+*
+* A null is refused rather than treated as "clear": the page has no control that
+* unpicks a route, so the only way back to following DSH's default is a fresh
+* profile. Accepting the write would leave a route in the contract that nothing
+* can reach.
+*/
+async function handleModelSave(body, res) {
+	const raw = body.model;
+	if (!isFocusModel(raw)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "invalid model route"
+		});
+		return;
+	}
+	sendJson(res, 200, await writePinnedModel(raw));
+}
+/** Answer the reasoning levels one model route offers. */
+async function handleModelEfforts(ctx, body, res) {
+	const provider = body.provider;
+	const model = body.model;
+	if (typeof provider !== "string" || provider === "" || typeof model !== "string" || model === "") {
+		sendJson(res, 400, {
+			ok: false,
+			error: "invalid model route"
+		});
+		return;
+	}
+	sendJson(res, 200, await readEfforts(ctx, provider, model));
+}
 /** Answer the statistics: per-day reading time and the library's note count. */
 async function handleStats(res) {
 	sendJson(res, 200, await readStats());
@@ -3693,6 +4620,23 @@ function registerRoutes(ctx) {
 		route(API_PATHS.notes, (req, res) => handle(req, res, (body) => handleNotes(body, res))),
 		route(API_PATHS.note, (req, res) => handle(req, res, (body) => handleNoteSave(body, res))),
 		route(API_PATHS.noteRemove, (req, res) => handle(req, res, (body) => handleNoteRemove(body, res))),
+		route(API_PATHS.focus, (req, res) => handle(req, res, (body) => handleFocus(ctx, body, res))),
+		route(API_PATHS.translate, (req, res) => handle(req, res, (body) => handleTranslate(ctx, body, res))),
+		route(API_PATHS.model, (req, res) => {
+			if (!methodAllowed(req, res, [
+				"GET",
+				"HEAD",
+				"POST"
+			])) return;
+			if (req.method === "GET" || req.method === "HEAD") return handleModelSettings(ctx, res).catch((error) => {
+				sendJson(res, 500, {
+					ok: false,
+					error: error instanceof Error ? error.message : "internal error"
+				});
+			});
+			return handle(req, res, (body) => handleModelSave(body, res));
+		}),
+		route(API_PATHS.modelEfforts, (req, res) => handle(req, res, (body) => handleModelEfforts(ctx, body, res))),
 		route(API_PATHS.session, (req, res) => handle(req, res, (body) => handleSession(body, res))),
 		route(API_PATHS.stats, (req, res) => {
 			if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
