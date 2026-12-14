@@ -1,12 +1,13 @@
 /**
  * The shelf's settings dialog.
  *
- * It holds exactly the two things a reader can change about the shelf itself
- * rather than about a book: whether titles are drawn under the covers, and
- * whether the library is carried away as one archive and brought back. Both are
- * the shell's own `Modal` and controls, so the mask, the focus trap, Escape and
- * the action row are the product's; what this module owns is the two sections
- * and what each one does with a refusal.
+ * It holds the things a reader can change about the shelf itself rather than
+ * about a book: which model the companion calls, whether titles are drawn under
+ * the covers, which language it translates into, and whether the library is
+ * carried away as one archive and brought back. All four are the shell's own
+ * `Modal` and controls, so the mask, the focus trap, Escape and the action row
+ * are the product's; what this module owns is the sections and what each one
+ * does with a refusal.
  *
  * The title switch writes through immediately. It is a display preference on
  * this machine, so there is nothing to lose by leaving the dialog with it, and
@@ -288,59 +289,72 @@ export function ShelfSettings(props: ShelfSettingsProps): ReactElement {
               <span className="dsh-cr-settings-label">{t('shelf.hideTitles')}</span>
               <span className="dsh-cr-settings-hint">{t('shelf.hideTitles.hint')}</span>
             </div>
-            <Switch
-              checked={hideTitles}
-              label={t('shelf.hideTitles')}
-              onChange={onHideTitles}
-            />
+            <div className="dsh-cr-settings-controls">
+              <Switch
+                checked={hideTitles}
+                label={t('shelf.hideTitles')}
+                onChange={onHideTitles}
+              />
+            </div>
           </div>
         </section>
 
         <section className="dsh-cr-settings-section">
-          <label className="dsh-cr-settings-copy" htmlFor="dsh-cr-settings-language">
-            <span className="dsh-cr-settings-label">{t('shelf.language')}</span>
-            <span className="dsh-cr-settings-hint">{t('shelf.language.hint')}</span>
-          </label>
-          {/* A free-text field rather than a list: the model is asked in prose,
-              so a reader who wants a dialect, a script or a tag can say so. The
-              value is written on every keystroke — it is a preference, not a
-              form — and trimmed by the page, which is where the bound lives. */}
-          <Input
-            id="dsh-cr-settings-language"
-            value={language}
-            placeholder={t('shelf.language.placeholder')}
-            maxLength={MAX_TRANSLATION_LANGUAGE_CHARS}
-            onChange={(event) => onLanguage(event.target.value)}
-          />
+          <div className="dsh-cr-settings-row dsh-cr-settings-row-wrap">
+            <label className="dsh-cr-settings-copy" htmlFor="dsh-cr-settings-language">
+              <span className="dsh-cr-settings-label">{t('shelf.language')}</span>
+              <span className="dsh-cr-settings-hint">{t('shelf.language.hint')}</span>
+            </label>
+            {/* A free-text field rather than a list: the model is asked in prose,
+                so a reader who wants a dialect, a script or a tag can say so. The
+                value is written on every keystroke — it is a preference, not a
+                form — and trimmed by the page, which is where the bound lives.
+                It sits beside its copy rather than under it because the value is
+                one or two words; a full-width field would invite a paragraph. */}
+            <div className="dsh-cr-settings-controls">
+              <Input
+                id="dsh-cr-settings-language"
+                className="dsh-cr-settings-field"
+                value={language}
+                placeholder={t('shelf.language.placeholder')}
+                maxLength={MAX_TRANSLATION_LANGUAGE_CHARS}
+                onChange={(event) => onLanguage(event.target.value)}
+              />
+            </div>
+          </div>
         </section>
 
         <section className="dsh-cr-settings-section">
-          <span className="dsh-cr-settings-label">{t('shelf.backup')}</span>
-          <span className="dsh-cr-settings-hint">{t('shelf.backup.hint')}</span>
-          <div className="dsh-cr-settings-actions">
-            {/* The glyphs follow what happens to the file, not the button's
-                side of the dialog: an export sends the archive out, which is
-                `IconUpload`, and an import brings one in, which is
-                `IconDownload` — the same pairing the shelf's own Import button
-                and `dsh-cool-theme`'s share actions use. */}
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<IconUpload size={14} />}
-              disabled={busy}
-              onClick={() => { void exportNow() }}
-            >
-              {exporting ? t('shelf.backup.exporting') : t('shelf.backup.export')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<IconDownload size={14} />}
-              disabled={busy}
-              onClick={() => fileRef.current?.click()}
-            >
-              {importing ? t('shelf.backup.importing') : t('shelf.backup.import')}
-            </Button>
+          <div className="dsh-cr-settings-row dsh-cr-settings-row-wrap">
+            <div className="dsh-cr-settings-copy">
+              <span className="dsh-cr-settings-label">{t('shelf.backup')}</span>
+              <span className="dsh-cr-settings-hint">{t('shelf.backup.hint')}</span>
+            </div>
+            <div className="dsh-cr-settings-actions">
+              {/* The glyphs follow what happens to the file, not the button's
+                  side of the dialog: an export sends the archive out, which is
+                  `IconUpload`, and an import brings one in, which is
+                  `IconDownload` — the same pairing the shelf's own Import button
+                  and `dsh-cool-theme`'s share actions use. */}
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<IconUpload size={14} />}
+                disabled={busy}
+                onClick={() => { void exportNow() }}
+              >
+                {exporting ? t('shelf.backup.exporting') : t('shelf.backup.export')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<IconDownload size={14} />}
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                {importing ? t('shelf.backup.importing') : t('shelf.backup.import')}
+              </Button>
+            </div>
           </div>
           {notice === null ? null : (
             <p

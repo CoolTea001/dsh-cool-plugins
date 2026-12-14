@@ -2,6 +2,7 @@
   "name": "dsh-cool-reader",
   "version": "0.1.0",
   "description": "DeepSeek Harness e-book reader plugin — import .epub, .md and .txt books, and read them inside DSH.",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "author": "CoolTea",

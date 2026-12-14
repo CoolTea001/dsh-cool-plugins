@@ -10,7 +10,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const zh = {
-  'view.reader': '阅读',
+  'view.reader': 'Cool Reader',
 
   'library.title': '书架',
   // 毛姆《书与你》：这句话说的是阅读给人的东西，不是书架对文件做了什么。
@@ -71,7 +71,7 @@ export const zh = {
   'shelf.hideTitles': '隐藏书名',
   'shelf.hideTitles.hint': '打开后，书籍封面下方不再显示书名。',
   'shelf.language': '偏好语言',
-  'shelf.language.hint': 'AI 伴读会将其他语言的内容翻译成该语言。留空则跟随 DSH 的界面语言。',
+  'shelf.language.hint': '伴读译文的目标语言，留空则跟随 DSH 的界面语言。',
   'shelf.language.placeholder': '例如：简体中文',
   'shelf.model': '选择 AI 伴读模型',
   'shelf.model.loading': '正在读取模型列表…',
@@ -86,10 +86,10 @@ export const zh = {
   'shelf.model.failed': '模型没能保存：{error}',
 
   'shelf.backup': '备份与恢复',
-  'shelf.backup.hint': '包含每本书、阅读进度、笔记与阅读时长。恢复不会覆盖已有的书。',
-  'shelf.backup.export': '导出备份',
+  'shelf.backup.hint': '包含进度、笔记与阅读时长。恢复不覆盖已有的书。',
+  'shelf.backup.export': '导出',
   'shelf.backup.exporting': '导出中…',
-  'shelf.backup.import': '导入备份',
+  'shelf.backup.import': '导入',
   'shelf.backup.importing': '导入中…',
   'shelf.backup.done': '导出成功',
   'shelf.backup.failed': '备份导出失败：{error}',

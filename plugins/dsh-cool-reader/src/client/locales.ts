@@ -62,6 +62,7 @@ export type PluralBase = 'library.count'
 
 /** Every key the page draws from. */
 export type MessageKey =
+  // A product name: the same in every dictionary, like Daily Post's `panel`.
   | 'view.reader'
   // The shelf.
   | 'library.title'

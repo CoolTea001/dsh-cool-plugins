@@ -135,6 +135,17 @@ const READING_BAR_OPACITY = 0.55
 const SELECTION_SETTLE_MS = 120
 
 /**
+ * The gap between the companion's popover and the dock capsule it opens above,
+ * in CSS pixels.
+ *
+ * One dock gap, so the panel reads as belonging to the capsule rather than
+ * floating near it. Set here rather than in the stylesheet because the same
+ * number is also the margin kept at the top of the pane when a short window
+ * forces the panel down, and the two must agree.
+ */
+const COMPANION_PANEL_GAP = 8
+
+/**
  * The offset map of the page as it stands right now.
  *
  * The layout effect that keeps {@link ReadingView}'s `mapRef` current runs when
@@ -669,7 +680,15 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
    * dashes would hide an answer the reader had already received.
    */
   useEffect(() => {
-    if (!preferences.translateReading || chapter === null) return
+    // The switch going off, or the reader turning to another chapter, ends this
+    // effect without the call having answered. The phase is reset on the way out
+    // rather than only in the `then`: `live` stops the late answer from touching
+    // state, and without this line the control would keep saying a model is
+    // working for a call nobody is waiting for any more.
+    if (!preferences.translateReading || chapter === null) {
+      setTranslationPhase('idle')
+      return
+    }
     const index = chapter.index
     const language = translationLanguage
     let live = true
@@ -1360,7 +1379,12 @@ export function ReadingView(props: ReadingViewProps): JSX.Element {
     preferences.translateReading &&
     translated !== null &&
     chapter !== null &&
-    translated.chapterIndex === chapter.index
+    translated.chapterIndex === chapter.index &&
+    // The companion's popover covers this row, so the bar stands down while it
+    // is open: a pill whose last third still shows past a menu's edge reads as
+    // a layering fault, and the panel is the thing the reader just asked for.
+    // The bar is back as soon as the popover dismisses.
+    !companionOpen
 
   const style = {
     '--dsh-cr-font-size': `${preferences.fontSize}px`,
@@ -1787,11 +1811,16 @@ function CompanionControl(props: {
  *
  * ## Where it sits
  *
- * Measured against the trigger rather than centred on the dock: the trigger is
- * the control the reader just pressed, so the panel's trailing edge lines up
- * with it, and it opens upward from the capsule. The translation mode bar, when
- * it is up, pushes it one bar higher — that bar is a sibling, so its height is
- * read rather than guessed.
+ * Attached to the trigger: the panel's trailing edge lines up with the button's
+ * and its bottom edge sits a few pixels above the button's top. The panel is a
+ * popover, so it covers whatever row happens to be above the capsule — the
+ * translation mode bar, when a chapter is translated. Clearing that bar instead
+ * pushed the panel a whole row further up the page, where it stopped reading as
+ * "this button's menu" and started reading as a card floating in the prose.
+ *
+ * The bar therefore stands down while the panel is open (see `ReadingView`'s
+ * `translateBar`): a menu sized for two sentences is narrower than the three
+ * pills above it, so an uncovered bar showed past both of the panel's edges.
  *
  * Escape and an outside press both close it, and Escape puts the keyboard back
  * on the trigger: the panel unmounts, and focus left on a removed node falls to
@@ -1828,9 +1857,9 @@ function CompanionPanel(props: {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, onClose, triggerRef])
 
-  // Measured from the trigger and the bar, and re-measured on resize: the dock
-  // is centred in the pane, so a window drag moves the trigger without any
-  // state in this component changing.
+  // Measured from the trigger and re-measured on resize: the dock is centred in
+  // the pane, so a window drag moves the button without any state in this
+  // component changing.
   useLayoutEffect(() => {
     if (!open) {
       setBox(null)
@@ -1847,30 +1876,40 @@ function CompanionPanel(props: {
       if (trigger === null || dock === null) return
       const triggerBox = trigger.getBoundingClientRect()
       const dockBox = dock.getBoundingClientRect()
-      // The top of the dock's *content* is the top of the highest row showing —
-      // the capsule, and the translation mode bar above it when that is up. It
-      // is read from the rows rather than from the dock's own top, because the
-      // dock is a flex column whose box also includes the gap between rows.
-      // The panel is a child of the dock too, and its own top is what is being
-      // computed here: including it would feed this measurement back into
-      // itself. Every other child is one of the dock's rows.
-      const rows = [...dock.children]
-        .filter((row) => !row.classList.contains('dsh-cr-ai-pop'))
-        .map((row) => row.getBoundingClientRect().top)
-      const top = rows.length === 0 ? dockBox.top : Math.min(...rows)
+      // The capsule, not the button, is what the panel has to clear: the button
+      // is a child of it with padding around it, so a gap measured from the
+      // button would put the panel's shadow across the capsule's top edge.
+      const capsule = trigger.closest('.dsh-cr-bar')
+      const ceilingBox = capsule === null ? trigger.getBoundingClientRect() : capsule.getBoundingClientRect()
+      // The panel hangs off the button it came from: its trailing edge on the
+      // button's, its bottom edge `COMPANION_PANEL_GAP` above the capsule's top.
+      // Reading the rows above the capsule instead cleared the translation mode
+      // bar by lifting the panel a whole row higher, which is the placement that
+      // stopped reading as this button's popover.
+      let bottom = dockBox.bottom - ceilingBox.top + COMPANION_PANEL_GAP
+      // A short pane can leave no room above the button. The panel is pinned to
+      // the top of the reader then, rather than growing out of the window: this
+      // height is the panel's own and does not depend on `bottom`, so clamping
+      // here cannot feed a new height back into the next measurement.
+      const height = panelRef.current?.offsetHeight ?? 0
+      const ceiling = (dock.parentElement?.getBoundingClientRect().top ?? 0) + COMPANION_PANEL_GAP
+      if (height > 0 && dockBox.bottom - bottom - height < ceiling) {
+        bottom = Math.max(0, dockBox.bottom - ceiling - height)
+      }
       setBox({
         right: Math.round(dockBox.right - triggerBox.right),
-        bottom: Math.round(dockBox.bottom - top + 10),
+        bottom: Math.round(bottom),
       })
     }
     place()
     window.addEventListener('resize', place)
-    // A row arriving above the capsule — the translation mode bar after a
-    // chapter's translation lands — moves the panel's ceiling without any prop
-    // or state in this component changing, so the dock's own box is watched.
+    // The panel's own height changes when a language name wraps its hint, and
+    // the dock's box changes when the mode bar arrives above the capsule; both
+    // move what `place` computes without any prop here changing.
     const dock = triggerRef.current?.closest('.dsh-cr-dock')
-    const observer = dock === undefined || dock === null ? null : new ResizeObserver(place)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
     if (dock !== undefined && dock !== null) observer?.observe(dock)
+    if (panelRef.current !== null) observer?.observe(panelRef.current)
     return () => {
       window.removeEventListener('resize', place)
       observer?.disconnect()

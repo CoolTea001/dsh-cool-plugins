@@ -3,7 +3,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const es = {
-  'view.reader': 'Lectura',
+  'view.reader': 'Cool Reader',
 
   'library.title': 'Estantería',
   'library.description': 'La lectura es un refugio que se lleva a todas partes',
@@ -63,7 +63,7 @@ export const es = {
   'shelf.hideTitles': 'Ocultar los títulos',
   'shelf.hideTitles.hint': 'Al activarlo, no se dibuja ningún título bajo la portada.',
   'shelf.language': 'Idioma preferido',
-  'shelf.language.hint': 'El compañero traduce otros idiomas a este. Déjalo vacío para seguir el idioma de la interfaz de DSH.',
+  'shelf.language.hint': 'Idioma al que traduce el compañero. Vacío sigue el de la interfaz de DSH.',
   'shelf.language.placeholder': 'p. ej. español',
   'shelf.model': 'Elegir el modelo del compañero de IA',
   'shelf.model.loading': 'Leyendo la lista de modelos…',
@@ -78,10 +78,10 @@ export const es = {
   'shelf.model.failed': 'No se pudo guardar el modelo: {error}',
 
   'shelf.backup': 'Copia de seguridad',
-  'shelf.backup.hint': 'Cada libro con su posición, sus notas y su tiempo de lectura. Restaurar nunca sobrescribe un libro que ya esté.',
-  'shelf.backup.export': 'Exportar copia',
+  'shelf.backup.hint': 'Posición, notas y tiempo de lectura. Restaurar no sobrescribe un libro existente.',
+  'shelf.backup.export': 'Exportar',
   'shelf.backup.exporting': 'Exportando…',
-  'shelf.backup.import': 'Importar copia',
+  'shelf.backup.import': 'Importar',
   'shelf.backup.importing': 'Importando…',
   'shelf.backup.done': 'Copia exportada.',
   'shelf.backup.failed': 'No se pudo exportar la copia: {error}',

@@ -3,7 +3,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const de = {
-  'view.reader': 'Lesen',
+  'view.reader': 'Cool Reader',
 
   'library.title': 'Bücherregal',
   'library.description': 'Lesen ist ein Zufluchtsort, den man überallhin mitnimmt',
@@ -63,7 +63,7 @@ export const de = {
   'shelf.hideTitles': 'Buchtitel ausblenden',
   'shelf.hideTitles.hint': 'Eingeschaltet steht unter dem Cover kein Titel.',
   'shelf.language': 'Bevorzugte Sprache',
-  'shelf.language.hint': 'Der Begleiter übersetzt andere Sprachen in diese. Leer lassen, um der DSH-Oberflächensprache zu folgen.',
+  'shelf.language.hint': 'Zielsprache des Begleiters. Leer folgt der DSH-Oberflächensprache.',
   'shelf.language.placeholder': 'z. B. Deutsch',
   'shelf.model': 'KI-Lesegefährten-Modell wählen',
   'shelf.model.loading': 'Modellliste wird gelesen…',
@@ -78,10 +78,10 @@ export const de = {
   'shelf.model.failed': 'Das Modell konnte nicht gespeichert werden: {error}',
 
   'shelf.backup': 'Sicherung und Wiederherstellung',
-  'shelf.backup.hint': 'Jedes Buch mit Leseposition, Notizen und Lesezeit. Wiederherstellen überschreibt keine Bücher, die schon im Regal stehen.',
-  'shelf.backup.export': 'Sicherung exportieren',
+  'shelf.backup.hint': 'Leseposition, Notizen und Lesezeit. Wiederherstellen überschreibt kein vorhandenes Buch.',
+  'shelf.backup.export': 'Exportieren',
   'shelf.backup.exporting': 'Wird exportiert…',
-  'shelf.backup.import': 'Sicherung importieren',
+  'shelf.backup.import': 'Importieren',
   'shelf.backup.importing': 'Wird importiert…',
   'shelf.backup.done': 'Sicherung exportiert.',
   'shelf.backup.failed': 'Die Sicherung konnte nicht exportiert werden: {error}',

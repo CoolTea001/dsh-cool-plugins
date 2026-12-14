@@ -3,7 +3,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const ru = {
-  'view.reader': 'Чтение',
+  'view.reader': 'Cool Reader',
 
   'library.title': 'Полка',
   'library.description': 'Чтение — это убежище, которое всегда с собой',
@@ -63,7 +63,7 @@ export const ru = {
   'shelf.hideTitles': 'Скрыть названия книг',
   'shelf.hideTitles.hint': 'Если включено, под обложкой название не показывается.',
   'shelf.language': 'Предпочитаемый язык',
-  'shelf.language.hint': 'Сопровождение переводит другие языки на этот. Оставьте пустым, чтобы следовать языку интерфейса DSH.',
+  'shelf.language.hint': 'Язык, на который переводит сопровождение. Пусто — язык интерфейса DSH.',
   'shelf.language.placeholder': 'напр. русский',
   'shelf.model': 'Выбрать модель ИИ-спутника',
   'shelf.model.loading': 'Чтение списка моделей…',
@@ -78,10 +78,10 @@ export const ru = {
   'shelf.model.failed': 'Не удалось сохранить модель: {error}',
 
   'shelf.backup': 'Резервная копия и восстановление',
-  'shelf.backup.hint': 'Каждая книга с позицией чтения, заметками и временем чтения. Восстановление не перезаписывает книги, уже стоящие на полке.',
-  'shelf.backup.export': 'Экспортировать копию',
+  'shelf.backup.hint': 'Позиция чтения, заметки и время чтения. Восстановление не перезаписывает имеющиеся книги.',
+  'shelf.backup.export': 'Экспорт',
   'shelf.backup.exporting': 'Экспорт…',
-  'shelf.backup.import': 'Импортировать копию',
+  'shelf.backup.import': 'Импорт',
   'shelf.backup.importing': 'Импорт…',
   'shelf.backup.done': 'Копия экспортирована.',
   'shelf.backup.failed': 'Не удалось экспортировать копию: {error}',

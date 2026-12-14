@@ -7,7 +7,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const en = {
-  'view.reader': 'Reader',
+  'view.reader': 'Cool Reader',
 
   'library.title': 'Bookshelf',
   // Maugham, *The Book Bag*: the line names what reading gives a person rather
@@ -69,7 +69,7 @@ export const en = {
   'shelf.hideTitles': 'Hide book titles',
   'shelf.hideTitles.hint': 'When on, nothing is drawn under a cover.',
   'shelf.language': 'Preferred language',
-  'shelf.language.hint': 'The companion translates other languages into this one. Leave it empty to follow the DSH interface language.',
+  'shelf.language.hint': 'What the companion translates into. Empty follows the DSH interface language.',
   'shelf.language.placeholder': 'e.g. English',
   'shelf.model': 'Choose the AI companion model',
   'shelf.model.loading': 'Reading the model list…',
@@ -84,10 +84,10 @@ export const en = {
   'shelf.model.failed': 'The model could not be saved: {error}',
 
   'shelf.backup': 'Backup and restore',
-  'shelf.backup.hint': 'Every book with its position, notes and reading time. Restoring never overwrites a book already on the shelf.',
-  'shelf.backup.export': 'Export backup',
+  'shelf.backup.hint': 'Position, notes and reading time. Restoring never overwrites an existing book.',
+  'shelf.backup.export': 'Export',
   'shelf.backup.exporting': 'Exporting…',
-  'shelf.backup.import': 'Import backup',
+  'shelf.backup.import': 'Import',
   'shelf.backup.importing': 'Importing…',
   'shelf.backup.done': 'Backup exported.',
   'shelf.backup.failed': 'The backup could not be exported: {error}',

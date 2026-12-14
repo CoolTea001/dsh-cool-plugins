@@ -1,12 +1,13 @@
 /**
  * The shelf's settings dialog.
  *
- * It holds exactly the two things a reader can change about the shelf itself
- * rather than about a book: whether titles are drawn under the covers, and
- * whether the library is carried away as one archive and brought back. Both are
- * the shell's own `Modal` and controls, so the mask, the focus trap, Escape and
- * the action row are the product's; what this module owns is the two sections
- * and what each one does with a refusal.
+ * It holds the things a reader can change about the shelf itself rather than
+ * about a book: which model the companion calls, whether titles are drawn under
+ * the covers, which language it translates into, and whether the library is
+ * carried away as one archive and brought back. All four are the shell's own
+ * `Modal` and controls, so the mask, the focus trap, Escape and the action row
+ * are the product's; what this module owns is the sections and what each one
+ * does with a refusal.
  *
  * The title switch writes through immediately. It is a display preference on
  * this machine, so there is nothing to lose by leaving the dialog with it, and

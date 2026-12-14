@@ -3,7 +3,7 @@
 import type { MessageKey } from '../locales.js'
 
 export const ja = {
-  'view.reader': '読書',
+  'view.reader': 'Cool Reader',
 
   'library.title': '本棚',
   'library.description': '読書は携帯できる避難所である',
@@ -63,7 +63,7 @@ export const ja = {
   'shelf.hideTitles': '書名を隠す',
   'shelf.hideTitles.hint': 'オンにすると、表紙の下に書名を表示しません。',
   'shelf.language': '希望する言語',
-  'shelf.language.hint': 'AI 読書アシストは他の言語をこの言語に翻訳します。空欄の場合は DSH の表示言語に従います。',
+  'shelf.language.hint': 'アシストが翻訳する先の言語。空欄なら DSH の表示言語に従います。',
   'shelf.language.placeholder': '例：日本語',
   'shelf.model': 'AI 読書アシストのモデルを選択',
   'shelf.model.loading': 'モデル一覧を読み込み中…',
@@ -78,10 +78,10 @@ export const ja = {
   'shelf.model.failed': 'モデルを保存できませんでした：{error}',
 
   'shelf.backup': 'バックアップと復元',
-  'shelf.backup.hint': '各書籍の読書位置・ノート・読書時間が含まれます。復元しても本棚にある本は上書きされません。',
-  'shelf.backup.export': 'バックアップを書き出す',
+  'shelf.backup.hint': '読書位置・ノート・読書時間を含みます。復元しても既存の本は上書きされません。',
+  'shelf.backup.export': '書き出す',
   'shelf.backup.exporting': '書き出し中…',
-  'shelf.backup.import': 'バックアップを読み込む',
+  'shelf.backup.import': '読み込む',
   'shelf.backup.importing': '読み込み中…',
   'shelf.backup.done': '書き出しに成功しました',
   'shelf.backup.failed': 'バックアップを書き出せませんでした：{error}',

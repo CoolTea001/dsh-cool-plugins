@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
 		let react_dom = require("react-dom");
 		// src/client/locales/zh.ts
 		const zh = {
-			"view.reader": "阅读",
+			"view.reader": "Cool Reader",
 			"library.title": "书架",
 			"library.description": "阅读是一座随身携带的避难所",
 			"library.search": "搜索…",
@@ -88,7 +88,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "隐藏书名",
 			"shelf.hideTitles.hint": "打开后，书籍封面下方不再显示书名。",
 			"shelf.language": "偏好语言",
-			"shelf.language.hint": "AI 伴读会将其他语言的内容翻译成该语言。留空则跟随 DSH 的界面语言。",
+			"shelf.language.hint": "伴读译文的目标语言，留空则跟随 DSH 的界面语言。",
 			"shelf.language.placeholder": "例如：简体中文",
 			"shelf.model": "选择 AI 伴读模型",
 			"shelf.model.loading": "正在读取模型列表…",
@@ -102,10 +102,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "档位读取失败。",
 			"shelf.model.failed": "模型没能保存：{error}",
 			"shelf.backup": "备份与恢复",
-			"shelf.backup.hint": "包含每本书、阅读进度、笔记与阅读时长。恢复不会覆盖已有的书。",
-			"shelf.backup.export": "导出备份",
+			"shelf.backup.hint": "包含进度、笔记与阅读时长。恢复不覆盖已有的书。",
+			"shelf.backup.export": "导出",
 			"shelf.backup.exporting": "导出中…",
-			"shelf.backup.import": "导入备份",
+			"shelf.backup.import": "导入",
 			"shelf.backup.importing": "导入中…",
 			"shelf.backup.done": "导出成功",
 			"shelf.backup.failed": "备份导出失败：{error}",
@@ -212,7 +212,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/en.ts
 		const en = {
-			"view.reader": "Reader",
+			"view.reader": "Cool Reader",
 			"library.title": "Bookshelf",
 			"library.description": "Reading is a refuge you carry with you.",
 			"library.search": "Search…",
@@ -268,7 +268,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Hide book titles",
 			"shelf.hideTitles.hint": "When on, nothing is drawn under a cover.",
 			"shelf.language": "Preferred language",
-			"shelf.language.hint": "The companion translates other languages into this one. Leave it empty to follow the DSH interface language.",
+			"shelf.language.hint": "What the companion translates into. Empty follows the DSH interface language.",
 			"shelf.language.placeholder": "e.g. English",
 			"shelf.model": "Choose the AI companion model",
 			"shelf.model.loading": "Reading the model list…",
@@ -282,10 +282,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "The levels could not be read.",
 			"shelf.model.failed": "The model could not be saved: {error}",
 			"shelf.backup": "Backup and restore",
-			"shelf.backup.hint": "Every book with its position, notes and reading time. Restoring never overwrites a book already on the shelf.",
-			"shelf.backup.export": "Export backup",
+			"shelf.backup.hint": "Position, notes and reading time. Restoring never overwrites an existing book.",
+			"shelf.backup.export": "Export",
 			"shelf.backup.exporting": "Exporting…",
-			"shelf.backup.import": "Import backup",
+			"shelf.backup.import": "Import",
 			"shelf.backup.importing": "Importing…",
 			"shelf.backup.done": "Backup exported.",
 			"shelf.backup.failed": "The backup could not be exported: {error}",
@@ -392,7 +392,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/ja.ts
 		const ja = {
-			"view.reader": "読書",
+			"view.reader": "Cool Reader",
 			"library.title": "本棚",
 			"library.description": "読書は携帯できる避難所である",
 			"library.search": "検索…",
@@ -448,7 +448,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "書名を隠す",
 			"shelf.hideTitles.hint": "オンにすると、表紙の下に書名を表示しません。",
 			"shelf.language": "希望する言語",
-			"shelf.language.hint": "AI 読書アシストは他の言語をこの言語に翻訳します。空欄の場合は DSH の表示言語に従います。",
+			"shelf.language.hint": "アシストが翻訳する先の言語。空欄なら DSH の表示言語に従います。",
 			"shelf.language.placeholder": "例：日本語",
 			"shelf.model": "AI 読書アシストのモデルを選択",
 			"shelf.model.loading": "モデル一覧を読み込み中…",
@@ -462,10 +462,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "レベルを読み込めませんでした。",
 			"shelf.model.failed": "モデルを保存できませんでした：{error}",
 			"shelf.backup": "バックアップと復元",
-			"shelf.backup.hint": "各書籍の読書位置・ノート・読書時間が含まれます。復元しても本棚にある本は上書きされません。",
-			"shelf.backup.export": "バックアップを書き出す",
+			"shelf.backup.hint": "読書位置・ノート・読書時間を含みます。復元しても既存の本は上書きされません。",
+			"shelf.backup.export": "書き出す",
 			"shelf.backup.exporting": "書き出し中…",
-			"shelf.backup.import": "バックアップを読み込む",
+			"shelf.backup.import": "読み込む",
 			"shelf.backup.importing": "読み込み中…",
 			"shelf.backup.done": "書き出しに成功しました",
 			"shelf.backup.failed": "バックアップを書き出せませんでした：{error}",
@@ -572,7 +572,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/es.ts
 		const es = {
-			"view.reader": "Lectura",
+			"view.reader": "Cool Reader",
 			"library.title": "Estantería",
 			"library.description": "La lectura es un refugio que se lleva a todas partes",
 			"library.search": "Buscar…",
@@ -628,7 +628,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Ocultar los títulos",
 			"shelf.hideTitles.hint": "Al activarlo, no se dibuja ningún título bajo la portada.",
 			"shelf.language": "Idioma preferido",
-			"shelf.language.hint": "El compañero traduce otros idiomas a este. Déjalo vacío para seguir el idioma de la interfaz de DSH.",
+			"shelf.language.hint": "Idioma al que traduce el compañero. Vacío sigue el de la interfaz de DSH.",
 			"shelf.language.placeholder": "p. ej. español",
 			"shelf.model": "Elegir el modelo del compañero de IA",
 			"shelf.model.loading": "Leyendo la lista de modelos…",
@@ -642,10 +642,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "No se pudieron leer los niveles.",
 			"shelf.model.failed": "No se pudo guardar el modelo: {error}",
 			"shelf.backup": "Copia de seguridad",
-			"shelf.backup.hint": "Cada libro con su posición, sus notas y su tiempo de lectura. Restaurar nunca sobrescribe un libro que ya esté.",
-			"shelf.backup.export": "Exportar copia",
+			"shelf.backup.hint": "Posición, notas y tiempo de lectura. Restaurar no sobrescribe un libro existente.",
+			"shelf.backup.export": "Exportar",
 			"shelf.backup.exporting": "Exportando…",
-			"shelf.backup.import": "Importar copia",
+			"shelf.backup.import": "Importar",
 			"shelf.backup.importing": "Importando…",
 			"shelf.backup.done": "Copia exportada.",
 			"shelf.backup.failed": "No se pudo exportar la copia: {error}",
@@ -752,7 +752,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/fr.ts
 		const fr = {
-			"view.reader": "Lecture",
+			"view.reader": "Cool Reader",
 			"library.title": "Bibliothèque",
 			"library.description": "La lecture est un refuge que l’on emporte partout",
 			"library.search": "Rechercher…",
@@ -808,7 +808,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Masquer les titres",
 			"shelf.hideTitles.hint": "Activé, aucun titre n’est dessiné sous la couverture.",
 			"shelf.language": "Langue préférée",
-			"shelf.language.hint": "Le compagnon traduit les autres langues vers celle-ci. Laissez vide pour suivre la langue de l’interface DSH.",
+			"shelf.language.hint": "Langue cible du compagnon. Vide suit celle de l’interface DSH.",
 			"shelf.language.placeholder": "ex. français",
 			"shelf.model": "Choisir le modèle du compagnon IA",
 			"shelf.model.loading": "Lecture de la liste des modèles…",
@@ -822,10 +822,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "Les niveaux n’ont pas pu être lus.",
 			"shelf.model.failed": "Le modèle n’a pas pu être enregistré : {error}",
 			"shelf.backup": "Sauvegarde et restauration",
-			"shelf.backup.hint": "Chaque livre avec sa position, ses notes et son temps de lecture. La restauration n’écrase jamais un livre déjà présent.",
-			"shelf.backup.export": "Exporter la sauvegarde",
+			"shelf.backup.hint": "Position, notes et temps de lecture. La restauration n’écrase aucun livre existant.",
+			"shelf.backup.export": "Exporter",
 			"shelf.backup.exporting": "Exportation…",
-			"shelf.backup.import": "Importer une sauvegarde",
+			"shelf.backup.import": "Importer",
 			"shelf.backup.importing": "Importation…",
 			"shelf.backup.done": "Sauvegarde exportée.",
 			"shelf.backup.failed": "La sauvegarde n’a pas pu être exportée : {error}",
@@ -932,7 +932,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/de.ts
 		const de = {
-			"view.reader": "Lesen",
+			"view.reader": "Cool Reader",
 			"library.title": "Bücherregal",
 			"library.description": "Lesen ist ein Zufluchtsort, den man überallhin mitnimmt",
 			"library.search": "Suchen…",
@@ -988,7 +988,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Buchtitel ausblenden",
 			"shelf.hideTitles.hint": "Eingeschaltet steht unter dem Cover kein Titel.",
 			"shelf.language": "Bevorzugte Sprache",
-			"shelf.language.hint": "Der Begleiter übersetzt andere Sprachen in diese. Leer lassen, um der DSH-Oberflächensprache zu folgen.",
+			"shelf.language.hint": "Zielsprache des Begleiters. Leer folgt der DSH-Oberflächensprache.",
 			"shelf.language.placeholder": "z. B. Deutsch",
 			"shelf.model": "KI-Lesegefährten-Modell wählen",
 			"shelf.model.loading": "Modellliste wird gelesen…",
@@ -1002,10 +1002,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "Die Stufen konnten nicht gelesen werden.",
 			"shelf.model.failed": "Das Modell konnte nicht gespeichert werden: {error}",
 			"shelf.backup": "Sicherung und Wiederherstellung",
-			"shelf.backup.hint": "Jedes Buch mit Leseposition, Notizen und Lesezeit. Wiederherstellen überschreibt keine Bücher, die schon im Regal stehen.",
-			"shelf.backup.export": "Sicherung exportieren",
+			"shelf.backup.hint": "Leseposition, Notizen und Lesezeit. Wiederherstellen überschreibt kein vorhandenes Buch.",
+			"shelf.backup.export": "Exportieren",
 			"shelf.backup.exporting": "Wird exportiert…",
-			"shelf.backup.import": "Sicherung importieren",
+			"shelf.backup.import": "Importieren",
 			"shelf.backup.importing": "Wird importiert…",
 			"shelf.backup.done": "Sicherung exportiert.",
 			"shelf.backup.failed": "Die Sicherung konnte nicht exportiert werden: {error}",
@@ -1112,7 +1112,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/ru.ts
 		const ru = {
-			"view.reader": "Чтение",
+			"view.reader": "Cool Reader",
 			"library.title": "Полка",
 			"library.description": "Чтение — это убежище, которое всегда с собой",
 			"library.search": "Поиск…",
@@ -1168,7 +1168,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Скрыть названия книг",
 			"shelf.hideTitles.hint": "Если включено, под обложкой название не показывается.",
 			"shelf.language": "Предпочитаемый язык",
-			"shelf.language.hint": "Сопровождение переводит другие языки на этот. Оставьте пустым, чтобы следовать языку интерфейса DSH.",
+			"shelf.language.hint": "Язык, на который переводит сопровождение. Пусто — язык интерфейса DSH.",
 			"shelf.language.placeholder": "напр. русский",
 			"shelf.model": "Выбрать модель ИИ-спутника",
 			"shelf.model.loading": "Чтение списка моделей…",
@@ -1182,10 +1182,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "Не удалось прочитать уровни.",
 			"shelf.model.failed": "Не удалось сохранить модель: {error}",
 			"shelf.backup": "Резервная копия и восстановление",
-			"shelf.backup.hint": "Каждая книга с позицией чтения, заметками и временем чтения. Восстановление не перезаписывает книги, уже стоящие на полке.",
-			"shelf.backup.export": "Экспортировать копию",
+			"shelf.backup.hint": "Позиция чтения, заметки и время чтения. Восстановление не перезаписывает имеющиеся книги.",
+			"shelf.backup.export": "Экспорт",
 			"shelf.backup.exporting": "Экспорт…",
-			"shelf.backup.import": "Импортировать копию",
+			"shelf.backup.import": "Импорт",
 			"shelf.backup.importing": "Импорт…",
 			"shelf.backup.done": "Копия экспортирована.",
 			"shelf.backup.failed": "Не удалось экспортировать копию: {error}",
@@ -1292,7 +1292,7 @@ window.__ModuleLoader__.load({
 		};
 		// src/client/locales/pt.ts
 		const pt = {
-			"view.reader": "Leitura",
+			"view.reader": "Cool Reader",
 			"library.title": "Estante",
 			"library.description": "A leitura é um refúgio que se leva para todo lado",
 			"library.search": "Pesquisar…",
@@ -1348,7 +1348,7 @@ window.__ModuleLoader__.load({
 			"shelf.hideTitles": "Ocultar os títulos",
 			"shelf.hideTitles.hint": "Ligado, nenhum título é desenhado sob a capa.",
 			"shelf.language": "Idioma preferido",
-			"shelf.language.hint": "O companheiro traduz outros idiomas para este. Deixe vazio para seguir o idioma da interface do DSH.",
+			"shelf.language.hint": "Idioma para o qual o companheiro traduz. Vazio segue o da interface do DSH.",
 			"shelf.language.placeholder": "ex. português",
 			"shelf.model": "Escolher o modelo do companheiro de IA",
 			"shelf.model.loading": "Lendo a lista de modelos…",
@@ -1362,10 +1362,10 @@ window.__ModuleLoader__.load({
 			"shelf.model.effortFailed": "Não foi possível ler os níveis.",
 			"shelf.model.failed": "Não foi possível salvar o modelo: {error}",
 			"shelf.backup": "Cópia de segurança e reposição",
-			"shelf.backup.hint": "Cada livro com a sua posição, as notas e o tempo de leitura. Repor nunca substitui um livro que já esteja na estante.",
-			"shelf.backup.export": "Exportar cópia",
+			"shelf.backup.hint": "Posição, notas e tempo de leitura. Repor nunca substitui um livro existente.",
+			"shelf.backup.export": "Exportar",
 			"shelf.backup.exporting": "A exportar…",
-			"shelf.backup.import": "Importar cópia",
+			"shelf.backup.import": "Importar",
 			"shelf.backup.importing": "A importar…",
 			"shelf.backup.done": "Cópia exportada.",
 			"shelf.backup.failed": "Não foi possível exportar a cópia: {error}",
@@ -3731,17 +3731,25 @@ window.__ModuleLoader__.load({
 			".dsh-cr-edit-input{margin-bottom:14px}",
 			".dsh-cr-edit-hint{margin:-8px 0 12px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cr-edit-problem{margin:0 0 12px;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent)}",
-			".dsh-cr-settings-dialog{width:min(520px,100%)}",
+			".dsh-cr-settings-dialog{width:min(600px,100%)}",
 			".dsh-cr-settings{display:flex;flex-direction:column}",
 			".dsh-cr-settings-section{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 0}",
 			".dsh-cr-settings-section:first-child{padding-top:0}",
 			".dsh-cr-settings-section:last-child{padding-bottom:0}",
 			".dsh-cr-settings-section+.dsh-cr-settings-section{border-top:.5px solid var(--dsw-alias-border-l3)}",
-			".dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}",
+			".dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0}",
+			".dsh-cr-settings-controls{display:flex;align-items:center;flex:none;gap:8px}",
 			".dsh-cr-settings-copy{display:flex;flex-direction:column;gap:2px;min-width:0}",
 			".dsh-cr-settings-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}",
 			".dsh-cr-settings-hint{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary)}",
-			".dsh-cr-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}",
+			".dsh-cr-settings-field{box-sizing:border-box;width:200px;flex:none}",
+			".dsh-cr-settings-actions{display:flex;align-items:center;flex:none;flex-wrap:wrap;justify-content:flex-end;gap:8px}",
+			"@media (max-width:520px){",
+			".dsh-cr-settings-row-wrap{flex-wrap:wrap;row-gap:10px}",
+			".dsh-cr-settings-row-wrap>.dsh-cr-settings-controls,",
+			".dsh-cr-settings-row-wrap>.dsh-cr-settings-actions{flex:1 1 100%}",
+			".dsh-cr-settings-field{width:100%}",
+			"}",
 			".dsh-cr-settings-notice{display:flex;align-items:flex-start;gap:6px;margin:2px 0 0;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}",
 			".dsh-cr-settings-notice-glyph{flex:none;display:inline-flex;margin-top:1px;color:var(--dsw-alias-state-success-primary)}",
 			".dsh-cr-settings-notice[data-tone=success]{color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 62%,var(--dsw-alias-label-primary));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent)}",
@@ -3791,12 +3799,15 @@ window.__ModuleLoader__.load({
 			`.${READER_ROOT_CLASS} .dsh-cr-dock-glyph{font-size:13px;line-height:1;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-dock-tip{display:inline-flex;flex:none}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-wrap{position:relative;display:inline-flex;flex:none;align-items:center}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:1px}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[aria-expanded='true']{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-on]{color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 62%,var(--dsh-cr-dock-ink-strong))}`,
-			`.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy] .dsh-cr-ai-text{text-shadow:0 0 10px color-mix(in srgb,var(--dsw-alias-state-business-primary) 90%,transparent),0 0 2px color-mix(in srgb,var(--dsw-alias-state-business-primary) 70%,transparent);animation:dsh-cr-ai-breathe 2.2s ease-in-out infinite}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy]::before{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(70% 120% at 50% 50%,color-mix(in srgb,var(--dsw-alias-state-business-primary) 26%,transparent),transparent 70%);pointer-events:none}`,
+			"@keyframes dsh-cr-ai-breathe{0%,100%{filter:brightness(1)}66%{filter:brightness(1.45)}}",
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none;--dsw-alias-label-shimmer:color-mix(in srgb,#fff 78%,var(--dsw-alias-state-business-primary))}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-pop{position:absolute;right:0;bottom:0;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;gap:0;width:min(288px,calc(100vw - 40px));padding:4px;border-radius:var(--dsw-radius-md);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);pointer-events:auto}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 8px;border-radius:var(--dsw-radius-sm)}`,
 			`.${READER_ROOT_CLASS} .dsh-cr-ai-row + .dsh-cr-ai-row{border-top:0.5px solid var(--dsw-alias-border-l2);border-radius:0 0 var(--dsw-radius-sm) var(--dsw-radius-sm)}`,
@@ -3926,6 +3937,7 @@ window.__ModuleLoader__.load({
 			"}",
 			"@media (prefers-reduced-motion:reduce){",
 			`.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more,.${READER_ROOT_CLASS} .dsh-cr-ai-btn,.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{transition:none!important}`,
+			`.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy] .dsh-cr-ai-text{animation:none!important;filter:brightness(1.45)}`,
 			"}",
 			wallpaperCss(READER_ROOT_CLASS)
 		].join("\n");
@@ -5336,6 +5348,16 @@ window.__ModuleLoader__.load({
 		*/
 		const SELECTION_SETTLE_MS = 120;
 		/**
+		* The gap between the companion's popover and the dock capsule it opens above,
+		* in CSS pixels.
+		*
+		* One dock gap, so the panel reads as belonging to the capsule rather than
+		* floating near it. Set here rather than in the stylesheet because the same
+		* number is also the margin kept at the top of the pane when a short window
+		* forces the panel down, and the two must agree.
+		*/
+		const COMPANION_PANEL_GAP = 8;
+		/**
 		* The offset map of the page as it stands right now.
 		*
 		* The layout effect that keeps {@link ReadingView}'s `mapRef` current runs when
@@ -5812,7 +5834,10 @@ window.__ModuleLoader__.load({
 			* dashes would hide an answer the reader had already received.
 			*/
 			(0, react.useEffect)(() => {
-				if (!preferences.translateReading || chapter === null) return;
+				if (!preferences.translateReading || chapter === null) {
+					setTranslationPhase("idle");
+					return;
+				}
 				const index = chapter.index;
 				const language = translationLanguage;
 				let live = true;
@@ -6389,7 +6414,7 @@ window.__ModuleLoader__.load({
 			* — that is the mode a reader switches back *to* — so the condition is "this
 			* chapter has a translation", not "a translation is being drawn".
 			*/
-			const translateBar = preferences.translateReading && translated !== null && chapter !== null && translated.chapterIndex === chapter.index;
+			const translateBar = preferences.translateReading && translated !== null && chapter !== null && translated.chapterIndex === chapter.index && !companionOpen;
 			const style = {
 				"--dsh-cr-font-size": `${preferences.fontSize}px`,
 				"--dsh-cr-line-height": String(preferences.lineHeight)
@@ -6765,11 +6790,16 @@ window.__ModuleLoader__.load({
 		*
 		* ## Where it sits
 		*
-		* Measured against the trigger rather than centred on the dock: the trigger is
-		* the control the reader just pressed, so the panel's trailing edge lines up
-		* with it, and it opens upward from the capsule. The translation mode bar, when
-		* it is up, pushes it one bar higher — that bar is a sibling, so its height is
-		* read rather than guessed.
+		* Attached to the trigger: the panel's trailing edge lines up with the button's
+		* and its bottom edge sits a few pixels above the button's top. The panel is a
+		* popover, so it covers whatever row happens to be above the capsule — the
+		* translation mode bar, when a chapter is translated. Clearing that bar instead
+		* pushed the panel a whole row further up the page, where it stopped reading as
+		* "this button's menu" and started reading as a card floating in the prose.
+		*
+		* The bar therefore stands down while the panel is open (see `ReadingView`'s
+		* `translateBar`): a menu sized for two sentences is narrower than the three
+		* pills above it, so an uncovered bar showed past both of the panel's edges.
 		*
 		* Escape and an outside press both close it, and Escape puts the keyboard back
 		* on the trigger: the panel unmounts, and focus left on a removed node falls to
@@ -6806,18 +6836,23 @@ window.__ModuleLoader__.load({
 					if (trigger === null || dock === null) return;
 					const triggerBox = trigger.getBoundingClientRect();
 					const dockBox = dock.getBoundingClientRect();
-					const rows = [...dock.children].filter((row) => !row.classList.contains("dsh-cr-ai-pop")).map((row) => row.getBoundingClientRect().top);
-					const top = rows.length === 0 ? dockBox.top : Math.min(...rows);
+					const capsule = trigger.closest(".dsh-cr-bar");
+					const ceilingBox = capsule === null ? trigger.getBoundingClientRect() : capsule.getBoundingClientRect();
+					let bottom = dockBox.bottom - ceilingBox.top + COMPANION_PANEL_GAP;
+					const height = panelRef.current?.offsetHeight ?? 0;
+					const ceiling = (dock.parentElement?.getBoundingClientRect().top ?? 0) + COMPANION_PANEL_GAP;
+					if (height > 0 && dockBox.bottom - bottom - height < ceiling) bottom = Math.max(0, dockBox.bottom - ceiling - height);
 					setBox({
 						right: Math.round(dockBox.right - triggerBox.right),
-						bottom: Math.round(dockBox.bottom - top + 10)
+						bottom: Math.round(bottom)
 					});
 				};
 				place();
 				window.addEventListener("resize", place);
 				const dock = triggerRef.current?.closest(".dsh-cr-dock");
-				const observer = dock === void 0 || dock === null ? null : new ResizeObserver(place);
+				const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
 				if (dock !== void 0 && dock !== null) observer?.observe(dock);
+				if (panelRef.current !== null) observer?.observe(panelRef.current);
 				return () => {
 					window.removeEventListener("resize", place);
 					observer?.disconnect();
@@ -7898,12 +7933,13 @@ window.__ModuleLoader__.load({
 		/**
 		* The shelf's settings dialog.
 		*
-		* It holds exactly the two things a reader can change about the shelf itself
-		* rather than about a book: whether titles are drawn under the covers, and
-		* whether the library is carried away as one archive and brought back. Both are
-		* the shell's own `Modal` and controls, so the mask, the focus trap, Escape and
-		* the action row are the product's; what this module owns is the two sections
-		* and what each one does with a refusal.
+		* It holds the things a reader can change about the shelf itself rather than
+		* about a book: which model the companion calls, whether titles are drawn under
+		* the covers, which language it translates into, and whether the library is
+		* carried away as one archive and brought back. All four are the shell's own
+		* `Modal` and controls, so the mask, the focus trap, Escape and the action row
+		* are the product's; what this module owns is the sections and what each one
+		* does with a refusal.
 		*
 		* The title switch writes through immediately. It is a display preference on
 		* this machine, so there is nothing to lose by leaving the dialog with it, and
@@ -8145,45 +8181,57 @@ window.__ModuleLoader__.load({
 										className: "dsh-cr-settings-hint",
 										children: t("shelf.hideTitles.hint")
 									})]
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Switch, {
-									checked: hideTitles,
-									label: t("shelf.hideTitles"),
-									onChange: onHideTitles
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "dsh-cr-settings-controls",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Switch, {
+										checked: hideTitles,
+										label: t("shelf.hideTitles"),
+										onChange: onHideTitles
+									})
+								})]
+							})
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
+							className: "dsh-cr-settings-section",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-settings-row dsh-cr-settings-row-wrap",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
+									className: "dsh-cr-settings-copy",
+									htmlFor: "dsh-cr-settings-language",
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-label",
+										children: t("shelf.language")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-hint",
+										children: t("shelf.language.hint")
+									})]
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+									className: "dsh-cr-settings-controls",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
+										id: "dsh-cr-settings-language",
+										className: "dsh-cr-settings-field",
+										value: language,
+										placeholder: t("shelf.language.placeholder"),
+										maxLength: 60,
+										onChange: (event) => onLanguage(event.target.value)
+									})
 								})]
 							})
 						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
 							className: "dsh-cr-settings-section",
-							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
-								className: "dsh-cr-settings-copy",
-								htmlFor: "dsh-cr-settings-language",
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cr-settings-label",
-									children: t("shelf.language")
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cr-settings-hint",
-									children: t("shelf.language.hint")
-								})]
-							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Input, {
-								id: "dsh-cr-settings-language",
-								value: language,
-								placeholder: t("shelf.language.placeholder"),
-								maxLength: 60,
-								onChange: (event) => onLanguage(event.target.value)
-							})]
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
-							className: "dsh-cr-settings-section",
-							children: [
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cr-settings-label",
-									children: t("shelf.backup")
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cr-settings-hint",
-									children: t("shelf.backup.hint")
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cr-settings-row dsh-cr-settings-row-wrap",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									className: "dsh-cr-settings-copy",
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-label",
+										children: t("shelf.backup")
+									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										className: "dsh-cr-settings-hint",
+										children: t("shelf.backup.hint")
+									})]
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 									className: "dsh-cr-settings-actions",
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 										variant: "outline",
@@ -8202,17 +8250,16 @@ window.__ModuleLoader__.load({
 										onClick: () => fileRef.current?.click(),
 										children: importing ? t("shelf.backup.importing") : t("shelf.backup.import")
 									})]
-								}),
-								notice === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("p", {
-									className: "dsh-cr-settings-notice",
-									"data-tone": notice.tone,
-									role: notice.tone === "bad" ? "alert" : "status",
-									children: [notice.tone === "success" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: "dsh-cr-settings-notice-glyph",
-										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, { size: 13 })
-									}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: notice.text })]
-								})
-							]
+								})]
+							}), notice === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("p", {
+								className: "dsh-cr-settings-notice",
+								"data-tone": notice.tone,
+								role: notice.tone === "bad" ? "alert" : "status",
+								children: [notice.tone === "success" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: "dsh-cr-settings-notice-glyph",
+									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, { size: 13 })
+								}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: notice.text })]
+							})]
 						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
 							ref: fileRef,

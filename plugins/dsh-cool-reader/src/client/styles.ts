@@ -354,18 +354,19 @@ const READER_CSS = [
 
   // 4c. The settings dialog.
   //
-  // Three sections, each a block under the header: the model picker, the title
-  // switch, then the backup pair. The card, its header and its footer are the
-  // shell's; this sheet decides only how wide the card is, how the blocks sit,
-  // and how the one line of feedback looks under the buttons it belongs to.
+  // Four sections under the header: the model picker, the title switch, the
+  // language field, then the backup pair. The card, its header and its footer
+  // are the shell's; this sheet decides only how wide the card is, how the blocks
+  // sit, and how the one line of feedback looks under the buttons it belongs to.
   //
-  // 520px rather than the 440 a two-field form wanted: the model picker's field
+  // 600px rather than the 440 a two-field form wanted: the model picker's field
   // prints `provider / model / effort` on one line, and at 440 the longest real
   // route already ended in an ellipsis — the one value the reader opened the
-  // dialog to read. The cap is the shell's own comfortable dialog measure, and
+  // dialog to read. The extra width over the old 520 gives the description and
+  // the hint lines room to break at their own sentences instead of mid-phrase.
   // `100%` keeps a narrow window from being told what to do.
-  '.dsh-cr-settings-dialog{width:min(520px,100%)}',
-  // The sections are separated by a hairline rather than by space alone: three
+  '.dsh-cr-settings-dialog{width:min(600px,100%)}',
+  // The sections are separated by a hairline rather than by space alone: four
   // settings of different heights read as one run of text at this measure, and the
   // line is what says where one answer ends.
   //
@@ -377,14 +378,46 @@ const READER_CSS = [
   '.dsh-cr-settings-section:first-child{padding-top:0}',
   '.dsh-cr-settings-section:last-child{padding-bottom:0}',
   '.dsh-cr-settings-section+.dsh-cr-settings-section{border-top:.5px solid var(--dsw-alias-border-l3)}',
-  // The switch's row is the one place the copy and the control sit side by side:
-  // the hint is the label's own explanation, so the two read as one item and the
-  // switch takes the trailing edge rather than a line of its own.
-  '.dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}',
+  // Three of the four sections are a copy column with its control on the trailing
+  // edge: the hint is the label's own explanation, so the two read as one item and
+  // the switch, the field or the button pair takes the right rather than a line of
+  // its own. The model picker is the exception — it is a full-width field with no
+  // room beside it.
+  //
+  // The control is centred on the whole copy column, label and hint together, so
+  // it sits at the optical middle of the answer it belongs to. Top-aligning it
+  // instead read as "beside the label", which left the two hard against the top
+  // edge whenever the hint wrapped to a second line.
+  '.dsh-cr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0}',
+  // The control column neither shrinks below what it needs nor grows: `flex:none`
+  // is what keeps the copy taking the slack, so a long hint wraps instead of
+  // squeezing the switch or the buttons.
+  '.dsh-cr-settings-controls{display:flex;align-items:center;flex:none;gap:8px}',
   '.dsh-cr-settings-copy{display:flex;flex-direction:column;gap:2px;min-width:0}',
   '.dsh-cr-settings-label{font-size:13px;line-height:1.5;font-weight:500;color:var(--dsw-alias-label-primary)}',
+  // The hint is one sentence on purpose, so it lands on one line in Chinese and
+  // wraps to two at worst in German or Russian. A third line is the signal that a
+  // translation ran long rather than a layout the reader has to step over.
   '.dsh-cr-settings-hint{margin:0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-tertiary)}',
-  '.dsh-cr-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}',
+  // A short field, not a form row: the value is a language name, so 200px is
+  // already more than the longest one this dialog expects and the rest of the row
+  // stays with the copy. It keeps the shell field's 32px height.
+  '.dsh-cr-settings-field{box-sizing:border-box;width:200px;flex:none}',
+  '.dsh-cr-settings-actions{display:flex;align-items:center;flex:none;flex-wrap:wrap;justify-content:flex-end;gap:8px}',
+  // The reader's window sets this dialog's available width, and a reader who
+  // narrowed the panel to read prose gets a card little wider than its gutters.
+  // Under this width the copy and its control stop fitting on one line — the hint
+  // would be squeezed into a one-word column beside the field — so these two rows
+  // drop the control under the copy while it keeps the trailing edge. The switch's
+  // row is left alone: a 44px control still fits beside a short hint.
+  '@media (max-width:520px){',
+  '.dsh-cr-settings-row-wrap{flex-wrap:wrap;row-gap:10px}',
+  '.dsh-cr-settings-row-wrap>.dsh-cr-settings-controls,',
+  '.dsh-cr-settings-row-wrap>.dsh-cr-settings-actions{flex:1 1 100%}',
+  // The field takes the row it was given rather than keeping its 200px measure,
+  // which would leave the wrap looking like a lone, undersized control.
+  '.dsh-cr-settings-field{width:100%}',
+  '}',
   // The feedback is a wash under the pair it belongs to rather than a toast: a
   // result is to be read, not caught before it fades, and the dialog is where
   // the reader is still looking.
@@ -571,18 +604,58 @@ const READER_CSS = [
   // in both appearances, and `brand-primary` is near-black in the light one, so
   // it would put dark text on a dark fill. The business blue is the same hue in
   // both, and is mixed toward the dock's ink so a 12.5px label stays legible.
-  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--dsh-cr-dock-ink-dim);font:inherit;font-size:12.5px;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,color .14s ease}`,
   `.${READER_ROOT_CLASS} .dsh-cr-ai-btn:hover{background:var(--dsh-cr-dock-wash);color:var(--dsh-cr-dock-ink-strong)}`,
   `.${READER_ROOT_CLASS} .dsh-cr-ai-btn:focus-visible{outline:2px solid var(--dsh-cr-dock-ink-dim);outline-offset:1px}`,
   `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[aria-expanded='true']{background:var(--dsh-cr-dock-wash-strong);color:var(--dsh-cr-dock-ink-strong)}`,
-  // On, but idle: the accent. Working: the shimmer's own gradient supplies the
-  // motion, so the base colour stays the accent and the sweep is the only thing
-  // moving — two animations on one label would fight.
+  // On, but idle: the accent. Working: the label's own glow and the shell's
+  // sweep supply the motion, so the base colour stays the accent — a third
+  // colour change on one piece of text would fight the other two.
   `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-on]{color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 62%,var(--dsh-cr-dock-ink-strong))}`,
+  // Working: the label lights up and breathes.
+  //
+  // The shell's sweep alone was not enough. It crosses a four-glyph label in
+  // about a second, and at 12.5px it reads as a glint the reader may well be
+  // looking away for. A glow that stays on the whole time and pulses slowly says
+  // "something is running here" continuously, and is legible from across the
+  // page without the reader having to catch the moment the sweep passes.
+  //
+  // Two layers, because either alone was thin on a dark capsule: a `text-shadow`
+  // on the glyphs so the letters themselves are the light source, and a soft
+  // wash behind them so the light has a body. A halo drawn *outside* the pill
+  // was tried first and dropped — it read as a blue smudge on the capsule's
+  // edge rather than as the label being alight.
+  //
+  // The shadow is on the text rather than on a `::before` painted behind it:
+  // `text-shadow` follows the glyph outlines, which is what makes it a glow
+  // rather than a coloured blob the label happens to sit on. It is animated
+  // through `filter` on the wrapper instead of by restating the shadow, because
+  // a filter is one compositor property while a re-declared shadow has to be
+  // re-rasterised every frame.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy] .dsh-cr-ai-text{text-shadow:0 0 10px color-mix(in srgb,var(--dsw-alias-state-business-primary) 90%,transparent),0 0 2px color-mix(in srgb,var(--dsw-alias-state-business-primary) 70%,transparent);animation:dsh-cr-ai-breathe 2.2s ease-in-out infinite}`,
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy]::before{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(70% 120% at 50% 50%,color-mix(in srgb,var(--dsw-alias-state-business-primary) 26%,transparent),transparent 70%);pointer-events:none}`,
+  // Two thirds of the cycle is spent bright: a glow that spends half its time
+  // fading out reads as a flicker, and this one is meant to be a steady pulse.
+  //
+  // The filter is on the label's wrapper, so the shell's own sweep under it
+  // brightens with the glyphs. That is wanted — the two are one effect — but it
+  // is also why the breath is not an `opacity` animation: opacity would take the
+  // sweep's contrast down with the breath's trough, and this way the trough only
+  // returns the label to its normal colour.
+  '@keyframes dsh-cr-ai-breathe{0%,100%{filter:brightness(1)}66%{filter:brightness(1.45)}}',
   // `TextShimmer` draws its own overlay; the button only has to keep the label
   // from being selectable by a stray drag across the dock, which would otherwise
   // put a caret in a control.
-  `.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none}`,
+  //
+  // The sweep's colour is rebound here, and this is the half of the old effect
+  // that was actually broken: `--dsw-alias-label-shimmer` is defined for text on
+  // a *page* — black at 30% alpha in the light appearance, white at 45% in the
+  // dark one. The capsule is dark in both appearances (see the top of this
+  // sheet), so in the light appearance the token painted the sweep as a faint
+  // shadow over the label: the animation ran, and a shadow on a dark capsule is
+  // invisible. Rebound to a light of the same hue as the glow above, so the two
+  // layers read as one thing brightening.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-text{user-select:none;--dsw-alias-label-shimmer:color-mix(in srgb,#fff 78%,var(--dsw-alias-state-business-primary))}`,
   // The popover. Its material is the shell's `MenuSurface` — the translucent
   // fill, the 40px backdrop blur and the prominent elevation are that
   // component's, so this panel is the same glass as every menu in the product
@@ -1068,6 +1141,11 @@ const READER_CSS = [
   // softened capsule.
   '@media (prefers-reduced-motion:reduce){',
   `.${READER_ROOT_CLASS} .dsh-cr-progress-fill,.${READER_ROOT_CLASS} .dsh-cr-dock-btn,.${READER_ROOT_CLASS} .dsh-cr-selbar-btn,.${READER_ROOT_CLASS} .dsh-cr-note-more,.${READER_ROOT_CLASS} .dsh-cr-ai-btn,.${READER_ROOT_CLASS} .dsh-cr-trbar-btn{transition:none!important}`,
+  // The glow stays and stops breathing. Dropping it would leave this reader with
+  // no sign that a call is running — `TextShimmer` removes its own overlay under
+  // this preference — so the state is pinned at the bright end of the breath
+  // instead of being animated to it.
+  `.${READER_ROOT_CLASS} .dsh-cr-ai-btn[data-busy] .dsh-cr-ai-text{animation:none!important;filter:brightness(1.45)}`,
   '}',
 
   // 10. The wallpaper hand-off. `dsh-cool-theme` paints a fixed layer behind the
