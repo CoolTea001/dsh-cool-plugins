@@ -728,7 +728,49 @@ window.__ModuleLoader__.load({
 			`.${UI_PREFIX}-panel[data-shade=y][data-shade-start][data-shade-end]{mask-image:linear-gradient(to bottom,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
 			`.${UI_PREFIX}-panel[data-shade=x][data-shade-end]{mask-image:linear-gradient(to left,#0000,#000 var(--dsh-ui-panel-shade,28px)),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
-			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`
+			`.${UI_PREFIX}-panel[data-shade=x][data-shade-start][data-shade-end]{mask-image:linear-gradient(to right,#0000,#000 var(--dsh-ui-panel-shade,28px),#000 calc(100% - var(--dsh-ui-panel-shade,28px)),#0000),linear-gradient(#000,#000),linear-gradient(#000,#000)}`,
+			`.${UI_PREFIX}-model{display:flex;flex-direction:column;min-width:0;gap:8px}`,
+			`.${UI_PREFIX}-model-field{display:flex;flex-direction:column;min-width:0}`,
+			`.${UI_PREFIX}-model-trigger{anchor-name:var(--dsh-ui-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-trigger:disabled{opacity:.6;cursor:default}`,
+			`.${UI_PREFIX}-model-value{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-chevron svg{display:block;width:14px;height:14px}`,
+			`.${UI_PREFIX}-model-chevron[data-open=true]{transform:rotate(180deg)}`,
+			`.${UI_PREFIX}-model-popover{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-module-platform);box-shadow:0 12px 32px color-mix(in srgb,var(--dsw-alias-label-primary) 18%,transparent);overflow:hidden}`,
+			`.${UI_PREFIX}-model-popover{position-anchor:var(--dsh-ui-model-anchor);left:anchor(left);top:calc(anchor(bottom) + var(--dsh-ui-model-gap,6px));margin:0}`,
+			`.${UI_PREFIX}-model-popover[data-side=top]{top:auto;bottom:calc(anchor(top) + var(--dsh-ui-model-gap,6px))}`,
+			`.${UI_PREFIX}-model-search{flex:none;display:flex;align-items:center;height:40px;padding:0 12px;border-bottom:.5px solid var(--dsw-alias-border-l4)}`,
+			`.${UI_PREFIX}-model-input{box-sizing:border-box;width:100%;height:100%;padding:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}`,
+			`.${UI_PREFIX}-model-input::placeholder{color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-listwrap{position:relative;flex:1 1 auto;min-height:0}`,
+			`.${UI_PREFIX}-model-list{height:100%;overflow-y:auto;scrollbar-width:none}`,
+			`.${UI_PREFIX}-model-list::-webkit-scrollbar{display:none}`,
+			`.${UI_PREFIX}-model-thumb{position:absolute;right:2px;z-index:2;width:5px;border-radius:999px;background:var(--dsw-alias-scrollbar-bg-l2);pointer-events:none}`,
+			`.${UI_PREFIX}-model-row{display:flex;align-items:center;gap:2px;min-width:0}`,
+			`.${UI_PREFIX}-model-row:hover{background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}`,
+			`.${UI_PREFIX}-model-row-name{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:7px 4px 7px 8px;border:0;border-radius:var(--dsw-radius-xs,4px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-row-check{flex:none;display:inline-flex;color:var(--dsw-alias-state-business-primary)}`,
+			`.${UI_PREFIX}-model-row-check svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-row-effort{align-self:stretch;flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 10px 0 8px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}`,
+			`.${UI_PREFIX}-model-row-effort:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}`,
+			`.${UI_PREFIX}-model-row-arrow{display:inline-flex;align-items:center;justify-content:center}`,
+			`.${UI_PREFIX}-model-row-arrow svg{display:block;width:12px;height:12px}`,
+			`.${UI_PREFIX}-model-group-sticky{position:sticky;top:0;z-index:1}`,
+			`.${UI_PREFIX}-model-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 10px 7px 8px;border:0;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:600;line-height:20px;text-align:left;cursor:pointer}`,
+			`.${UI_PREFIX}-model-group-arrow{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}`,
+			`.${UI_PREFIX}-model-group-arrow svg{display:block;width:12px;height:12px;transition:transform .12s ease}`,
+			`.${UI_PREFIX}-model-group-arrow[data-open=true] svg{transform:rotate(90deg)}`,
+			`.${UI_PREFIX}-model-group-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
+			`.${UI_PREFIX}-model-effort-control{align-self:stretch}`,
+			`.${UI_PREFIX}-model-row-name:focus-visible,.${UI_PREFIX}-model-row-effort:focus-visible,.${UI_PREFIX}-model-group-head:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}`,
+			`.${UI_PREFIX}-model-rule{margin:6px 4px;border-top:.5px solid var(--dsw-alias-border-l3)}`,
+			`.${UI_PREFIX}-model-empty{margin:8px 8px 10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`,
+			`.${UI_PREFIX}-model-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}`
 		].join("\n");
 		// ../../packages/ui/src/input.tsx
 		/**
@@ -1371,6 +1413,296 @@ window.__ModuleLoader__.load({
 		*/
 		function useComposerSeatSuppression(rootRef) {
 			(0, react.useLayoutEffect)(() => suppressComposerSeat(rootRef.current), [rootRef]);
+		}
+		// ../../packages/icons/src/icon.tsx
+		/**
+		* Draw an icon's root `<svg>`.
+		*
+		* Icons own their artwork: their fills, strokes and stroke widths sit on the
+		* children, not here. This wrapper owns only the contract every icon shares —
+		* the namespace, the square size, the decorative/accessible default — so a
+		* plugin-specific glyph can use it too without copying the root attributes.
+		*/
+		function IconBase({ size = 16, className, title, viewBox, children }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
+				xmlns: "http://www.w3.org/2000/svg",
+				width: size,
+				height: size,
+				viewBox,
+				className,
+				role: title === void 0 ? void 0 : "img",
+				"aria-hidden": title === void 0 ? true : void 0,
+				focusable: "false",
+				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
+			});
+		}
+		// ../../packages/icons/src/alert-circle.tsx
+		function IconAlertCircle(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+						cx: "12",
+						cy: "12",
+						r: "10"
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M12 8v4m0 4h.01" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/arrow-down.tsx
+		function IconArrowDown(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M12 5v14m7-7l-7 7l-7-7"
+				})
+			});
+		}
+		// ../../packages/icons/src/arrow-up.tsx
+		function IconArrowUp(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m5 12l7-7l7 7m-7 7V5" })
+				})
+			});
+		}
+		// ../../packages/icons/src/check.tsx
+		function IconCheck(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M20 6L9 17l-5-5"
+				})
+			});
+		}
+		// ../../packages/icons/src/chevron-right.tsx
+		function IconChevronRight(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m9 18l6-6l-6-6"
+				})
+			});
+		}
+		// ../../packages/icons/src/cloud-upload.tsx
+		function IconCloudUpload(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M12 13v8m-8-6.101A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m8 17l4-4l4 4" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/copy.tsx
+		function IconCopy(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
+						width: "14",
+						height: "14",
+						x: "8",
+						y: "8",
+						rx: "2",
+						ry: "2"
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" })]
+				})
+			});
+		}
+		// ../../packages/icons/src/folder.tsx
+		function IconFolder(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+				})
+			});
+		}
+		// ../../packages/icons/src/git-branch.tsx
+		function IconGitBranch(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M15 6a9 9 0 0 0-9 9V3" }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "18",
+							cy: "6",
+							r: "3"
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "6",
+							cy: "18",
+							r: "3"
+						})
+					]
+				})
+			});
+		}
+		// ../../packages/icons/src/loader-circle.tsx
+		function IconLoaderCircle(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M21 12a9 9 0 1 1-6.219-8.56"
+				})
+			});
+		}
+		// ../../packages/icons/src/minus.tsx
+		function IconMinus(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M5 12h14"
+				})
+			});
+		}
+		// ../../packages/icons/src/more-horizontal.tsx
+		function IconMoreHorizontal(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "12",
+							cy: "12",
+							r: "1"
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "19",
+							cy: "12",
+							r: "1"
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+							cx: "5",
+							cy: "12",
+							r: "1"
+						})
+					]
+				})
+			});
+		}
+		// ../../packages/icons/src/plus.tsx
+		function IconPlus(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M5 12h14m-7-7v14"
+				})
+			});
+		}
+		// ../../packages/icons/src/sparkles.tsx
+		function IconSparkles(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594zM20 2v4m2-2h-4" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
+						cx: "4",
+						cy: "20",
+						r: "2"
+					})]
+				})
+			});
+		}
+		// ../../packages/icons/src/undo-2.tsx
+		function IconUndo2(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M9 14L4 9l5-5" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" })]
+				})
+			});
 		}
 		// src/shared/contract.ts
 		/**
@@ -2503,296 +2835,6 @@ window.__ModuleLoader__.load({
 			};
 			snapshots.set(repository, snapshot);
 			persist(repository, snapshot);
-		}
-		// ../../packages/icons/src/icon.tsx
-		/**
-		* Draw an icon's root `<svg>`.
-		*
-		* Icons own their artwork: their fills, strokes and stroke widths sit on the
-		* children, not here. This wrapper owns only the contract every icon shares —
-		* the namespace, the square size, the decorative/accessible default — so a
-		* plugin-specific glyph can use it too without copying the root attributes.
-		*/
-		function IconBase({ size = 16, className, title, viewBox, children }) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
-				xmlns: "http://www.w3.org/2000/svg",
-				width: size,
-				height: size,
-				viewBox,
-				className,
-				role: title === void 0 ? void 0 : "img",
-				"aria-hidden": title === void 0 ? true : void 0,
-				focusable: "false",
-				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
-			});
-		}
-		// ../../packages/icons/src/alert-circle.tsx
-		function IconAlertCircle(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-						cx: "12",
-						cy: "12",
-						r: "10"
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M12 8v4m0 4h.01" })]
-				})
-			});
-		}
-		// ../../packages/icons/src/arrow-down.tsx
-		function IconArrowDown(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M12 5v14m7-7l-7 7l-7-7"
-				})
-			});
-		}
-		// ../../packages/icons/src/arrow-up.tsx
-		function IconArrowUp(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m5 12l7-7l7 7m-7 7V5" })
-				})
-			});
-		}
-		// ../../packages/icons/src/check.tsx
-		function IconCheck(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M20 6L9 17l-5-5"
-				})
-			});
-		}
-		// ../../packages/icons/src/chevron-right.tsx
-		function IconChevronRight(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "m9 18l6-6l-6-6"
-				})
-			});
-		}
-		// ../../packages/icons/src/cloud-upload.tsx
-		function IconCloudUpload(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M12 13v8m-8-6.101A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m8 17l4-4l4 4" })]
-				})
-			});
-		}
-		// ../../packages/icons/src/copy.tsx
-		function IconCopy(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
-						width: "14",
-						height: "14",
-						x: "8",
-						y: "8",
-						rx: "2",
-						ry: "2"
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" })]
-				})
-			});
-		}
-		// ../../packages/icons/src/folder.tsx
-		function IconFolder(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-				})
-			});
-		}
-		// ../../packages/icons/src/git-branch.tsx
-		function IconGitBranch(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M15 6a9 9 0 0 0-9 9V3" }),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-							cx: "18",
-							cy: "6",
-							r: "3"
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-							cx: "6",
-							cy: "18",
-							r: "3"
-						})
-					]
-				})
-			});
-		}
-		// ../../packages/icons/src/loader-circle.tsx
-		function IconLoaderCircle(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M21 12a9 9 0 1 1-6.219-8.56"
-				})
-			});
-		}
-		// ../../packages/icons/src/minus.tsx
-		function IconMinus(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M5 12h14"
-				})
-			});
-		}
-		// ../../packages/icons/src/more-horizontal.tsx
-		function IconMoreHorizontal(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-							cx: "12",
-							cy: "12",
-							r: "1"
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-							cx: "19",
-							cy: "12",
-							r: "1"
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-							cx: "5",
-							cy: "12",
-							r: "1"
-						})
-					]
-				})
-			});
-		}
-		// ../../packages/icons/src/plus.tsx
-		function IconPlus(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "M5 12h14m-7-7v14"
-				})
-			});
-		}
-		// ../../packages/icons/src/sparkles.tsx
-		function IconSparkles(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594zM20 2v4m2-2h-4" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("circle", {
-						cx: "4",
-						cy: "20",
-						r: "2"
-					})]
-				})
-			});
-		}
-		// ../../packages/icons/src/undo-2.tsx
-		function IconUndo2(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M9 14L4 9l5-5" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" })]
-				})
-			});
 		}
 		// src/client/diff.ts
 		/** Hunk header, `@@ -oldStart,oldCount +newStart,newCount @@ optional section`. */
