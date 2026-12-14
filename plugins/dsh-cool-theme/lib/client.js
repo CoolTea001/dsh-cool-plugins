@@ -27,7 +27,6 @@ window.__ModuleLoader__.load({
 		}) : target, mod));
 		let react = require("react");
 		react = __toESM(react, 1);
-		let react_dom = require("react-dom");
 		let react_jsx_runtime = require("react/jsx-runtime");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		// ../../packages/icons/src/icon.tsx
@@ -7213,6 +7212,16 @@ html[data-ds-dark-theme], body[data-ds-dark-theme] {
 		function presetDef(id) {
 			return isBuiltinPresetId(id) ? PRESETS[id] : PRESETS.dsh;
 		}
+		/**
+		* The Theme row's glyph in the settings navigation.
+		*
+		* The shell asks for the square edge it draws its own glyphs at and whether the
+		* row is the active one; the palette is drawn as a plain decorative icon either
+		* way — the shell's row carries the label, so a title here would only repeat it.
+		*/
+		function ThemeNavIcon({ size }) {
+			return react.createElement(IconPalette, { size });
+		}
 		function registerTheme(ctx) {
 			const slots = ctx.get("slots");
 			const theme = ctx.get("theme");
@@ -7794,84 +7803,10 @@ html[data-ds-dark-theme], body[data-ds-dark-theme] {
 					onRequestClose: typeof props?.close === "function" ? props.close : null
 				}));
 			});
-			let paletteObs = null;
-			const paletteRoots = /* @__PURE__ */ new Map();
-			function patchThemeNavIcon() {
-				if (typeof document === "undefined") return;
-				for (const [holder, root] of paletteRoots) {
-					if (holder.isConnected) continue;
-					root.unmount();
-					paletteRoots.delete(holder);
-				}
-				let currentLabel = "";
-				try {
-					currentLabel = t("nav");
-				} catch {}
-				const candidates = [
-					currentLabel,
-					zh.nav,
-					en.nav
-				].filter(Boolean);
-				const cells = document.querySelectorAll("[class*=\"navCell\"], button[class*=\"navCell\"]");
-				const toPatch = cells.length > 0 ? Array.from(cells) : Array.from(document.querySelectorAll("[class*=\"nav\"] button"));
-				for (const cell of toPatch) {
-					const text = ((cell.querySelector("[class*=\"navLabel\"]") || cell)?.textContent || cell.textContent || "").trim();
-					if (!candidates.some((lbl) => text === lbl || text.includes(lbl))) continue;
-					if (cell.querySelector("[data-palette-icon]")) continue;
-					const svg = cell.querySelector("svg");
-					if (!svg) continue;
-					svg.style.display = "none";
-					svg.setAttribute("data-palette-hidden", "1");
-					const holder = document.createElement("span");
-					holder.setAttribute("data-palette-icon", "1");
-					holder.style.display = "inline-flex";
-					holder.style.flex = "none";
-					holder.setAttribute("aria-hidden", "true");
-					svg.parentNode?.insertBefore(holder, svg.nextSibling);
-					const root = (0, react_dom.createRoot)(holder);
-					root.render(react.createElement(IconPalette, { size: 16 }));
-					paletteRoots.set(holder, root);
-				}
-			}
-			/**
-			* Patch the nav, swallowing a failure. The nav is shell-owned DOM: a build
-			* that moves or renames a cell must not break the observer, the settings
-			* panel, or the plugin's whole apply step.
-			*/
-			function safePatchThemeNavIcon() {
-				try {
-					patchThemeNavIcon();
-				} catch {}
-			}
-			if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
-				safePatchThemeNavIcon();
-				try {
-					paletteObs = new MutationObserver(safePatchThemeNavIcon);
-					paletteObs.observe(document.body, {
-						childList: true,
-						subtree: true,
-						characterData: true
-					});
-				} catch {}
-				ctx.effect(() => () => {
-					if (paletteObs) {
-						const observer = paletteObs;
-						paletteObs = null;
-						release(() => observer.disconnect());
-					}
-					if (typeof document !== "undefined") {
-						for (const [holder, root] of paletteRoots) {
-							root.unmount();
-							holder.remove();
-						}
-						paletteRoots.clear();
-						document.querySelectorAll("svg[data-palette-hidden=\"1\"]").forEach((el) => {
-							el.style.display = "";
-							el.removeAttribute("data-palette-hidden");
-						});
-					}
-				});
-			}
+			slots.inject("settings.section.icon", () => slots.register({
+				name: "settings.section.icon",
+				id: "cool-theme"
+			}, ThemeNavIcon));
 			const GENERAL_SECTION_SELECTOR = ".OVFIkW_section [data-slot=\"settings.general.item\"]";
 			/**
 			* Title text the built-in AppearanceRow renders, one entry per locale the

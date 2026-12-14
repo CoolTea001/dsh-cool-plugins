@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { createRoot, type Root } from 'react-dom'
 import { IconPalette } from '@dsh-cool/icons'
 import {
   THEME_STORAGE_KEY,
@@ -61,6 +60,17 @@ function presetDef(id: PresetId): PresetDef {
  * and a draft must not inherit that entry's CSS.
  */
 type Applied = { src: Selection | PresetDef; cssId: string | null }
+
+/**
+ * The Theme row's glyph in the settings navigation.
+ *
+ * The shell asks for the square edge it draws its own glyphs at and whether the
+ * row is the active one; the palette is drawn as a plain decorative icon either
+ * way — the shell's row carries the label, so a title here would only repeat it.
+ */
+function ThemeNavIcon({ size }: { size: number }): React.ReactElement {
+  return React.createElement(IconPalette, { size })
+}
 
 export function registerTheme(ctx: any) {
   const slots = ctx.get('slots')
@@ -760,105 +770,11 @@ export function registerTheme(ctx: any) {
     )
   })
 
-  // Fix nav icon: the settings panel draws a gear for an unknown section id. The
-  // Theme section gets the package's palette glyph instead, rendered into the
-  // shell's own DOM seat.
-  let paletteObs: MutationObserver | null = null
-  const paletteRoots = new Map<HTMLElement, Root>()
-  function patchThemeNavIcon() {
-    if (typeof document === 'undefined') return
-    // The shell can replace the nav cell while Settings is open; unmount any
-    // root whose holder left the document before mounting another one.
-    for (const [holder, root] of paletteRoots) {
-      if (holder.isConnected) continue
-      root.unmount()
-      paletteRoots.delete(holder)
-    }
-    // Resolve current label in both locales — nav label is locale-sensitive
-    let currentLabel = ''
-    try {
-      currentLabel = t('nav')
-    } catch {
-      // The dictionaries are ours, but a host that cannot bind them still gets
-      // the two literal labels below.
-    }
-    const candidates = [currentLabel, zh.nav, en.nav].filter(Boolean) as string[]
-    // Settings nav cells: the hashed class is zOa2rq_navCell, but match broadly
-    // for forward-compat and fall back to any button inside the nav when the
-    // hash rotates and the class selector no longer matches.
-    const cells = document.querySelectorAll('[class*="navCell"], button[class*="navCell"]')
-    const toPatch =
-      cells.length > 0
-        ? Array.from(cells)
-        : Array.from(document.querySelectorAll('[class*="nav"] button'))
-    for (const cell of toPatch) {
-      const labelEl = cell.querySelector('[class*="navLabel"]') || cell
-      const text = (labelEl?.textContent || cell.textContent || '').trim()
-      const isThemeCell = candidates.some((lbl) => text === lbl || text.includes(lbl))
-      if (!isThemeCell) continue
-      // Already patched?
-      if (cell.querySelector('[data-palette-icon]')) continue
-      const svg = cell.querySelector('svg')
-      if (!svg) continue
-      // Hide gear and insert palette
-      ;(svg as unknown as HTMLElement).style.display = 'none'
-      svg.setAttribute('data-palette-hidden', '1')
-      const holder = document.createElement('span')
-      holder.setAttribute('data-palette-icon', '1')
-      holder.style.display = 'inline-flex'
-      holder.style.flex = 'none'
-      holder.setAttribute('aria-hidden', 'true')
-      svg.parentNode?.insertBefore(holder, svg.nextSibling)
-
-      const root = createRoot(holder)
-      root.render(React.createElement(IconPalette, { size: 16 }))
-      paletteRoots.set(holder, root)
-    }
-  }
-
-  /**
-   * Patch the nav, swallowing a failure. The nav is shell-owned DOM: a build
-   * that moves or renames a cell must not break the observer, the settings
-   * panel, or the plugin's whole apply step.
-   */
-  function safePatchThemeNavIcon() {
-    try {
-      patchThemeNavIcon()
-    } catch {
-      // Best effort: a shell that does not expose this seat is simply skipped.
-    }
-  }
-
-  if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
-    // Run once and observe future panel opens / locale switches.
-    safePatchThemeNavIcon()
-    try {
-      paletteObs = new MutationObserver(safePatchThemeNavIcon)
-      paletteObs.observe(document.body, { childList: true, subtree: true, characterData: true })
-    } catch {
-      // A document without a body cannot be observed; the one-off patch above
-      // already ran, so the icon is still correct for this pass.
-    }
-    ctx.effect(() => () => {
-      if (paletteObs) {
-        const observer = paletteObs
-        paletteObs = null
-        release(() => observer.disconnect())
-      }
-      // Restore hidden gears on dispose
-      if (typeof document !== 'undefined') {
-        for (const [holder, root] of paletteRoots) {
-          root.unmount()
-          holder.remove()
-        }
-        paletteRoots.clear()
-        document.querySelectorAll('svg[data-palette-hidden="1"]').forEach((el) => {
-          ;(el as unknown as HTMLElement).style.display = ''
-          el.removeAttribute('data-palette-hidden')
-        })
-      }
-    })
-  }
+  // The Theme section's navigation glyph. The settings shell addresses icons by
+  // section id and keeps its gear for an id it does not know, so the palette is
+  // contributed into `settings.section.icon` under this section's own id.
+  slots.inject('settings.section.icon', () =>
+    slots.register({ name: 'settings.section.icon', id: 'cool-theme' }, ThemeNavIcon))
 
   // Hide the built-in Appearance switch in General settings and unify on
   // dsh-cool-theme's Theme panel (light/dark/system + presets). Primary
