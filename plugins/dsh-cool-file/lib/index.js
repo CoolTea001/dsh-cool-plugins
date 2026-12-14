@@ -398,6 +398,12 @@ const LOCAL_SESSION = "local";
 * resumed yet, then the executor's default directory. Every read is
 * best-effort: an unreadable store is not a route's answer to give.
 *
+* The durable read is `sessionPersistence.stat`: it returns the stored header
+* without opening or replaying the log, which is what a page asking where a
+* cold session lives should cost. The `sessionController.inspect` this used to
+* call is gone as of DSH 0.3, so a reopened page silently fell back to the
+* executor's default directory instead of its own workspace.
+*
 * @param ctx - the Host plugin context.
 * @param sessionId - the session the page belongs to, when it named one.
 * @returns the absolute workspace root, or undefined when none can be named.
@@ -409,9 +415,9 @@ async function resolveRoot(ctx, sessionId) {
 			const cwd = sessions?.get(sessionId)?.header?.cwd;
 			if (typeof cwd === "string" && cwd !== "") return cwd;
 		} catch {}
-		const controller = ctx.get("sessionController");
-		if (controller !== void 0 && typeof controller.inspect === "function") try {
-			const cwd = (await controller.inspect(sessionId))?.meta?.cwd;
+		const persistence = ctx.get("sessionPersistence");
+		if (persistence !== void 0 && typeof persistence.stat === "function") try {
+			const cwd = (await persistence.stat(sessionId))?.header?.cwd;
 			if (typeof cwd === "string" && cwd !== "") return cwd;
 		} catch {}
 	}
@@ -701,13 +707,17 @@ async function requireRoot(ctx, sessionId) {
 * reveals are unavailable instead of offering a command that must fail after
 * the click.
 *
+* The service is `desktopFiles`, which owns native desktop actions since DSH
+* 0.2.3-alpha.3; the older `sessionController` members it replaced no longer
+* exist, and asking them answered "unavailable" on every desktop.
+*
 * @param ctx - the Host plugin context.
 * @returns the desktop facts; every field is false when nothing can answer.
 */
 function desktopFacts(ctx) {
-	const controller = ctx.get("sessionController");
-	if (controller !== void 0 && typeof controller.workspaceDesktop === "function") try {
-		const desktop = controller.workspaceDesktop();
+	const desktopFiles = ctx.get("desktopFiles");
+	if (desktopFiles !== void 0 && typeof desktopFiles.hostDesktop === "function") try {
+		const desktop = desktopFiles.hostDesktop();
 		const manager = desktop?.fileManager;
 		if (desktop?.available === true && (manager === "finder" || manager === "explorer" || manager === "directory")) return {
 			reveal: true,
@@ -1016,8 +1026,8 @@ async function revealEntry(ctx, sessionId, rawPath) {
 		ok: false,
 		error: "The filesystem service is not mounted"
 	};
-	const controller = ctx.get("sessionController");
-	if (controller === void 0 || typeof controller.openWorkspacePath !== "function") return {
+	const desktopFiles = ctx.get("desktopFiles");
+	if (desktopFiles === void 0 || typeof desktopFiles.open !== "function") return {
 		ok: false,
 		reason: "unavailable",
 		error: "This Host has no desktop to show the file on"
@@ -1034,7 +1044,7 @@ async function revealEntry(ctx, sessionId, rawPath) {
 			reason: "unavailable",
 			error: "This workspace is not on the Host filesystem"
 		};
-		if ((await controller.openWorkspacePath({
+		if ((await desktopFiles.open({
 			path: hostPath,
 			action: "reveal"
 		}, new AbortController().signal))?.opened !== true) return {

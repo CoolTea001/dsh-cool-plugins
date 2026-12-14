@@ -123,14 +123,18 @@ async function requireRoot(ctx: any, sessionId: unknown): Promise<RootAnswer> {
  * reveals are unavailable instead of offering a command that must fail after
  * the click.
  *
+ * The service is `desktopFiles`, which owns native desktop actions since DSH
+ * 0.2.3-alpha.3; the older `sessionController` members it replaced no longer
+ * exist, and asking them answered "unavailable" on every desktop.
+ *
  * @param ctx - the Host plugin context.
  * @returns the desktop facts; every field is false when nothing can answer.
  */
 export function desktopFacts(ctx: any): DesktopFacts {
-  const controller = ctx.get('sessionController')
-  if (controller !== undefined && typeof controller.workspaceDesktop === 'function') {
+  const desktopFiles = ctx.get('desktopFiles')
+  if (desktopFiles !== undefined && typeof desktopFiles.hostDesktop === 'function') {
     try {
-      const desktop = controller.workspaceDesktop()
+      const desktop = desktopFiles.hostDesktop()
       const manager = desktop?.fileManager
       if (desktop?.available === true && (manager === 'finder' || manager === 'explorer' || manager === 'directory')) {
         return { reveal: true, fileManager: manager }
@@ -415,8 +419,8 @@ export async function revealEntry(
   const fs = ctx.get('fs')
   if (fs === undefined) return { ok: false, error: 'The filesystem service is not mounted' }
 
-  const controller = ctx.get('sessionController')
-  if (controller === undefined || typeof controller.openWorkspacePath !== 'function') {
+  const desktopFiles = ctx.get('desktopFiles')
+  if (desktopFiles === undefined || typeof desktopFiles.open !== 'function') {
     return { ok: false, reason: 'unavailable', error: 'This Host has no desktop to show the file on' }
   }
 
@@ -430,7 +434,7 @@ export async function revealEntry(
     if (hostPath === undefined) {
       return { ok: false, reason: 'unavailable', error: 'This workspace is not on the Host filesystem' }
     }
-    const outcome = await controller.openWorkspacePath({ path: hostPath, action: 'reveal' }, new AbortController().signal)
+    const outcome = await desktopFiles.open({ path: hostPath, action: 'reveal' }, new AbortController().signal)
     if (outcome?.opened !== true) return { ok: false, error: 'The file manager did not open' }
     return { ok: true }
   } catch (error) {

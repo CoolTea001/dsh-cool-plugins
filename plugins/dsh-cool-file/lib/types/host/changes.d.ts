@@ -35,6 +35,10 @@ import type { DesktopFacts, MutationPayload, RevealPayload } from '../shared/con
  * reveals are unavailable instead of offering a command that must fail after
  * the click.
  *
+ * The service is `desktopFiles`, which owns native desktop actions since DSH
+ * 0.2.3-alpha.3; the older `sessionController` members it replaced no longer
+ * exist, and asking them answered "unavailable" on every desktop.
+ *
  * @param ctx - the Host plugin context.
  * @returns the desktop facts; every field is false when nothing can answer.
  */

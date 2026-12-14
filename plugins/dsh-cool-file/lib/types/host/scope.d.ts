@@ -22,6 +22,12 @@ export declare const LOCAL_SESSION = "local";
  * resumed yet, then the executor's default directory. Every read is
  * best-effort: an unreadable store is not a route's answer to give.
  *
+ * The durable read is `sessionPersistence.stat`: it returns the stored header
+ * without opening or replaying the log, which is what a page asking where a
+ * cold session lives should cost. The `sessionController.inspect` this used to
+ * call is gone as of DSH 0.3, so a reopened page silently fell back to the
+ * executor's default directory instead of its own workspace.
+ *
  * @param ctx - the Host plugin context.
  * @param sessionId - the session the page belongs to, when it named one.
  * @returns the absolute workspace root, or undefined when none can be named.
