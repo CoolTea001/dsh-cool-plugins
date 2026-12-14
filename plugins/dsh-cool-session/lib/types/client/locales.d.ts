@@ -714,16 +714,4 @@ export type Translate = (key: MessageKey, params?: Readonly<Record<string, strin
  * @returns the key to translate.
  */
 export declare function countKey(base: PluralBase, count: number): MessageKey;
-/**
- * Every spelling of the Settings navigation label this package ships.
- *
- * The Settings navigation glyph is patched by matching the rendered label, and
- * the shell's CSS module class names rotate between releases, so the label is
- * the only stable handle on that cell. A language switch can land between
- * registration and that read, so the set covers all eight dictionaries rather
- * than only the active one.
- *
- * @returns the distinct navigation labels, in dictionary order.
- */
-export declare function navLabels(): readonly string[];
 //# sourceMappingURL=locales.d.ts.map

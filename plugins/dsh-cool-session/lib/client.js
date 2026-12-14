@@ -7,7 +7,6 @@ window.__ModuleLoader__.load({
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
-		let react_dom = require("react-dom");
 		// ../../packages/ui/src/styles/inject.ts
 		/**
 		* Hand one sheet to the shell's styles service.
@@ -1216,20 +1215,6 @@ window.__ModuleLoader__.load({
 		function countKey(base, count) {
 			return `${base}.${count === 1 ? "one" : "other"}`;
 		}
-		/**
-		* Every spelling of the Settings navigation label this package ships.
-		*
-		* The Settings navigation glyph is patched by matching the rendered label, and
-		* the shell's CSS module class names rotate between releases, so the label is
-		* the only stable handle on that cell. A language switch can land between
-		* registration and that read, so the set covers all eight dictionaries rather
-		* than only the active one.
-		*
-		* @returns the distinct navigation labels, in dictionary order.
-		*/
-		function navLabels() {
-			return [...new Set(Object.values(DICTIONARIES).map((dict) => dict["settings.nav"]))];
-		}
 		// src/client/settings-section.tsx
 		/**
 		* The Sessions page of the Settings panel: list, search, filter, selection,
@@ -2054,131 +2039,26 @@ window.__ModuleLoader__.load({
 		/**
 		* The archive glyph on the Settings panel's Sessions entry.
 		*
-		* A section registration carries a label, not an icon: the shipped settings
-		* shell picks its navigation glyph from the section id (`navIcon(row.id)` in
-		* ui-settings-general), and every id it does not know — a plugin's id included —
-		* gets the generic gear. The entry therefore owns its glyph the only way a
-		* plugin can: after the cell renders, hide the shell's gear and render
-		* `@dsh-cool/icons`' archive glyph in the seat beside the label. dsh-cool-theme
-		* patches its palette into the same seat for the same reason.
-		*
-		* Matching is by the rendered label rather than by class hash, because the
-		* shell's CSS module hashes rotate between releases. The observer only watches
-		* child-list changes: opening and closing Settings replaces the cell's children,
-		* while typing elsewhere in the page usually edits text nodes and must not
-		* trigger a scan.
+		* A section registration carries a label, not an icon, so the shell draws the
+		* glyph it knows for a section id and falls back to the settings gear for every
+		* id it does not. `settings.section.icon` is the seat that answers this: an
+		* entry whose id equals the section's, rendered by the shell as the decorative
+		* child of the row it belongs to. Disposing the contribution restores the gear.
 		*/
-		/** The shell draws its own navigation glyphs at 16px. */
-		const NAV_ICON_SIZE = 16;
-		/** Marks the span this module inserts, so re-patching stays idempotent. */
-		const ICON_ATTRIBUTE = "data-dsh-cs-nav-icon";
-		/** Marks the gear this module hid, so disposal can restore it. */
-		const HIDDEN_ATTRIBUTE = "data-dsh-cs-nav-hidden";
-		/** The nav label in every translated language, plus the one this render is reading. */
-		function settingsLabels(t) {
-			const labels = new Set(navLabels());
-			try {
-				const current = t("settings.nav");
-				if (current !== "") labels.add(current);
-			} catch {}
-			return [...labels];
-		}
+		/** The section id the glyph belongs to, matched against `settings.section`. */
+		const SESSION_SECTION_ID = "dsh-cool-session.sessions";
 		/**
-		* Find the settings navigation cells, tolerating a rotated class hash.
+		* Draw the archive glyph for the Sessions row.
 		*
-		* The panel carries `data-shortcut-modal="settings"` in the shipped shell; using
-		* it as the scope keeps the observer from scanning the rest of the page while
-		* Settings is closed. Inside the panel the cell class may be rehashed, so the
-		* fallback reads every button under the nav column.
+		* The row carries both its label and its selected state, so the glyph is purely
+		* decorative: it takes the edge the shell asks for and inherits the cell's
+		* label colour through `currentColor`.
 		*
-		* @returns the cells to inspect, or every button under a nav-like element when
-		* the hashed name is not present.
+		* @param props - the presentation the settings navigation row supplies.
+		* @returns the archive glyph at the requested size.
 		*/
-		function navCells() {
-			const panel = document.querySelector("[data-shortcut-modal=\"settings\"]");
-			if (panel === null) return [];
-			const cells = panel.querySelectorAll("[class*=\"navCell\"]");
-			if (cells.length > 0) return [...cells];
-			return [...panel.querySelectorAll("[class*=\"nav\"] button")];
-		}
-		/**
-		* Replace the gear on the Sessions cell with the package's archive glyph.
-		*
-		* @param labels - the label spellings that identify this section's cell.
-		* @param roots - the mounted icon roots, kept so disposal can unmount them.
-		*/
-		function patch(labels, roots) {
-			for (const [holder, root] of roots) {
-				if (holder.isConnected) continue;
-				root.unmount();
-				roots.delete(holder);
-			}
-			for (const cell of navCells()) {
-				const label = cell.querySelector("[class*=\"navLabel\"]")?.textContent ?? cell.textContent ?? "";
-				if (!labels.has(label.trim())) continue;
-				if (cell.querySelector(`[${ICON_ATTRIBUTE}]`) !== null) continue;
-				const svg = cell.querySelector("svg");
-				if (svg === null) continue;
-				svg.style.display = "none";
-				svg.setAttribute(HIDDEN_ATTRIBUTE, "1");
-				const holder = document.createElement("span");
-				holder.className = "dsh-cs-nav-icon";
-				holder.setAttribute(ICON_ATTRIBUTE, "1");
-				holder.setAttribute("aria-hidden", "true");
-				svg.after(holder);
-				const root = (0, react_dom.createRoot)(holder);
-				root.render((0, react.createElement)(IconArchive, { size: NAV_ICON_SIZE }));
-				roots.set(holder, root);
-			}
-		}
-		/**
-		* Keep the Sessions entry's glyph patched for the plugin's lifetime.
-		*
-		* Runs once for a panel that is already open and again whenever the shell mounts
-		* or re-renders the navigation. The disposer removes the inserted spans and
-		* restores the gears, so an HMR update does not leave two glyphs in the seat.
-		*
-		* @param t - the plugin's translate seat, for the current locale's label.
-		* @returns the disposer that stops observation and restores the shell's DOM.
-		*/
-		function installSessionNavIcon(t) {
-			if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {};
-			const labels = new Set(settingsLabels(t).filter((label) => label.length > 0));
-			const roots = /* @__PURE__ */ new Map();
-			const apply = () => {
-				patch(labels, roots);
-			};
-			apply();
-			let frame;
-			const schedule = () => {
-				if (frame !== void 0) return;
-				if (typeof requestAnimationFrame !== "function") {
-					apply();
-					return;
-				}
-				frame = requestAnimationFrame(() => {
-					frame = void 0;
-					apply();
-				});
-			};
-			const observer = new MutationObserver(schedule);
-			observer.observe(document.body, {
-				childList: true,
-				subtree: true
-			});
-			return () => {
-				observer.disconnect();
-				if (frame !== void 0) cancelAnimationFrame(frame);
-				for (const [holder, root] of roots) {
-					root.unmount();
-					holder.remove();
-				}
-				roots.clear();
-				for (const svg of document.querySelectorAll(`svg[${HIDDEN_ATTRIBUTE}]`)) {
-					svg.style.display = "";
-					svg.removeAttribute(HIDDEN_ATTRIBUTE);
-				}
-			};
+		function SessionNavIcon({ size }) {
+			return (0, react.createElement)(IconArchive, { size });
 		}
 		// src/client/styles.ts
 		/**
@@ -2249,9 +2129,7 @@ window.__ModuleLoader__.load({
 			".dsh-cs-date{flex:none;font-size:11.5px;line-height:17px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}",
 			".dsh-cs-empty{padding:26px 12px;text-align:center;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cs-empty p{margin:0 0 10px}",
-			".dsh-cs-activity{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-secondary)}",
-			".dsh-cs-nav-icon{display:inline-flex;flex:none;align-items:center;justify-content:center}",
-			".dsh-cs-nav-icon svg{width:16px;height:16px;display:block}"
+			".dsh-cs-activity{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-secondary)}"
 		].join("\n");
 		/**
 		* Insert this package's rules — and the shared ones — once for the plugin lifetime.
@@ -2319,7 +2197,7 @@ window.__ModuleLoader__.load({
 			};
 			slots.inject("settings.section", () => slots.register({
 				name: "settings.section",
-				id: "dsh-cool-session.sessions",
+				id: SESSION_SECTION_ID,
 				order: 12,
 				label: () => t("settings.nav"),
 				locale: NS,
@@ -2329,7 +2207,10 @@ window.__ModuleLoader__.load({
 					onDeleted: afterDelete
 				})
 			}, SessionsSection));
-			ctx.effect(() => installSessionNavIcon(t), "dsh-cool-session: settings nav icon");
+			slots.inject("settings.section.icon", () => slots.register({
+				name: "settings.section.icon",
+				id: SESSION_SECTION_ID
+			}, SessionNavIcon));
 			slots.inject("sidebar.workspaces.session.menu.item", () => slots.register({
 				name: "sidebar.workspaces.session.menu.item",
 				id: "dsh-cool-session.delete",

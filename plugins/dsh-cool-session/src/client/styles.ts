@@ -109,11 +109,6 @@ const PLUGIN_CSS = [
 
   // The stop-and-archive dialog lists the work families the Host will stop.
   '.dsh-cs-activity{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-secondary)}',
-
-  // The replaced navigation glyph occupies the same 16px seat as the shell's
-  // own icons and inherits the cell's label color through `currentColor`.
-  '.dsh-cs-nav-icon{display:inline-flex;flex:none;align-items:center;justify-content:center}',
-  '.dsh-cs-nav-icon svg{width:16px;height:16px;display:block}',
 ].join('\n')
 
 /**

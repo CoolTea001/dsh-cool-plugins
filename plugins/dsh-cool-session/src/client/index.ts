@@ -17,7 +17,7 @@ import { IconTrashOutlineRegular } from '@dsh-cool/ui'
 import { requestDeleteSession, retireLegacyDeleteRow, SessionDeleteDialog, SessionDeleteMenuItem } from './session-menu.js'
 import { SessionsSection } from './settings-section.js'
 import { setSessionArchived } from './archive.js'
-import { installSessionNavIcon } from './nav-icon.js'
+import { SESSION_SECTION_ID, SessionNavIcon } from './nav-icon.js'
 import { DICTIONARIES, NS, type LocaleId, type Translate } from './locales.js'
 import { insertStyles } from './styles.js'
 
@@ -91,17 +91,18 @@ export function apply(ctx: any): void {
   slots.inject('settings.section', () =>
     slots.register({
       name: 'settings.section',
-      id: 'dsh-cool-session.sessions',
+      id: SESSION_SECTION_ID,
       order: 12,
       label: () => t('settings.nav'),
       locale: NS,
       inject: () => ({ setArchived, refresh: refreshSessions, onDeleted: afterDelete }),
     }, SessionsSection))
 
-  // The shell derives a section's nav glyph from its id, so a plugin id gets the
-  // generic gear. Replace it with the package's archive glyph whenever the nav
-  // mounts.
-  ctx.effect(() => installSessionNavIcon(t), 'dsh-cool-session: settings nav icon')
+  // The shell addresses navigation glyphs by section id and keeps its gear for
+  // an id it does not know, so the archive glyph is contributed into
+  // `settings.section.icon` under this section's own id.
+  slots.inject('settings.section.icon', () =>
+    slots.register({ name: 'settings.section.icon', id: SESSION_SECTION_ID }, SessionNavIcon))
 
   // The native sidebar menu has two extension paths. Builds that ship
   // `ui-context-menu` render plain-data actions in order, and the shipped

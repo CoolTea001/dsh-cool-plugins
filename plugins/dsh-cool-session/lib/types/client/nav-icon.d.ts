@@ -1,30 +1,32 @@
 /**
  * The archive glyph on the Settings panel's Sessions entry.
  *
- * A section registration carries a label, not an icon: the shipped settings
- * shell picks its navigation glyph from the section id (`navIcon(row.id)` in
- * ui-settings-general), and every id it does not know — a plugin's id included —
- * gets the generic gear. The entry therefore owns its glyph the only way a
- * plugin can: after the cell renders, hide the shell's gear and render
- * `@dsh-cool/icons`' archive glyph in the seat beside the label. dsh-cool-theme
- * patches its palette into the same seat for the same reason.
- *
- * Matching is by the rendered label rather than by class hash, because the
- * shell's CSS module hashes rotate between releases. The observer only watches
- * child-list changes: opening and closing Settings replaces the cell's children,
- * while typing elsewhere in the page usually edits text nodes and must not
- * trigger a scan.
+ * A section registration carries a label, not an icon, so the shell draws the
+ * glyph it knows for a section id and falls back to the settings gear for every
+ * id it does not. `settings.section.icon` is the seat that answers this: an
+ * entry whose id equals the section's, rendered by the shell as the decorative
+ * child of the row it belongs to. Disposing the contribution restores the gear.
  */
-import { type Translate } from './locales.js';
+import { type ReactElement } from 'react';
+/** The section id the glyph belongs to, matched against `settings.section`. */
+export declare const SESSION_SECTION_ID = "dsh-cool-session.sessions";
+/** The square edge the shell asks every icon seat for. */
+interface SettingsSectionIconProps {
+    /** Requested square edge in pixels. */
+    readonly size: number;
+    /** Whether this section is selected. */
+    readonly active: boolean;
+}
 /**
- * Keep the Sessions entry's glyph patched for the plugin's lifetime.
+ * Draw the archive glyph for the Sessions row.
  *
- * Runs once for a panel that is already open and again whenever the shell mounts
- * or re-renders the navigation. The disposer removes the inserted spans and
- * restores the gears, so an HMR update does not leave two glyphs in the seat.
+ * The row carries both its label and its selected state, so the glyph is purely
+ * decorative: it takes the edge the shell asks for and inherits the cell's
+ * label colour through `currentColor`.
  *
- * @param t - the plugin's translate seat, for the current locale's label.
- * @returns the disposer that stops observation and restores the shell's DOM.
+ * @param props - the presentation the settings navigation row supplies.
+ * @returns the archive glyph at the requested size.
  */
-export declare function installSessionNavIcon(t: Translate): () => void;
+export declare function SessionNavIcon({ size }: SettingsSectionIconProps): ReactElement;
+export {};
 //# sourceMappingURL=nav-icon.d.ts.map

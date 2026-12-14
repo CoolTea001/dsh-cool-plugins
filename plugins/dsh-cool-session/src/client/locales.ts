@@ -154,18 +154,3 @@ export type Translate = (
 export function countKey(base: PluralBase, count: number): MessageKey {
   return `${base}.${count === 1 ? 'one' : 'other'}` as MessageKey
 }
-
-/**
- * Every spelling of the Settings navigation label this package ships.
- *
- * The Settings navigation glyph is patched by matching the rendered label, and
- * the shell's CSS module class names rotate between releases, so the label is
- * the only stable handle on that cell. A language switch can land between
- * registration and that read, so the set covers all eight dictionaries rather
- * than only the active one.
- *
- * @returns the distinct navigation labels, in dictionary order.
- */
-export function navLabels(): readonly string[] {
-  return [...new Set(Object.values(DICTIONARIES).map(dict => dict['settings.nav']))]
-}
