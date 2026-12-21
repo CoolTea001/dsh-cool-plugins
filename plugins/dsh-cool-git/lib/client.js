@@ -3299,7 +3299,6 @@ window.__ModuleLoader__.load({
 			".dsh-cg-commit-note{flex:none;margin:0;max-height:calc(5 * 1.45em);overflow-y:auto;overscroll-behavior:contain;padding-right:calc(var(--dsh-scrollbar-width,5px) + 4px);white-space:pre-line;overflow-wrap:anywhere;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:1.45}",
 			".dsh-cg-commit-note:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;border-radius:var(--dsw-radius-sm)}",
 			".dsh-cg-group{display:flex;flex-direction:column}",
-			".dsh-cg-group+.dsh-cg-group{margin-top:4px}",
 			".dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}",
 			".dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
@@ -3549,6 +3548,19 @@ window.__ModuleLoader__.load({
 		*/
 		const TOOLTIP_DELAY_MS = 750;
 		/**
+		* Fixed heights of the changed-path rows, matching `styles.ts`.
+		*
+		* The virtual scroller positions rows from these numbers before they mount, so
+		* the stylesheet and this list have to agree.
+		*/
+		const GROUP_ROW_HEIGHT = 24;
+		const FOLDER_ROW_HEIGHT = 24;
+		const CHANGE_ROW_HEIGHT = 26;
+		/** The space between two changed-path groups. */
+		const GROUP_ROW_GAP = 4;
+		/** Rows drawn beyond each edge of the changed-path viewport. */
+		const CHANGE_LIST_OVERSCAN = 12;
+		/**
 		* How fast a hovered decoration row walks itself to the right, in pixels per
 		* second.
 		*
@@ -3615,7 +3627,9 @@ window.__ModuleLoader__.load({
 		* @returns true when the path has that half.
 		*/
 		function inList(file, side) {
-			return sidesOf(file).includes(side);
+			if (side === "conflict") return file.conflicted;
+			if (file.conflicted) return false;
+			return side === "staged" ? file.staged : file.unstaged || file.untracked;
 		}
 		/**
 		* The identity one row's write is tracked under: its half, then its path.
@@ -4064,21 +4078,127 @@ window.__ModuleLoader__.load({
 		function finishFolder(folder) {
 			const folders = [...folder.folders.values()].map(finishFolder).sort((left, right) => compareTreeNames(left.segments[0], right.segments[0]));
 			const files = [...folder.files].sort((left, right) => compareTreeNames(splitPath(left.path).name, splitPath(right.path).name));
-			if (folder.path === "" || files.length > 0 || folders.length !== 1) return {
-				name: folder.name,
-				segments: [folder.name],
-				path: folder.path,
-				folders,
-				files
-			};
+			if (folder.path === "" || files.length > 0 || folders.length !== 1) {
+				let count = files.length;
+				let untracked = files.some((file) => file.untracked);
+				for (const child of folders) {
+					count += child.count;
+					untracked ||= child.untracked;
+				}
+				return {
+					name: folder.name,
+					segments: [folder.name],
+					path: folder.path,
+					folders,
+					files,
+					count,
+					untracked
+				};
+			}
 			const only = folders[0];
 			return {
 				name: `${folder.name} / ${only.name}`,
 				segments: [folder.name, ...only.segments],
 				path: only.path,
 				folders: only.folders,
-				files: only.files
+				files: only.files,
+				count: only.count,
+				untracked: only.untracked
 			};
+		}
+		/**
+		* The fixed height of a flattened tree row, plus any gap above it.
+		*
+		* @param item - one flattened row.
+		* @returns its height in pixels.
+		*/
+		function changeTreeItemHeight(item) {
+			if (item.kind === "group") return item.gapBefore + GROUP_ROW_HEIGHT;
+			return item.kind === "folder" ? FOLDER_ROW_HEIGHT : CHANGE_ROW_HEIGHT;
+		}
+		/**
+		* Append one folder row and, unless closed, every visible row below it.
+		*
+		* @param folder - the folder to flatten.
+		* @param side - the list the folder belongs to.
+		* @param depth - the folder's indentation level.
+		* @param collapsed - the folders the reader closed.
+		* @param out - the flat row list being built.
+		*/
+		function flattenFolder(folder, side, depth, collapsed, out) {
+			const key = rowKey(side, folder.path);
+			const open = !collapsed.has(key);
+			out.push({
+				kind: "folder",
+				key,
+				side,
+				folder,
+				depth,
+				open
+			});
+			if (!open) return;
+			for (const child of folder.folders) flattenFolder(child, side, depth + 1, collapsed, out);
+			for (const file of folder.files) out.push({
+				kind: "file",
+				key: rowKey(side, file.path),
+				side,
+				file,
+				depth: depth + 1
+			});
+		}
+		/**
+		* Flatten every open changed-path group and folder into the rows to draw.
+		*
+		* @param trees - the built directory tree for each non-empty half.
+		* @param closedSides - the whole halves the reader closed.
+		* @param collapsed - the folders the reader closed, keyed by `side:path`.
+		* @returns the visible rows in drawing order.
+		*/
+		function flattenChangeTree(trees, closedSides, collapsed) {
+			const items = [];
+			let groups = 0;
+			for (const side of SIDES) {
+				const tree = trees[side];
+				if (tree === void 0) continue;
+				items.push({
+					kind: "group",
+					key: `group:${side}`,
+					side,
+					count: tree.count,
+					untracked: tree.untracked,
+					gapBefore: groups === 0 ? 0 : GROUP_ROW_GAP
+				});
+				groups += 1;
+				if (closedSides.has(side)) continue;
+				for (const folder of tree.folders) flattenFolder(folder, side, 1, collapsed, items);
+				for (const file of tree.files) items.push({
+					kind: "file",
+					key: rowKey(side, file.path),
+					side,
+					file,
+					depth: 1
+				});
+			}
+			return items;
+		}
+		/**
+		* Find the row at a vertical offset in the flattened tree.
+		*
+		* @param offsets - cumulative row offsets, ending with the total height.
+		* @param y - a pixel offset from the top of the list.
+		* @returns the index of the row containing `y`, clamped to the list.
+		*/
+		function indexAtOffset(offsets, y) {
+			const last = offsets.length - 2;
+			if (last < 0) return 0;
+			let low = 0;
+			let high = last;
+			while (low < high) {
+				const middle = low + high + 1 >> 1;
+				if (offsets[middle] <= y) low = middle;
+				else high = middle - 1;
+			}
+			return low;
 		}
 		/**
 		* Order two names the way the tree lists them.
@@ -5264,32 +5384,29 @@ window.__ModuleLoader__.load({
 							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
 								ref: filesPane,
 								className: "dsh-cg-pane dsh-cg-files",
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "dsh-cg-list",
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeList, {
-										t,
-										status,
-										loaded,
-										files,
-										selection,
-										staging,
-										discarding,
-										marking: markingPath,
-										markingAll,
-										onSelect: (file, side) => setSelection({
-											kind: "file",
-											file,
-											side
-										}),
-										onToggleStage: handleStageToggle,
-										onDiscard: handleDiscard,
-										onMarkResolved: handleMarkResolvedRow,
-										onMarkAllResolved: markAllResolved,
-										onToggleFolderStage: handleStageFolder,
-										onDiscardFolder: handleDiscardFolder,
-										onStageAll: handleStageAll,
-										onDiscardAll: handleDiscardAll
-									})
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeList, {
+									t,
+									status,
+									loaded,
+									files,
+									selection,
+									staging,
+									discarding,
+									marking: markingPath,
+									markingAll,
+									onSelect: (file, side) => setSelection({
+										kind: "file",
+										file,
+										side
+									}),
+									onToggleStage: handleStageToggle,
+									onDiscard: handleDiscard,
+									onMarkResolved: handleMarkResolvedRow,
+									onMarkAllResolved: markAllResolved,
+									onToggleFolderStage: handleStageFolder,
+									onDiscardFolder: handleDiscardFolder,
+									onStageAll: handleStageAll,
+									onDiscardAll: handleDiscardAll
 								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ResizeHandle, { ...split.handle })]
 							}),
 							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
@@ -7689,7 +7806,7 @@ window.__ModuleLoader__.load({
 		* leaves the pane blank — the commit form is disabled at zero and the diff pane
 		* is back at its empty hint, so there is nothing left to explain.
 		*
-		* Each half is a disclosure of its own (`ChangeGroup`): folding one away is how
+		* Each half is a disclosure of its own (`ChangeGroupRow`): folding one away is how
 		* the reader makes room for the other without the pane forgetting that it is
 		* there. Within a half the paths are grouped by directory rather than listed
 		* flat, so a run of files from one directory reads as one block and the
@@ -7704,6 +7821,10 @@ window.__ModuleLoader__.load({
 		* status refreshes, which is why the closed sets live here rather than being
 		* derived from the answer; one that disappears simply stops being drawn, and a
 		* new one arrives open.
+		*
+		* Only the rows around the viewport are mounted. A repository can change tens of
+		* thousands of paths, and drawing every row (each with its own tooltip) made the
+		* whole web client unresponsive, including the other plugin tabs.
 		*
 		* @param props.t - the page's translate seat.
 		* @param props.status - the current status answer.
@@ -7737,11 +7858,80 @@ window.__ModuleLoader__.load({
 			* tree must not close the other.
 			*/
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
-			const visible = (0, react.useMemo)(() => ({
-				conflict: files.filter((file) => inList(file, "conflict")),
-				staged: files.filter((file) => inList(file, "staged")),
-				unstaged: files.filter((file) => inList(file, "unstaged"))
-			}), [files]);
+			const trees = (0, react.useMemo)(() => {
+				const buckets = {
+					conflict: [],
+					staged: [],
+					unstaged: []
+				};
+				for (const file of files) {
+					if (file.conflicted) {
+						buckets.conflict.push(file);
+						continue;
+					}
+					if (file.staged) buckets.staged.push(file);
+					if (file.unstaged || file.untracked) buckets.unstaged.push(file);
+				}
+				const built = {};
+				for (const side of SIDES) {
+					const sideFiles = buckets[side];
+					if (sideFiles.length > 0) built[side] = buildFileTree(sideFiles);
+				}
+				return built;
+			}, [files]);
+			const items = (0, react.useMemo)(() => flattenChangeTree(trees, closedSides, collapsed), [
+				trees,
+				closedSides,
+				collapsed
+			]);
+			const offsets = (0, react.useMemo)(() => {
+				const next = new Array(items.length + 1);
+				next[0] = 0;
+				for (let index = 0; index < items.length; index += 1) next[index + 1] = next[index] + changeTreeItemHeight(items[index]);
+				return next;
+			}, [items]);
+			const totalHeight = offsets[offsets.length - 1] ?? 0;
+			const listRef = (0, react.useRef)(null);
+			const [viewport, setViewport] = (0, react.useState)({
+				top: 0,
+				height: 0
+			});
+			(0, react.useLayoutEffect)(() => {
+				const list = listRef.current;
+				if (list === null) return;
+				let frame = 0;
+				const update = () => {
+					frame = 0;
+					const top = list.scrollTop;
+					const height = list.clientHeight;
+					setViewport((previous) => previous.top === top && previous.height === height ? previous : {
+						top,
+						height
+					});
+				};
+				const schedule = () => {
+					if (frame === 0) frame = requestAnimationFrame(update);
+				};
+				const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+				observer?.observe(list);
+				list.addEventListener("scroll", schedule, { passive: true });
+				update();
+				return () => {
+					if (frame !== 0) cancelAnimationFrame(frame);
+					observer?.disconnect();
+					list.removeEventListener("scroll", schedule);
+				};
+			}, []);
+			(0, react.useLayoutEffect)(() => {
+				const list = listRef.current;
+				if (list === null) return;
+				const top = list.scrollTop;
+				const height = list.clientHeight;
+				setViewport((previous) => previous.top === top && previous.height === height ? previous : {
+					top,
+					height
+				});
+			}, [items]);
 			const toggleSide = (0, react.useCallback)((side) => {
 				setClosedSides((previous) => {
 					const next = new Set(previous);
@@ -7758,76 +7948,86 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			if (status !== null && status.ok !== true) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t(status.reason === "no-repo" ? "list.notRepo" : "list.statusFailed") });
-			if (!loaded && status === null) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("list.loading") });
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: SIDES.filter((side) => visible[side].length > 0).map((side) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeGroup, {
-				t,
-				side,
-				files: visible[side],
-				open: !closedSides.has(side),
-				onToggle: () => toggleSide(side),
-				collapsed,
-				onToggleFolder: toggleFolder,
-				selection,
-				staging,
-				discarding,
-				marking,
-				markingAll,
-				onSelect,
-				onToggleStage,
-				onDiscard,
-				onMarkResolved,
-				onMarkAllResolved,
-				onToggleFolderStage,
-				onDiscardFolder,
-				onStageAll: side === "conflict" ? void 0 : () => onStageAll(side),
-				onDiscardAll
-			}, side)) });
+			const firstVisible = indexAtOffset(offsets, viewport.top);
+			const lastVisible = indexAtOffset(offsets, viewport.top + viewport.height);
+			const start = Math.max(0, firstVisible - CHANGE_LIST_OVERSCAN);
+			const end = Math.min(items.length, Math.max(start, lastVisible + CHANGE_LIST_OVERSCAN + 1));
+			const topSpacer = offsets[start] ?? 0;
+			const bottomSpacer = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
+			if (status !== null && status.ok !== true) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				ref: listRef,
+				className: "dsh-cg-list",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t(status.reason === "no-repo" ? "list.notRepo" : "list.statusFailed") })
+			});
+			if (!loaded && status === null) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				ref: listRef,
+				className: "dsh-cg-list",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("list.loading") })
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				ref: listRef,
+				className: "dsh-cg-list",
+				"data-virtualized": items.length > 0 ? "true" : void 0,
+				children: [
+					topSpacer > 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						"aria-hidden": "true",
+						style: { height: topSpacer }
+					}) : null,
+					items.slice(start, end).map((item) => {
+						if (item.kind === "group") {
+							const side = item.side;
+							return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeGroupRow, {
+								t,
+								side,
+								count: item.count,
+								untracked: item.untracked,
+								gapBefore: item.gapBefore,
+								open: !closedSides.has(item.side),
+								onToggle: () => toggleSide(item.side),
+								staging,
+								discarding,
+								marking,
+								markingAll,
+								onMarkAllResolved,
+								onStageAll: side === "conflict" ? void 0 : () => onStageAll(side),
+								onDiscardAll
+							}, item.key);
+						}
+						if (item.kind === "folder") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
+							t,
+							folder: item.folder,
+							side: item.side,
+							depth: item.depth,
+							open: item.open,
+							onToggle: toggleFolder,
+							staging,
+							discarding,
+							marking,
+							onToggleFolderStage,
+							onDiscardFolder
+						}, item.key);
+						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeRow, {
+							t,
+							file: item.file,
+							side: item.side,
+							depth: item.depth,
+							selection,
+							staging,
+							discarding,
+							marking,
+							onSelect,
+							onToggleStage,
+							onDiscard,
+							onMarkResolved
+						}, item.key);
+					}),
+					bottomSpacer > 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						"aria-hidden": "true",
+						style: { height: bottomSpacer }
+					}) : null
+				]
+			});
 		}
-		/**
-		* The header is the tree's root, styled and behaving like a folder row: the same
-		* height, type, chevron, hover fill and trailing actions. Its children — the root
-		* folders and the files that sit at the repository root — start one indentation
-		* step in (`depth` 1), so the two groups and the trees under them read as one
-		* tree rather than as two headings above two separate trees.
-		*
-		* The header is a disclosure button across the whole width — the row is the
-		* target, not a chevron beside it — and it carries the half's count, so the
-		* header and the rows under it always describe the same thing. Its trailing
-		* actions are the row actions' own glyphs, standing for the whole half: the
-		* index's offers `−` (unstage), the worktree's offers discard and `+`, and the
-		* conflict list offers its rows' own check. They share the rows' reveal and are
-		* siblings of the disclosure button, never children of it: a button inside a
-		* button is invalid markup, and its clicks would bubble as a fold.
-		*
-		* A group action covers paths the reader cannot see as well as the ones on
-		* screen — a closed folder or a folded group is still part of what `+` and `−`
-		* mean. The Host re-reads the status inside its write queue, so the request
-		* names no paths at all and the counts here are context rather than a list. The
-		* conflict list's check is the exception that proves the rule: `git add` names
-		* the files it resolves, so that one is sent one path at a time.
-		*
-		* @param props.t - the page's translate seat.
-		* @param props.side - the half this group draws.
-		* @param props.files - the paths in that half.
-		* @param props.open - whether the group is unfolded.
-		* @param props.onToggle - asks the page to fold or unfold the group.
-		* @param props.collapsed - the folders the reader closed, keyed by `side:path`.
-		* @param props.onToggleFolder - asks the page to flip one folder.
-		* @param props.selection - the current selection, for the selected row's state.
-		* @param props.staging - the row whose index write is in flight, as `side:path`.
-		* @param props.discarding - the row whose discard is in flight, as `side:path`.
-		* @param props.marking - the conflicted path whose resolution write is in flight.
-		* @param props.onSelect - called with the file and the half the reader picked.
-		* @param props.onToggleStage - moves one row's path in or out of the index.
-		* @param props.onDiscard - opens the confirmation for one row's worktree change.
-		* @param props.onMarkResolved - stages one conflicted path as resolved.
-		* @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
-		* @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
-		* @param props.onStageAll - moves the whole half in or out of the index.
-		* @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
-		* @returns the group.
-		*/
 		/**
 		* One trailing row action: a glyph button with this page's own bubble.
 		*
@@ -7864,17 +8064,22 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		function ChangeGroup(props) {
-			const { t, side, files, open, onToggle, collapsed, onToggleFolder, selection, staging, discarding, onSelect, onToggleStage, onDiscard, marking, markingAll, onMarkResolved, onMarkAllResolved, onToggleFolderStage, onDiscardFolder, onStageAll, onDiscardAll } = props;
-			const tree = (0, react.useMemo)(() => buildFileTree(files), [files]);
-			const count = files.length;
-			const untracked = files.some((file) => file.untracked);
+		/**
+		* One changed-path group header.
+		*
+		* Its trailing actions cover the whole half, including rows folded out of the
+		* flattened list. The count and untracked flag are cached on the tree so drawing
+		* a group never walks its files.
+		*/
+		function ChangeGroupRow(props) {
+			const { t, side, count, untracked, gapBefore, open, onToggle, staging, discarding, marking, markingAll, onMarkAllResolved, onDiscardAll, onStageAll } = props;
 			const actionsBusy = staging !== null || discarding !== null || marking !== null;
 			const stageBusy = staging === groupKey(side);
 			const discardBusy = discarding === groupKey("unstaged");
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
 				className: "dsh-cg-group",
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				style: gapBefore === 0 ? void 0 : { marginTop: gapBefore },
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: "dsh-cg-group-head",
 					"data-actions": side === "unstaged" ? "both" : "stage",
 					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
@@ -7916,37 +8121,7 @@ window.__ModuleLoader__.load({
 							})
 						]
 					})]
-				}), open ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [tree.folders.map((folder) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderBranch, {
-					t,
-					folder,
-					side,
-					depth: 1,
-					collapsed,
-					onToggle: onToggleFolder,
-					selection,
-					staging,
-					discarding,
-					marking,
-					onSelect,
-					onToggleStage,
-					onDiscard,
-					onMarkResolved,
-					onToggleFolderStage,
-					onDiscardFolder
-				}, folder.path)), tree.files.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeRow, {
-					t,
-					file,
-					side,
-					depth: 1,
-					selection,
-					staging,
-					discarding,
-					marking,
-					onSelect,
-					onToggleStage,
-					onDiscard,
-					onMarkResolved
-				}, file.path))] }) : null]
+				})
 			});
 		}
 		/** The dictionary entry each list's heading is worded from. */
@@ -7956,75 +8131,18 @@ window.__ModuleLoader__.load({
 			conflict: "stage.conflict"
 		};
 		/**
-		* Every changed file under one folder row: its own files and every descendant's.
+		* One folder row in the flattened changed-path tree.
 		*
-		* The tree folds chains and collapses subtrees, but a folder action stands for
-		* the folder itself, not for the rows currently visible: a closed folder's
-		* files are still under it, and the confirmation's count has to say so.
-		*
-		* @param folder - the folder row whose subtree is collected.
-		* @returns the changed files in that subtree, in tree order.
+		* The whole row is the disclosure control. Its actions cover the whole subtree,
+		* using the count and untracked flag cached when the tree was built.
 		*/
-		function filesUnderFolder(folder) {
-			const files = [...folder.files];
-			for (const child of folder.folders) files.push(...filesUnderFolder(child));
-			return files;
-		}
-		/**
-		* One folder row and, while it is open, everything under it.
-		*
-		* The whole row is the disclosure control rather than a chevron the row merely
-		* sits beside: the row is the target a reader aims at, and `aria-expanded` is
-		* the state a screen reader announces either way. The row's own path is its
-		* tooltip: the row folds a single-child chain into `types / client`, and the
-		* tooltip is where the path Git knows is spelled in full. The row draws no
-		* count, and its accessible name carries none either: the tree reads as paths,
-		* not as a column of totals.
-		*
-		* The segments of a folded chain are drawn with the slashes between them, the
-		* separators one step quieter than the names so the row still reads as one
-		* directory rather than as a sentence about two.
-		*
-		* The tree is drawn as a flat run of rows indented by `depth` rather than as
-		* nested lists: the pane is a scroller whose rows are full-width buttons, so a
-		* level costs an indent and nothing needs a list's margins or markers, while a
-		* collapsed folder simply draws no descendants.
-		*
-		* The folder row carries the same trailing actions as a file row, but they stand
-		* for every changed path under it, closed children included. The page sends the
-		* directory alone; the Host re-reads the status inside its write queue, so a
-		* folder with thousands of files never has to be enumerated across a request.
-		*
-		* @param props.t - the page's translate seat.
-		* @param props.folder - the folder to draw, with its children.
-		* @param props.side - the list this folder is drawn under, which decides each
-		*   file's side.
-		* @param props.depth - the folder's level in the tree; a group's children start
-		*   at 1.
-		* @param props.collapsed - the folders the reader closed, keyed by `side:path`.
-		* @param props.onToggle - asks the page to flip the folder named by that key.
-		* @param props.selection - the current selection, for the selected row's state.
-		* @param props.staging - the row whose index write is in flight, as `side:path`.
-		* @param props.discarding - the row whose discard is in flight, as `side:path`.
-		* @param props.marking - the conflicted path whose resolution write is in flight.
-		* @param props.onSelect - called with the file and the half the reader picked.
-		* @param props.onToggleStage - moves one row's path in or out of the index.
-		* @param props.onDiscard - opens the confirmation for one row's worktree change.
-		* @param props.onMarkResolved - stages one conflicted path as resolved.
-		* @param props.onToggleFolderStage - moves every path under this folder in or out of the index.
-		* @param props.onDiscardFolder - opens the confirmation for every worktree change under this folder.
-		* @returns the folder row, and its open children.
-		*/
-		function FolderBranch(props) {
-			const { t, folder, side, depth, collapsed, onToggle, selection, staging, discarding, marking, onSelect, onToggleStage, onDiscard, onMarkResolved, onToggleFolderStage, onDiscardFolder } = props;
+		function FolderRow(props) {
+			const { t, folder, side, depth, open, onToggle, staging, discarding, marking, onToggleFolderStage, onDiscardFolder } = props;
 			const key = rowKey(side, folder.path);
-			const open = !collapsed.has(key);
-			const files = filesUnderFolder(folder);
-			const stageBusy = staging === rowKey(side, folder.path);
+			const stageBusy = staging === key;
 			const discardBusy = discarding === rowKey("unstaged", folder.path);
 			const actionsBusy = staging !== null || discarding !== null || marking !== null;
-			const untracked = files.some((file) => file.untracked);
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: "dsh-cg-folder-wrap",
 				"data-actions": side === "conflict" ? "mark" : side === "unstaged" ? "both" : "stage",
 				style: treeDepth(depth),
@@ -8058,7 +8176,7 @@ window.__ModuleLoader__.load({
 						ariaLabel: t("stage.discardFolder", { path: folder.path }),
 						busy: discardBusy,
 						disabled: actionsBusy,
-						onClick: () => onDiscardFolder(folder.path, files.length, untracked),
+						onClick: () => onDiscardFolder(folder.path, folder.count, folder.untracked),
 						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
 					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
 						label: t(side === "staged" ? "stage.unstage" : "stage.stage"),
@@ -8069,37 +8187,7 @@ window.__ModuleLoader__.load({
 						icon: side === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
 					})]
 				})]
-			}), open ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [folder.folders.map((child) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderBranch, {
-				t,
-				folder: child,
-				side,
-				depth: depth + 1,
-				collapsed,
-				onToggle,
-				selection,
-				staging,
-				discarding,
-				marking,
-				onSelect,
-				onToggleStage,
-				onDiscard,
-				onMarkResolved,
-				onToggleFolderStage,
-				onDiscardFolder
-			}, child.path)), folder.files.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeRow, {
-				t,
-				file,
-				side,
-				depth: depth + 1,
-				selection,
-				staging,
-				discarding,
-				marking,
-				onSelect,
-				onToggleStage,
-				onDiscard,
-				onMarkResolved
-			}, file.path))] }) : null] });
+			});
 		}
 		/**
 		* One changed file in the tree: its state letter, its own name, and the control

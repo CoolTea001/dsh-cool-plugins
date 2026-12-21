@@ -738,7 +738,6 @@ const GIT_CSS = [
   // half with no rows under it draws no root at all (`ChangeList`), because a
   // root without branches would be the heading the header is not.
   '.dsh-cg-group{display:flex;flex-direction:column}',
-  '.dsh-cg-group+.dsh-cg-group{margin-top:4px}',
   '.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}',
   '.dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
   '.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
