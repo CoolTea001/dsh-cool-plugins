@@ -1265,7 +1265,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     /**
      * Fill one popup row into its console — exactly what `Enter` would send
-     * through the keystroke path (completion.ts `fillLine`): Ctrl+E, one
+     * through the keystroke path (completion.ts `fillLine`): End, one
      * backspace per modeled character, then the body. No newline, so the
      * filled command waits at the prompt for review.
      * @returns false when the console is gone or has no PTY.

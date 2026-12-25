@@ -263,11 +263,13 @@ export declare function stepKey(session: CompletionSession, data: string, comman
  * The bytes that replace the current line with `body` — and the resulting
  * model. No newline: the filled command waits at the prompt for the user.
  *
- * Ctrl+E puts the caret at the line end (readline, zsh, and fish all bind
- * it), then one Backspace per modeled character erases the line. Extra
- * backspaces past the start of the editable buffer are no-ops in a line
- * editor — they cannot eat the prompt — so a model one keystroke ahead of an
- * in-flight echo still erases exactly the line rather than too much of it.
+ * End puts the caret at the line end across the shells' line editors,
+ * including PSReadLine's default Windows edit mode; Ctrl+E would be inserted
+ * literally there instead of moving the caret. Then one Backspace per modeled
+ * character erases the line. Extra backspaces past the start of the editable
+ * buffer are no-ops in a line editor — they cannot eat the prompt — so a model
+ * one keystroke ahead of an in-flight echo still erases exactly the line
+ * rather than too much of it.
  *
  * Only ever called while the popup is open, i.e. while the model is trusted.
  */

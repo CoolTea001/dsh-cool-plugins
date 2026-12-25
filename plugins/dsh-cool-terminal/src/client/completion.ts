@@ -313,6 +313,12 @@ function byte(value: number): string {
   return String.fromCharCode(value)
 }
 
+/**
+ * End key as xterm sends it in normal cursor mode. PSReadLine's default
+ * Windows edit mode binds this key to end-of-line, but not Ctrl+E.
+ */
+const END_KEY = byte(27) + '[F'
+
 /** The single-byte keys the model decodes, keyed by their raw byte. */
 const SINGLE_KEYS: Record<string, Key> = {
   [byte(13)]: { kind: 'submit' },
@@ -349,7 +355,7 @@ const SEQUENCE_KEYS: Record<string, Key> = {
   [byte(27) + '[H']: { kind: 'home' },
   [byte(27) + '[1~']: { kind: 'home' },
   [byte(27) + 'OH']: { kind: 'home' },
-  [byte(27) + '[F']: { kind: 'end' },
+  [END_KEY]: { kind: 'end' },
   [byte(27) + '[4~']: { kind: 'end' },
   [byte(27) + 'OF']: { kind: 'end' },
   [byte(27) + '[3~']: { kind: 'delete' },
@@ -570,16 +576,18 @@ export function stepKey(
  * The bytes that replace the current line with `body` — and the resulting
  * model. No newline: the filled command waits at the prompt for the user.
  *
- * Ctrl+E puts the caret at the line end (readline, zsh, and fish all bind
- * it), then one Backspace per modeled character erases the line. Extra
- * backspaces past the start of the editable buffer are no-ops in a line
- * editor — they cannot eat the prompt — so a model one keystroke ahead of an
- * in-flight echo still erases exactly the line rather than too much of it.
+ * End puts the caret at the line end across the shells' line editors,
+ * including PSReadLine's default Windows edit mode; Ctrl+E would be inserted
+ * literally there instead of moving the caret. Then one Backspace per modeled
+ * character erases the line. Extra backspaces past the start of the editable
+ * buffer are no-ops in a line editor — they cannot eat the prompt — so a model
+ * one keystroke ahead of an in-flight echo still erases exactly the line
+ * rather than too much of it.
  *
  * Only ever called while the popup is open, i.e. while the model is trusted.
  */
 export function fillLine(line: LineModel, body: string): { forward: string; line: LineModel } {
-  const forward = byte(5) + byte(127).repeat(line.text.length) + body
+  const forward = END_KEY + byte(127).repeat(line.text.length) + body
   return { forward, line: { ...line, text: body, cursor: body.length, trusted: true } }
 }
 
