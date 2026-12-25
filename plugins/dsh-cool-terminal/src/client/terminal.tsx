@@ -57,6 +57,7 @@ import { SidebarHeader } from './sidebar-header.js'
 import { readShowAll, writeShowAll } from './sidebar-prefs.js'
 import {
   anchorOf,
+  classify,
   emptySession,
   fillLine,
   POPUP_MAX_PX,
@@ -68,6 +69,17 @@ import {
   type CompletionView,
   type ScreenState,
 } from './completion.js'
+import {
+  createHistory,
+  historyDown,
+  historyUp,
+  loadConsoleHistory,
+  rememberCommand,
+  resetHistory,
+  saveConsoleHistory,
+  usesClientHistory,
+  type HistoryState,
+} from './history.js'
 import {
   SESSION_KEY,
   addTerminal,
@@ -138,6 +150,10 @@ interface Runtime {
   errors: number
   /** Shadow input line plus any open completion popup (see completion.ts). */
   completion: CompletionSession
+  /** Basename of the shell the Host started; empty until `/open` answers. */
+  shell: string
+  /** Persisted Up/Down history for Windows cmd.exe (see history.ts). */
+  history: HistoryState
   /**
    * Whether the shell itself owns the terminal's foreground: true while a
    * command line is being typed, false while a program the shell started (a
@@ -688,22 +704,25 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       writes: Promise.resolve(),
       errors: 0,
       completion: emptySession(),
+      shell: '',
+      history: createHistory(loadConsoleHistory(id)),
       foreground: null,
       foregroundKnown: false,
     }
     // Every keystroke, including control characters such as Ctrl+C, goes to the
     // PTY verbatim; the shell echoes it, which is what puts the cursor inline
     // after the prompt instead of in a separate input row. The exceptions are
-    // copying a selection (see the custom key handler above) and an open
-    // completion popup, which claims `↑`/`↓`/`Escape`/`Enter` first — see
-    // completion.ts.
+    // copying a selection (see the custom key handler above), completion's
+    // popup which claims `↑`/`↓`/`Escape`/`Enter` first (completion.ts), and
+    // Windows cmd's history traversal below.
     term.onData((data: string) => {
       const terminalId = runtime.terminalId
       if (terminalId === undefined) return
       let out = data
-      // Completion only runs while there is something to suggest from: with
-      // an empty command list the keystroke path stays exactly as it was —
-      // no buffer reads, no validation, nothing to publish.
+      // Completion only runs while there is something to suggest from, and
+      // cmd history only for that shell on Windows: with neither active the
+      // keystroke path stays exactly as it was — no buffer reads, no
+      // validation, nothing to publish.
       //
       // The context is read here, on every keystroke, instead of captured
       // when the runtime is created: the tab this xterm belongs to unmounts
@@ -720,17 +739,51 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // cannot tell, completion behaves exactly as it always has.
       const context = viewContext
       const commands = context === undefined ? [] : context.commands()
-      if (context !== undefined && commands.length > 0 && runtime.foreground !== false) {
+      const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell)
+      if (context !== undefined && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
         const screen = readScreen(term)
         if (screen !== null) {
+          const line = validateLine(runtime.completion.line, screen)
+          const key = classify(data)
+          // cmd.exe keeps history only in one process's memory. With the
+          // suggestion popup closed, Up/Down recall this console's persisted
+          // entries instead; an empty history still falls through to cmd.
+          if (clientHistory && runtime.completion.popup === null && line.trusted
+            && (key.kind === 'up' || key.kind === 'down')) {
+            const move = key.kind === 'up'
+              ? historyUp(runtime.history, line.text)
+              : historyDown(runtime.history, line.text)
+            if (move !== null) {
+              runtime.history = move.state
+              if (move.text === line.text) {
+                runtime.completion = { line, popup: null }
+                context.publish(completionView(id, runtime.completion, screen))
+                return
+              }
+              const filled = fillLine(line, move.text)
+              runtime.completion = { line: filled.line, popup: null }
+              context.publish(completionView(id, runtime.completion, screen))
+              queueInput(runtime, filled.forward)
+              return
+            }
+          }
           // Re-verify what was typed so far against the screen (completion.ts
           // `validateLine`), then let an open popup claim `↑`/`↓`/`Escape`/
           // `Enter` (`stepKey`). A consumed keystroke never reaches the PTY.
+          const before = line.text
           const stepped = stepKey(
-            { line: validateLine(runtime.completion.line, screen), popup: runtime.completion.popup },
+            { line, popup: runtime.completion.popup },
             data,
             commands,
           )
+          if (clientHistory) {
+            if (key.kind === 'submit' && stepped.forward === data && line.trusted) {
+              runtime.history = rememberCommand(runtime.history, before)
+              saveConsoleHistory(id, runtime.history.entries)
+            } else if (key.kind === 'interrupt') {
+              runtime.history = resetHistory(runtime.history)
+            }
+          }
           runtime.completion = stepped.session
           context.publish(completionView(id, stepped.session, screen))
           if (stepped.forward === null) return
@@ -906,6 +959,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         return
       }
       runtime.terminalId = result.terminalId
+      if (typeof result.shell === 'string') runtime.shell = result.shell
       setStatus(runtime, 'live')
       attachStream(runtime)
       bumpView()

@@ -15788,7 +15788,8 @@ window.__ModuleLoader__.load({
 		* one keystroke ahead of an in-flight echo still erases exactly the line
 		* rather than too much of it.
 		*
-		* Only ever called while the popup is open, i.e. while the model is trusted.
+		* Only ever called for a trusted line — an open popup or a managed history
+		* recall that has just been validated against the screen.
 		*/
 		function fillLine(line, body) {
 			return {
@@ -15833,6 +15834,99 @@ window.__ModuleLoader__.load({
 			if (a.items.length !== b.items.length) return false;
 			for (let index = 0; index < a.items.length; index += 1) if (a.items[index].id !== b.items[index].id) return false;
 			return true;
+		}
+		const HISTORY_KEY = "dsh-cool-terminal.history.v1:";
+		/** True for the Windows shell whose history has to be kept by the client. */
+		function usesClientHistory(windows, shell) {
+			return windows && /^cmd(?:\.exe)?$/i.test(shell);
+		}
+		/** A history positioned at the live draft, with nothing recalled yet. */
+		function createHistory(entries = []) {
+			return {
+				entries: entries.slice(-500),
+				index: Math.min(entries.length, 500),
+				draft: ""
+			};
+		}
+		/**
+		* Up recalls older commands. An edited recalled line becomes the draft that
+		* Down restores, matching the line editors' history behaviour. Null when there
+		* is nothing to recall, so the caller can let the shell handle the key.
+		*/
+		function historyUp(state, currentText) {
+			const { entries } = state;
+			if (entries.length === 0) return null;
+			let { index, draft } = state;
+			if (index < entries.length && entries[index] !== currentText) {
+				draft = currentText;
+				index = entries.length;
+			}
+			if (index === entries.length) {
+				draft = currentText;
+				index = entries.length - 1;
+			} else if (index > 0) index -= 1;
+			return {
+				state: {
+					entries,
+					index,
+					draft
+				},
+				text: entries[index]
+			};
+		}
+		/**
+		* Down moves towards the live draft and finally restores it. Null while
+		* already on the draft, where the shell may handle Down itself.
+		*/
+		function historyDown(state, currentText) {
+			const { entries, index } = state;
+			if (index >= entries.length) return null;
+			const draft = entries[index] === currentText ? state.draft : currentText;
+			const next = index + 1;
+			const text = next === entries.length ? draft : entries[next];
+			return {
+				state: {
+					entries,
+					index: next,
+					draft
+				},
+				text
+			};
+		}
+		/** Record a submitted command and leave any history traversal. */
+		function rememberCommand(state, text) {
+			const command = text.trim();
+			if (command === "") return resetHistory(state);
+			const entries = state.entries[state.entries.length - 1] === command ? state.entries : [...state.entries, command].slice(-500);
+			return {
+				entries,
+				index: entries.length,
+				draft: ""
+			};
+		}
+		/** Stop browsing old entries and point at an empty live draft. */
+		function resetHistory(state) {
+			return {
+				entries: state.entries,
+				index: state.entries.length,
+				draft: ""
+			};
+		}
+		/** Read one console's persisted entries, tolerating absent or damaged storage. */
+		function loadConsoleHistory(consoleId) {
+			try {
+				const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY + consoleId) ?? "[]");
+				if (!Array.isArray(parsed)) return [];
+				return parsed.filter((entry) => typeof entry === "string" && entry.trim() !== "").slice(-500);
+			} catch {
+				return [];
+			}
+		}
+		/** Persist one console's entries; storage failures degrade to session memory. */
+		function saveConsoleHistory(consoleId, entries) {
+			try {
+				localStorage.setItem(HISTORY_KEY + consoleId, JSON.stringify(entries.slice(-500)));
+			} catch {}
 		}
 		// src/client/terminals.ts
 		/** Group key of the pseudo console bound to the session's own workdir. */
@@ -16623,6 +16717,8 @@ window.__ModuleLoader__.load({
 					writes: Promise.resolve(),
 					errors: 0,
 					completion: emptySession(),
+					shell: "",
+					history: createHistory(loadConsoleHistory(id)),
 					foreground: null,
 					foregroundKnown: false
 				};
@@ -16631,13 +16727,45 @@ window.__ModuleLoader__.load({
 					let out = data;
 					const context = viewContext;
 					const commands = context === void 0 ? [] : context.commands();
-					if (context !== void 0 && commands.length > 0 && runtime.foreground !== false) {
+					const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell);
+					if (context !== void 0 && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
 						const screen = readScreen(term);
 						if (screen !== null) {
+							const line = validateLine(runtime.completion.line, screen);
+							const key = classify(data);
+							if (clientHistory && runtime.completion.popup === null && line.trusted && (key.kind === "up" || key.kind === "down")) {
+								const move = key.kind === "up" ? historyUp(runtime.history, line.text) : historyDown(runtime.history, line.text);
+								if (move !== null) {
+									runtime.history = move.state;
+									if (move.text === line.text) {
+										runtime.completion = {
+											line,
+											popup: null
+										};
+										context.publish(completionView(id, runtime.completion, screen));
+										return;
+									}
+									const filled = fillLine(line, move.text);
+									runtime.completion = {
+										line: filled.line,
+										popup: null
+									};
+									context.publish(completionView(id, runtime.completion, screen));
+									queueInput(runtime, filled.forward);
+									return;
+								}
+							}
+							const before = line.text;
 							const stepped = stepKey({
-								line: validateLine(runtime.completion.line, screen),
+								line,
 								popup: runtime.completion.popup
 							}, data, commands);
+							if (clientHistory) {
+								if (key.kind === "submit" && stepped.forward === data && line.trusted) {
+									runtime.history = rememberCommand(runtime.history, before);
+									saveConsoleHistory(id, runtime.history.entries);
+								} else if (key.kind === "interrupt") runtime.history = resetHistory(runtime.history);
+							}
 							runtime.completion = stepped.session;
 							context.publish(completionView(id, stepped.session, screen));
 							if (stepped.forward === null) return;
@@ -16758,6 +16886,7 @@ window.__ModuleLoader__.load({
 						return;
 					}
 					runtime.terminalId = result.terminalId;
+					if (typeof result.shell === "string") runtime.shell = result.shell;
 					setStatus(runtime, "live");
 					attachStream(runtime);
 					bumpView();

@@ -584,7 +584,8 @@ export function stepKey(
  * one keystroke ahead of an in-flight echo still erases exactly the line
  * rather than too much of it.
  *
- * Only ever called while the popup is open, i.e. while the model is trusted.
+ * Only ever called for a trusted line — an open popup or a managed history
+ * recall that has just been validated against the screen.
  */
 export function fillLine(line: LineModel, body: string): { forward: string; line: LineModel } {
   const forward = END_KEY + byte(127).repeat(line.text.length) + body
