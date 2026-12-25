@@ -14953,6 +14953,54 @@ window.__ModuleLoader__.load({
 				onDone: () => setToast(null)
 			}));
 		}
+		// src/client/clipboard.ts
+		/**
+		* Copy shortcuts for the terminal's xterm.js selection.
+		*
+		* xterm.js maps Ctrl+C straight to the PTY's interrupt byte, so selected text
+		* has to be claimed before xterm sees the key. Windows consoles copy on plain
+		* Ctrl+C when text is selected; elsewhere plain Ctrl+C must keep interrupting,
+		* while Ctrl+Shift+C is the copy gesture. Keying on `code` keeps the physical
+		* shortcut working on non-Latin layouts.
+		*/
+		function copiesSelection(event, windows) {
+			if (event.type !== "keydown" || event.code !== "KeyC") return false;
+			if (!event.ctrlKey || event.altKey || event.metaKey) return false;
+			return event.shiftKey || windows;
+		}
+		/**
+		* Whether Ctrl+V should reach the browser's native paste event instead of
+		* xterm's quoted-insert byte. Windows consoles bind plain Ctrl+V to paste;
+		* elsewhere it stays the terminal's literal-next key. Ctrl+Shift+V is left
+		* alone everywhere because xterm does not consume it, so the browser's paste
+		* event already reaches the terminal.
+		*/
+		function pastesWithCtrlV(event, windows) {
+			return windows && event.type === "keydown" && event.code === "KeyV" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+		}
+		/**
+		* Route terminal clipboard gestures before xterm turns them into PTY bytes.
+		*
+		* Copying claims the selection-copy gesture; a successful write clears the
+		* selection so the next Ctrl+C reaches the shell again, while a failed write
+		* keeps it for another try. Pasting on Windows stops xterm from consuming
+		* Ctrl+V without preventing the browser's default action: xterm's own paste
+		* listener then reads the clipboard from the resulting paste event.
+		*/
+		function attachClipboardShortcuts(term, windows, copy) {
+			term.attachCustomKeyEventHandler((event) => {
+				if (pastesWithCtrlV(event, windows)) return false;
+				if (!copiesSelection(event, windows) || !term.hasSelection()) return true;
+				const text = term.getSelection();
+				if (text === "") return true;
+				event.preventDefault();
+				event.stopPropagation();
+				copy(text).then((ok) => {
+					if (ok) term.clearSelection();
+				});
+				return false;
+			});
+		}
 		// src/client/startup-dialog.tsx
 		/**
 		* The per-console Command autostart dialog.
@@ -16163,6 +16211,8 @@ window.__ModuleLoader__.load({
 		*/
 		/** Keep the scrollback bounded; this is a convenience view, not a log store. */
 		const SCROLLBACK = 5e3;
+		/** The Windows platform whose console convention claims Ctrl+C for copying. */
+		const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigator.platform);
 		/** Stop retrying a severed stream after this many consecutive failures. */
 		const MAX_STREAM_ERRORS = 3;
 		/**
@@ -16557,6 +16607,7 @@ window.__ModuleLoader__.load({
 					macOptionIsMeta: true,
 					theme: readTheme()
 				});
+				attachClipboardShortcuts(term, IS_WINDOWS, _deepseek_ai_dsh_client_ui_primitives.writeClipboard);
 				const fit = new import_addon_fit.FitAddon();
 				term.loadAddon(fit);
 				const runtime = {

@@ -26,6 +26,7 @@ import {
   Menu,
   Modal,
   PanelScroll,
+  writeClipboard,
   type MenuEntry,
 } from '@dsh-cool/ui'
 import {
@@ -46,6 +47,7 @@ import {
   streamUrl,
 } from './api.js'
 import { CommandsDialog } from './commands-dialog.js'
+import { attachClipboardShortcuts } from './clipboard.js'
 import { StartupDialog } from './startup-dialog.js'
 import { loadCommands, saveCommands, type CommandDef } from './commands.js'
 import { writeGeometry } from './geometry.js'
@@ -180,6 +182,9 @@ interface ViewContext {
 
 /** Keep the scrollback bounded; this is a convenience view, not a log store. */
 const SCROLLBACK = 5000
+
+/** The Windows platform whose console convention claims Ctrl+C for copying. */
+const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigator.platform)
 
 /** Stop retrying a severed stream after this many consecutive failures. */
 const MAX_STREAM_ERRORS = 3
@@ -667,6 +672,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       macOptionIsMeta: true,
       theme: readTheme(),
     })
+    attachClipboardShortcuts(term, IS_WINDOWS, writeClipboard)
     const fit = new FitAddon()
     term.loadAddon(fit)
     const runtime: Runtime = {
@@ -687,9 +693,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     }
     // Every keystroke, including control characters such as Ctrl+C, goes to the
     // PTY verbatim; the shell echoes it, which is what puts the cursor inline
-    // after the prompt instead of in a separate input row. The one exception is
-    // an open completion popup, which claims `↑`/`↓`/`Escape`/`Enter` first —
-    // see completion.ts.
+    // after the prompt instead of in a separate input row. The exceptions are
+    // copying a selection (see the custom key handler above) and an open
+    // completion popup, which claims `↑`/`↓`/`Escape`/`Enter` first — see
+    // completion.ts.
     term.onData((data: string) => {
       const terminalId = runtime.terminalId
       if (terminalId === undefined) return
@@ -1749,9 +1756,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     }, completion !== null && completion.consoleId === id ? renderCompletion(completion) : null))
 
     // No toolbar: the shell prints its own prompt (which already carries the
-    // directory) and Ctrl+C interrupts the foreground command, exactly as in a
-    // system terminal. A console that fails to start reports it in its own
-    // scrollback, so there is no chrome to keep the error visible.
+    // directory) and Ctrl+C interrupts the foreground command unless selected
+    // text is being copied, exactly as in a system terminal. A console that
+    // fails to start reports it in its own scrollback, so there is no chrome
+    // to keep the error visible.
     //
     // The hint asks whether a console is *active*, not whether any was ever
     // opened: opened consoles stay mounted after the user switches away, and the
