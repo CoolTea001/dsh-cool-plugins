@@ -149,7 +149,13 @@ import {
   trackHeight,
 } from './layout.js'
 import type { MessageKey, Translate } from './locales.js'
-import { GIT_ROOT_CLASS } from './styles.js'
+import {
+  CHANGE_FILE_HEIGHT,
+  CHANGE_FOLDER_HEIGHT,
+  CHANGE_GROUP_GAP,
+  CHANGE_GROUP_HEIGHT,
+  GIT_ROOT_CLASS,
+} from './styles.js'
 import {
   MAX_PROMPT_LENGTH,
   type BranchDeleteTarget,
@@ -861,6 +867,10 @@ interface FileTreeFolder {
   readonly path: string
   readonly folders: readonly FileTreeFolder[]
   readonly files: readonly ChangedFile[]
+  /** How many changed files this subtree holds, the folder itself included. */
+  readonly count: number
+  /** Whether any file in this subtree is untracked. */
+  readonly untracked: boolean
 }
 
 /** A folder while the tree is being built: its children are still keyed by name. */
@@ -936,8 +946,22 @@ function finishFolder(folder: MutableFolder): FileTreeFolder {
   const files = [...folder.files].sort(
     (left, right) => compareTreeNames(splitPath(left.path).name, splitPath(right.path).name),
   )
+  let count = files.length
+  let untracked = files.some(file => file.untracked)
+  for (const child of folders) {
+    count += child.count
+    untracked = untracked || child.untracked
+  }
   if (folder.path === '' || files.length > 0 || folders.length !== 1) {
-    return { name: folder.name, segments: [folder.name], path: folder.path, folders, files }
+    return {
+      name: folder.name,
+      segments: [folder.name],
+      path: folder.path,
+      folders,
+      files,
+      count,
+      untracked,
+    }
   }
   const only = folders[0]
   return {
@@ -946,6 +970,8 @@ function finishFolder(folder: MutableFolder): FileTreeFolder {
     path: only.path,
     folders: only.folders,
     files: only.files,
+    count: only.count,
+    untracked: only.untracked,
   }
 }
 
@@ -1673,6 +1699,11 @@ export function GitView(props: {
     setCommitScope(next)
   }, [])
 
+  /** Select one changed file's half; stable so the list's rows can skip unchanged work. */
+  const handleSelect = useCallback((file: ChangedFile, side: DiffSide): void => {
+    setSelection({ kind: 'file', file, side })
+  }, [])
+
   /**
    * Adopt the answer one list write gave, or report its refusal.
    *
@@ -2214,28 +2245,26 @@ export function GitView(props: {
               reader can stage from the same screen they commit from. There is no
               pane-level title and no switch; the two group headers are the
               pane's structure, and each carries its own count and bulk actions. */}
-          <div className="dsh-cg-list">
-            <ChangeList
-              t={t}
-              status={status}
-              loaded={loaded}
-              files={files}
-              selection={selection}
-              staging={staging}
-              discarding={discarding}
-              marking={markingPath}
-              markingAll={markingAll}
-              onSelect={(file, side) => setSelection({ kind: 'file', file, side })}
-              onToggleStage={handleStageToggle}
-              onDiscard={handleDiscard}
-              onMarkResolved={handleMarkResolvedRow}
-              onMarkAllResolved={markAllResolved}
-              onToggleFolderStage={handleStageFolder}
-              onDiscardFolder={handleDiscardFolder}
-              onStageAll={handleStageAll}
-              onDiscardAll={handleDiscardAll}
-            />
-          </div>
+          <ChangeList
+            t={t}
+            status={status}
+            loaded={loaded}
+            files={files}
+            selection={selection}
+            staging={staging}
+            discarding={discarding}
+            marking={markingPath}
+            markingAll={markingAll}
+            onSelect={handleSelect}
+            onToggleStage={handleStageToggle}
+            onDiscard={handleDiscard}
+            onMarkResolved={handleMarkResolvedRow}
+            onMarkAllResolved={markAllResolved}
+            onToggleFolderStage={handleStageFolder}
+            onDiscardFolder={handleDiscardFolder}
+            onStageAll={handleStageAll}
+            onDiscardAll={handleDiscardAll}
+          />
           <ResizeHandle {...split.handle} />
         </section>
 
@@ -5084,6 +5113,161 @@ function CommitBar(props: {
 }
 
 /**
+ * One changed-path row's place in the virtual list.
+ *
+ * The heights mirror the stylesheet's fixed row heights (imported from there),
+ * which is what lets the window be computed from scrollTop alone rather than by
+ * measuring every row in the browser.
+ */
+interface ChangeListRowBase {
+  readonly key: string
+  /** Offset from the top of the virtual list, including any preceding group gap. */
+  readonly top: number
+  readonly height: number
+  readonly side: DiffSide
+}
+
+interface ChangeGroupListRow extends ChangeListRowBase {
+  readonly kind: 'group'
+  readonly open: boolean
+  readonly count: number
+  readonly untracked: boolean
+}
+
+interface ChangeFolderListRow extends ChangeListRowBase {
+  readonly kind: 'folder'
+  readonly depth: number
+  readonly open: boolean
+  readonly count: number
+  readonly untracked: boolean
+  readonly folder: FileTreeFolder
+}
+
+interface ChangeFileListRow extends ChangeListRowBase {
+  readonly kind: 'file'
+  readonly depth: number
+  readonly file: ChangedFile
+}
+
+type ChangeListRow = ChangeGroupListRow | ChangeFolderListRow | ChangeFileListRow
+
+/** The flattened visible list and the height of its scroller content. */
+interface ChangeListLayout {
+  readonly rows: readonly ChangeListRow[]
+  readonly height: number
+}
+
+/** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
+const CHANGE_OVERSCAN_ROWS = 8
+
+/**
+ * Flatten the open groups and folders into fixed-height rows.
+ *
+ * Only rows that are open are returned: a closed group stops after its header,
+ * and a closed folder stops before its children. The row order
+ * stays the tree's — staged above unstaged, folders before files at every level
+ * — so virtualising the list changes nothing about what is on screen.
+ *
+ * @param visible - the paths of each half, in the order Git listed them.
+ * @param trees - the built folder tree of each half.
+ * @param closedSides - the halves whose children are folded away.
+ * @param collapsed - the folders whose children are folded away.
+ * @returns the rows with their offsets, and the total height.
+ */
+function buildChangeLayout(
+  visible: Readonly<Record<DiffSide, readonly ChangedFile[]>>,
+  trees: Readonly<Record<DiffSide, FileTreeFolder>>,
+  closedSides: ReadonlySet<DiffSide>,
+  collapsed: ReadonlySet<string>,
+): ChangeListLayout {
+  const rows: ChangeListRow[] = []
+  let offset = 0
+  let groups = 0
+
+  const pushFile = (side: DiffSide, file: ChangedFile, depth: number): void => {
+    rows.push({
+      key: `file:${rowKey(side, file.path)}`,
+      top: offset,
+      height: CHANGE_FILE_HEIGHT,
+      kind: 'file',
+      side,
+      depth,
+      file,
+    })
+    offset += CHANGE_FILE_HEIGHT
+  }
+
+  const pushFolder = (side: DiffSide, folder: FileTreeFolder, depth: number): void => {
+    const key = rowKey(side, folder.path)
+    const open = !collapsed.has(key)
+    rows.push({
+      key: `folder:${key}`,
+      top: offset,
+      height: CHANGE_FOLDER_HEIGHT,
+      kind: 'folder',
+      side,
+      depth,
+      open,
+      count: folder.count,
+      untracked: folder.untracked,
+      folder,
+    })
+    offset += CHANGE_FOLDER_HEIGHT
+    if (!open) return
+    for (const child of folder.folders) pushFolder(side, child, depth + 1)
+    for (const file of folder.files) pushFile(side, file, depth + 1)
+  }
+
+  for (const side of SIDES) {
+    const files = visible[side]
+    if (files.length === 0) continue
+    if (groups > 0) offset += CHANGE_GROUP_GAP
+    groups += 1
+    const open = !closedSides.has(side)
+    const tree = trees[side]
+    rows.push({
+      key: `group:${side}`,
+      top: offset,
+      height: CHANGE_GROUP_HEIGHT,
+      kind: 'group',
+      side,
+      open,
+      count: files.length,
+      untracked: tree.untracked,
+    })
+    offset += CHANGE_GROUP_HEIGHT
+    if (!open) continue
+    for (const folder of tree.folders) pushFolder(side, folder, 1)
+    for (const file of tree.files) pushFile(side, file, 1)
+  }
+
+  return { rows, height: offset }
+}
+
+/**
+ * Find the first row whose bottom edge is below `y`.
+ *
+ * Rows are sorted and their bottoms strictly increase, so the window can be
+ * found with a binary search instead of walking a repository's whole file list
+ * on every scroll frame.
+ *
+ * @param rows - the flattened rows.
+ * @param y - an offset from the top of the list.
+ * @returns the index of the first row at or below that point.
+ */
+function firstRowBelow(rows: readonly ChangeListRow[], y: number): number {
+  let low = 0
+  let high = rows.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    const row = rows[mid]
+    if (row.top + row.height > y) high = mid
+    else low = mid + 1
+  }
+  return low
+}
+
+/**
  * The changed-path pane: both halves, stacked.
  *
  * The index's rows come first, under `Staged changes`, then the worktree's under
@@ -5097,7 +5281,7 @@ function CommitBar(props: {
  * leaves the pane blank — the commit form is disabled at zero and the diff pane
  * is back at its empty hint, so there is nothing left to explain.
  *
- * Each half is a disclosure of its own (`ChangeGroup`): folding one away is how
+ * Each half is a disclosure of its own (`GroupHeader`): folding one away is how
  * the reader makes room for the other without the pane forgetting that it is
  * there. Within a half the paths are grouped by directory rather than listed
  * flat, so a run of files from one directory reads as one block and the
@@ -5112,6 +5296,11 @@ function CommitBar(props: {
  * status refreshes, which is why the closed sets live here rather than being
  * derived from the answer; one that disappears simply stops being drawn, and a
  * new one arrives open.
+ *
+ * The open rows are laid out by height and only those in the scrollport (plus a
+ * small overscan) are mounted. A repository with tens of thousands of changed
+ * files therefore costs the same to paint and to scroll as one with a screenful:
+ * the list never creates the buttons and tooltips for every changed path at once.
  *
  * @param props.t - the page's translate seat.
  * @param props.status - the current status answer.
@@ -5172,12 +5361,57 @@ function ChangeList(props: {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
 
   // Split once per status answer: a refresh rebuilds every tree, while a
-  // selection or an indentation change leaves them alone.
-  const visible = useMemo(() => ({
+  // selection or a fold leaves them alone.
+  const visible = useMemo<Readonly<Record<DiffSide, readonly ChangedFile[]>>>(() => ({
     conflict: files.filter(file => inList(file, 'conflict')),
     staged: files.filter(file => inList(file, 'staged')),
     unstaged: files.filter(file => inList(file, 'unstaged')),
   }), [files])
+
+  const trees = useMemo<Record<DiffSide, FileTreeFolder>>(() => ({
+    conflict: buildFileTree(visible.conflict),
+    staged: buildFileTree(visible.staged),
+    unstaged: buildFileTree(visible.unstaged),
+  }), [visible])
+
+  const layout = useMemo(
+    () => buildChangeLayout(visible, trees, closedSides, collapsed),
+    [visible, trees, closedSides, collapsed],
+  )
+
+  const scroller = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState({ top: 0, height: 0 })
+  const frame = useRef<number | null>(null)
+
+  const measure = useCallback((): void => {
+    const element = scroller.current
+    if (element === null) return
+    const next = { top: element.scrollTop, height: element.clientHeight }
+    setViewport(previous => (
+      previous.top === next.top && previous.height === next.height ? previous : next
+    ))
+  }, [])
+
+  const scheduleMeasure = useCallback((): void => {
+    if (frame.current !== null) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null
+      measure()
+    })
+  }, [measure])
+
+  useLayoutEffect(() => {
+    measure()
+    const element = scroller.current
+    if (element === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [measure])
+
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current)
+  }, [])
 
   const toggleSide = useCallback((side: DiffSide): void => {
     setClosedSides(previous => {
@@ -5197,92 +5431,97 @@ function ChangeList(props: {
     })
   }, [])
 
+  const rows = layout.rows
+  const scrollTop = Math.min(
+    Math.max(0, viewport.top),
+    Math.max(0, layout.height - viewport.height),
+  )
+  const first = firstRowBelow(rows, scrollTop)
+  const last = firstRowBelow(rows, scrollTop + viewport.height)
+  const visibleRows = rows.slice(
+    Math.max(0, first - CHANGE_OVERSCAN_ROWS),
+    Math.min(rows.length, last + CHANGE_OVERSCAN_ROWS),
+  )
+
+  let body: ReactNode
   // A failed read is stated by the error dialog; the pane keeps only the fact
   // that there is nothing to list, so the two do not say the same thing twice.
   if (status !== null && status.ok !== true) {
-    return <Note text={t(status.reason === 'no-repo' ? 'list.notRepo' : 'list.statusFailed')} />
+    body = <Note text={t(status.reason === 'no-repo' ? 'list.notRepo' : 'list.statusFailed')} />
+  } else if (!loaded && status === null) {
+    body = <Note text={t('list.loading')} />
+  } else {
+    body = (
+      <div className="dsh-cg-virtual" style={{ height: layout.height }}>
+        {visibleRows.map(row => (
+          <div
+            key={row.key}
+            className="dsh-cg-slot"
+            style={{ top: row.top, height: row.height }}
+          >
+            {row.kind === 'group'
+              ? (
+                <GroupHeader
+                  t={t}
+                  side={row.side}
+                  count={row.count}
+                  untracked={row.untracked}
+                  open={row.open}
+                  onToggle={toggleSide}
+                  staging={staging}
+                  discarding={discarding}
+                  marking={marking}
+                  markingAll={markingAll}
+                  onMarkAllResolved={onMarkAllResolved}
+                  onStageAll={onStageAll}
+                  onDiscardAll={onDiscardAll}
+                />
+              )
+              : row.kind === 'folder'
+                ? (
+                  <FolderRow
+                    t={t}
+                    side={row.side}
+                    folder={row.folder}
+                    depth={row.depth}
+                    open={row.open}
+                    onToggle={toggleFolder}
+                    staging={staging}
+                    discarding={discarding}
+                    marking={marking}
+                    onToggleFolderStage={onToggleFolderStage}
+                    onDiscardFolder={onDiscardFolder}
+                  />
+                )
+                : (
+                  <ChangeRow
+                    t={t}
+                    file={row.file}
+                    side={row.side}
+                    depth={row.depth}
+                    selection={selection}
+                    staging={staging}
+                    discarding={discarding}
+                    marking={marking}
+                    onSelect={onSelect}
+                    onToggleStage={onToggleStage}
+                    onDiscard={onDiscard}
+                    onMarkResolved={onMarkResolved}
+                  />
+                )}
+          </div>
+        ))}
+      </div>
+    )
   }
-  if (!loaded && status === null) return <Note text={t('list.loading')} />
 
   return (
-    <>
-      {SIDES.filter(side => visible[side].length > 0).map(side => (
-        <ChangeGroup
-          key={side}
-          t={t}
-          side={side}
-          files={visible[side]}
-          open={!closedSides.has(side)}
-          onToggle={() => toggleSide(side)}
-          collapsed={collapsed}
-          onToggleFolder={toggleFolder}
-          selection={selection}
-          staging={staging}
-          discarding={discarding}
-          marking={marking}
-          markingAll={markingAll}
-          onSelect={onSelect}
-          onToggleStage={onToggleStage}
-          onDiscard={onDiscard}
-          onMarkResolved={onMarkResolved}
-          onMarkAllResolved={onMarkAllResolved}
-          onToggleFolderStage={onToggleFolderStage}
-          onDiscardFolder={onDiscardFolder}
-          // The conflict list's bulk action is its own check rather than the
-          // index's `+`: every row in it is a file whose markers are gone, and
-          // staging them all is the same decision the rows' own checks make.
-          onStageAll={side === 'conflict' ? undefined : () => onStageAll(side)}
-          onDiscardAll={onDiscardAll}
-        />
-      ))}
-    </>
+    <div ref={scroller} className="dsh-cg-list" onScroll={scheduleMeasure}>
+      {body}
+    </div>
   )
 }
 
-/**
- * The header is the tree's root, styled and behaving like a folder row: the same
- * height, type, chevron, hover fill and trailing actions. Its children — the root
- * folders and the files that sit at the repository root — start one indentation
- * step in (`depth` 1), so the two groups and the trees under them read as one
- * tree rather than as two headings above two separate trees.
- *
- * The header is a disclosure button across the whole width — the row is the
- * target, not a chevron beside it — and it carries the half's count, so the
- * header and the rows under it always describe the same thing. Its trailing
- * actions are the row actions' own glyphs, standing for the whole half: the
- * index's offers `−` (unstage), the worktree's offers discard and `+`, and the
- * conflict list offers its rows' own check. They share the rows' reveal and are
- * siblings of the disclosure button, never children of it: a button inside a
- * button is invalid markup, and its clicks would bubble as a fold.
- *
- * A group action covers paths the reader cannot see as well as the ones on
- * screen — a closed folder or a folded group is still part of what `+` and `−`
- * mean. The Host re-reads the status inside its write queue, so the request
- * names no paths at all and the counts here are context rather than a list. The
- * conflict list's check is the exception that proves the rule: `git add` names
- * the files it resolves, so that one is sent one path at a time.
- *
- * @param props.t - the page's translate seat.
- * @param props.side - the half this group draws.
- * @param props.files - the paths in that half.
- * @param props.open - whether the group is unfolded.
- * @param props.onToggle - asks the page to fold or unfold the group.
- * @param props.collapsed - the folders the reader closed, keyed by `side:path`.
- * @param props.onToggleFolder - asks the page to flip one folder.
- * @param props.selection - the current selection, for the selected row's state.
- * @param props.staging - the row whose index write is in flight, as `side:path`.
- * @param props.discarding - the row whose discard is in flight, as `side:path`.
- * @param props.marking - the conflicted path whose resolution write is in flight.
- * @param props.onSelect - called with the file and the half the reader picked.
- * @param props.onToggleStage - moves one row's path in or out of the index.
- * @param props.onDiscard - opens the confirmation for one row's worktree change.
- * @param props.onMarkResolved - stages one conflicted path as resolved.
- * @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
- * @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
- * @param props.onStageAll - moves the whole half in or out of the index.
- * @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
- * @returns the group.
- */
 /**
  * One trailing row action: a glyph button with this page's own bubble.
  *
@@ -5331,141 +5570,119 @@ function RowAction(props: {
   )
 }
 
-function ChangeGroup(props: {
+/**
+ * The header is the tree's root, styled and behaving like a folder row: the same
+ * height, type, chevron, hover fill and trailing actions. Its children — the root
+ * folders and the files that sit at the repository root — start one indentation
+ * step in (`depth` 1), so the two groups and the trees under them read as one
+ * tree rather than as two headings above two separate trees.
+ *
+ * The header is a disclosure button across the whole width — the row is the
+ * target, not a chevron beside it — and it carries the half's count, so the
+ * header and the rows under it always describe the same thing. Its trailing
+ * actions are the row actions' own glyphs, standing for the whole half: the
+ * index's offers `−` (unstage), the worktree's offers discard and `+`, and the
+ * conflict list offers its rows' own check. They share the rows' reveal and are
+ * siblings of the disclosure button, never children of it: a button inside a
+ * button is invalid markup, and its clicks would bubble as a fold.
+ *
+ * A group action covers paths the reader cannot see as well as the ones on
+ * screen — a closed folder or a folded group is still part of what `+` and `−`
+ * mean. The Host re-reads the status inside its write queue, so the request
+ * names no paths at all and the counts here are context rather than a list. The
+ * conflict list's check is the exception that proves the rule: `git add` names
+ * the files it resolves, so that one is sent one path at a time.
+ *
+ * @param props.t - the page's translate seat.
+ * @param props.side - the half this group draws.
+ * @param props.count - how many paths the half holds.
+ * @param props.untracked - whether any path in the half is untracked.
+ * @param props.open - whether the group is unfolded.
+ * @param props.onToggle - asks the page to fold or unfold the group.
+ * @param props.staging - the row whose index write is in flight, as `side:path`.
+ * @param props.discarding - the row whose discard is in flight, as `side:path`.
+ * @param props.marking - the conflicted path whose resolution write is in flight.
+ * @param props.markingAll - whether every conflicted path is being marked at once.
+ * @param props.onMarkAllResolved - stages every conflicted path as resolved.
+ * @param props.onStageAll - moves the whole half in or out of the index.
+ * @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
+ * @returns the group header.
+ */
+function GroupHeader(props: {
   readonly t: Translate
   readonly side: DiffSide
-  readonly files: readonly ChangedFile[]
+  readonly count: number
+  readonly untracked: boolean
   readonly open: boolean
-  readonly onToggle: () => void
-  readonly collapsed: ReadonlySet<string>
-  readonly onToggleFolder: (key: string) => void
-  readonly selection: Selection | null
+  readonly onToggle: (side: DiffSide) => void
   readonly staging: string | null
   readonly discarding: string | null
   readonly marking: string | null
-  /** Whether every conflicted path is being marked resolved at once. */
   readonly markingAll: boolean
-  readonly onSelect: (file: ChangedFile, side: DiffSide) => void
-  readonly onToggleStage: (file: ChangedFile, side: DiffSide) => void
-  readonly onDiscard: (file: ChangedFile) => void
-  readonly onMarkResolved: (file: ChangedFile) => void
-  /** Marks every path in this group resolved; the conflict list's own bulk action. */
   readonly onMarkAllResolved: () => void
-  readonly onToggleFolderStage: (path: string, side: DiffSide) => void
-  readonly onDiscardFolder: (path: string, count: number, untracked: boolean) => void
-  /** Absent for the conflict list, whose bulk action is its own check. */
-  readonly onStageAll?: () => void
+  readonly onStageAll: (side: StageableSide) => void
   readonly onDiscardAll: (count: number, untracked: boolean) => void
 }): ReactElement {
   const {
-    t, side, files, open, onToggle, collapsed, onToggleFolder, selection, staging, discarding,
-    onSelect, onToggleStage, onDiscard, marking, markingAll, onMarkResolved, onMarkAllResolved,
-    onToggleFolderStage, onDiscardFolder, onStageAll, onDiscardAll,
+    t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll,
+    onMarkAllResolved, onStageAll, onDiscardAll,
   } = props
 
-  const tree = useMemo(() => buildFileTree(files), [files])
-  const count = files.length
-  const untracked = files.some(file => file.untracked)
   const actionsBusy = staging !== null || discarding !== null || marking !== null
   const stageBusy = staging === groupKey(side)
   const discardBusy = discarding === groupKey('unstaged')
   // The trailing slot's width comes from this attribute, so a group with no
   // action must say so rather than draw an empty one that reserves the space.
   const actions = side === 'unstaged' ? 'both' : 'stage'
+  const stageable: StageableSide | null = side === 'conflict' ? null : side
 
   return (
-    <section className="dsh-cg-group">
-      <div className="dsh-cg-group-head" data-actions={actions}>
-        <button
-          type="button"
-          className="dsh-cg-group-toggle"
-          aria-expanded={open}
-          onClick={onToggle}
-        >
-          <span className="dsh-cg-group-chevron" aria-hidden="true"><IconArrowRight /></span>
-          <span className="dsh-cg-group-label">{headText(t(GROUP_KEY[side]), count)}</span>
-        </button>
-        <span className="dsh-cg-row-actions">
-          {side === 'conflict'
-            ? (
-              <RowAction
-                label={t('stage.markAllResolved')}
-                busy={markingAll}
-                disabled={count === 0 || actionsBusy}
-                onClick={onMarkAllResolved}
-                icon={<IconCheck />}
-              />
-            )
-            : null}
-          {side === 'unstaged'
-            ? (
-              <RowAction
-                label={t('stage.discardAll')}
-                busy={discardBusy}
-                disabled={count === 0 || actionsBusy}
-                onClick={() => onDiscardAll(count, untracked)}
-                icon={<IconDiscard />}
-              />
-            )
-            : null}
-          {onStageAll === undefined
-            ? null
-            : (
-              <RowAction
-                label={t(side === 'staged' ? 'stage.unstageAll' : 'stage.stageAll')}
-                busy={stageBusy}
-                disabled={count === 0 || actionsBusy}
-                onClick={onStageAll}
-                icon={side === 'staged' ? <IconMinus /> : <IconPlus />}
-              />
-            )}
-        </span>
-      </div>
-      {open
-        ? (
-          <>
-            {tree.folders.map(folder => (
-              <FolderBranch
-                key={folder.path}
-                t={t}
-                folder={folder}
-                side={side}
-                depth={1}
-                collapsed={collapsed}
-                onToggle={onToggleFolder}
-                selection={selection}
-                staging={staging}
-                discarding={discarding}
-                marking={marking}
-                onSelect={onSelect}
-                onToggleStage={onToggleStage}
-                onDiscard={onDiscard}
-                onMarkResolved={onMarkResolved}
-                onToggleFolderStage={onToggleFolderStage}
-                onDiscardFolder={onDiscardFolder}
-              />
-            ))}
-            {tree.files.map(file => (
-              <ChangeRow
-                key={file.path}
-                t={t}
-                file={file}
-                side={side}
-                depth={1}
-                selection={selection}
-                staging={staging}
-                discarding={discarding}
-                marking={marking}
-                onSelect={onSelect}
-                onToggleStage={onToggleStage}
-                onDiscard={onDiscard}
-                onMarkResolved={onMarkResolved}
-              />
-            ))}
-          </>
-        )
-        : null}
-    </section>
+    <div className="dsh-cg-group-head" data-actions={actions}>
+      <button
+        type="button"
+        className="dsh-cg-group-toggle"
+        aria-expanded={open}
+        onClick={() => onToggle(side)}
+      >
+        <span className="dsh-cg-group-chevron" aria-hidden="true"><IconArrowRight /></span>
+        <span className="dsh-cg-group-label">{headText(t(GROUP_KEY[side]), count)}</span>
+      </button>
+      <span className="dsh-cg-row-actions">
+        {side === 'conflict'
+          ? (
+            <RowAction
+              label={t('stage.markAllResolved')}
+              busy={markingAll}
+              disabled={count === 0 || actionsBusy}
+              onClick={onMarkAllResolved}
+              icon={<IconCheck />}
+            />
+          )
+          : null}
+        {side === 'unstaged'
+          ? (
+            <RowAction
+              label={t('stage.discardAll')}
+              busy={discardBusy}
+              disabled={count === 0 || actionsBusy}
+              onClick={() => onDiscardAll(count, untracked)}
+              icon={<IconDiscard />}
+            />
+          )
+          : null}
+        {stageable === null
+          ? null
+          : (
+            <RowAction
+              label={t(stageable === 'staged' ? 'stage.unstageAll' : 'stage.stageAll')}
+              busy={stageBusy}
+              disabled={count === 0 || actionsBusy}
+              onClick={() => onStageAll(stageable)}
+              icon={stageable === 'staged' ? <IconMinus /> : <IconPlus />}
+            />
+          )}
+      </span>
+    </div>
   )
 }
 
@@ -5477,198 +5694,117 @@ const GROUP_KEY: Readonly<Record<DiffSide, MessageKey>> = {
 }
 
 /**
- * Every changed file under one folder row: its own files and every descendant's.
+ * One folder row of the flattened tree.
  *
- * The tree folds chains and collapses subtrees, but a folder action stands for
- * the folder itself, not for the rows currently visible: a closed folder's
- * files are still under it, and the confirmation's count has to say so.
- *
- * @param folder - the folder row whose subtree is collected.
- * @returns the changed files in that subtree, in tree order.
- */
-function filesUnderFolder(folder: FileTreeFolder): readonly ChangedFile[] {
-  const files: ChangedFile[] = [...folder.files]
-  for (const child of folder.folders) files.push(...filesUnderFolder(child))
-  return files
-}
-
-/**
- * One folder row and, while it is open, everything under it.
- *
- * The whole row is the disclosure control rather than a chevron the row merely
- * sits beside: the row is the target a reader aims at, and `aria-expanded` is
- * the state a screen reader announces either way. The row's own path is its
- * tooltip: the row folds a single-child chain into `types / client`, and the
- * tooltip is where the path Git knows is spelled in full. The row draws no
- * count, and its accessible name carries none either: the tree reads as paths,
+ * The row itself is the disclosure control rather than a chevron it merely sits
+ * beside: the row is the target a reader aims at, and `aria-expanded` is the
+ * state a screen reader announces either way. Its own path is the tooltip, where
+ * a folded chain such as `types / client` is spelled in full. The row draws no
+ * count and its accessible name carries none either: the tree reads as paths,
  * not as a column of totals.
  *
- * The segments of a folded chain are drawn with the slashes between them, the
- * separators one step quieter than the names so the row still reads as one
- * directory rather than as a sentence about two.
- *
- * The tree is drawn as a flat run of rows indented by `depth` rather than as
- * nested lists: the pane is a scroller whose rows are full-width buttons, so a
- * level costs an indent and nothing needs a list's margins or markers, while a
- * collapsed folder simply draws no descendants.
- *
  * The folder row carries the same trailing actions as a file row, but they stand
- * for every changed path under it, closed children included. The page sends the
- * directory alone; the Host re-reads the status inside its write queue, so a
- * folder with thousands of files never has to be enumerated across a request.
+ * for every changed path under it, closed children included. The count and the
+ * untracked flag were folded into the tree once when it was built, so opening a
+ * folder costs no walk over its descendants. The page sends the directory alone;
+ * the Host re-reads the status inside its write queue, so a folder with thousands
+ * of files never has to be enumerated across a request.
  *
  * @param props.t - the page's translate seat.
- * @param props.folder - the folder to draw, with its children.
+ * @param props.folder - the folder to draw, with its subtree totals.
  * @param props.side - the list this folder is drawn under, which decides each
  *   file's side.
  * @param props.depth - the folder's level in the tree; a group's children start
  *   at 1.
- * @param props.collapsed - the folders the reader closed, keyed by `side:path`.
- * @param props.onToggle - asks the page to flip the folder named by that key.
- * @param props.selection - the current selection, for the selected row's state.
+ * @param props.open - whether the folder's children are shown.
+ * @param props.onToggle - asks the page to flip the folder keyed by `side:path`.
  * @param props.staging - the row whose index write is in flight, as `side:path`.
  * @param props.discarding - the row whose discard is in flight, as `side:path`.
  * @param props.marking - the conflicted path whose resolution write is in flight.
- * @param props.onSelect - called with the file and the half the reader picked.
- * @param props.onToggleStage - moves one row's path in or out of the index.
- * @param props.onDiscard - opens the confirmation for one row's worktree change.
- * @param props.onMarkResolved - stages one conflicted path as resolved.
  * @param props.onToggleFolderStage - moves every path under this folder in or out of the index.
  * @param props.onDiscardFolder - opens the confirmation for every worktree change under this folder.
- * @returns the folder row, and its open children.
+ * @returns the folder row.
  */
-function FolderBranch(props: {
+function FolderRow(props: {
   readonly t: Translate
   readonly folder: FileTreeFolder
   readonly side: DiffSide
   readonly depth: number
-  readonly collapsed: ReadonlySet<string>
-  readonly onToggle: (path: string) => void
-  readonly selection: Selection | null
+  readonly open: boolean
+  readonly onToggle: (key: string) => void
   readonly staging: string | null
   readonly discarding: string | null
   readonly marking: string | null
-  readonly onSelect: (file: ChangedFile, side: DiffSide) => void
-  readonly onToggleStage: (file: ChangedFile, side: DiffSide) => void
-  readonly onDiscard: (file: ChangedFile) => void
-  readonly onMarkResolved: (file: ChangedFile) => void
   readonly onToggleFolderStage: (path: string, side: DiffSide) => void
   readonly onDiscardFolder: (path: string, count: number, untracked: boolean) => void
 }): ReactElement {
   const {
-    t, folder, side, depth, collapsed, onToggle, selection, staging, discarding, marking, onSelect,
-    onToggleStage, onDiscard, onMarkResolved, onToggleFolderStage, onDiscardFolder,
+    t, folder, side, depth, open, onToggle, staging, discarding, marking,
+    onToggleFolderStage, onDiscardFolder,
   } = props
   const key = rowKey(side, folder.path)
-  const open = !collapsed.has(key)
-  const files = filesUnderFolder(folder)
-  const stageBusy = staging === rowKey(side, folder.path)
+  const stageBusy = staging === key
   const discardBusy = discarding === rowKey('unstaged', folder.path)
   const actionsBusy = staging !== null || discarding !== null || marking !== null
-  const untracked = files.some(file => file.untracked)
   const actions = side === 'conflict' ? 'mark' : side === 'unstaged' ? 'both' : 'stage'
 
   return (
-    <>
-      <div className="dsh-cg-folder-wrap" data-actions={actions} style={treeDepth(depth)}>
-        <Tooltip
-          label={folder.path}
-          side="right"
-          delayMs={TOOLTIP_DELAY_MS}
-          portal
-          maxWidth={TOOLTIP_MAX_WIDTH}
+    <div className="dsh-cg-folder-wrap" data-actions={actions} style={treeDepth(depth)}>
+      <Tooltip
+        label={folder.path}
+        side="right"
+        delayMs={TOOLTIP_DELAY_MS}
+        portal
+        maxWidth={TOOLTIP_MAX_WIDTH}
+      >
+        <button
+          type="button"
+          className="dsh-cg-folder"
+          aria-expanded={open}
+          aria-label={t('tree.folderLabel', { name: folder.name })}
+          onClick={() => onToggle(key)}
         >
-          <button
-            type="button"
-            className="dsh-cg-folder"
-            aria-expanded={open}
-            aria-label={t('tree.folderLabel', { name: folder.name })}
-            onClick={() => onToggle(key)}
-          >
-            <span className="dsh-cg-folder-chevron"><IconArrowRight /></span>
-            <span className="dsh-cg-folder-name">
-              {folder.segments.map((segment, index) => (
-                <Fragment key={`${index}:${segment}`}>
-                  {index === 0 ? null : <span className="dsh-cg-folder-sep">/</span>}
-                  {segment}
-                </Fragment>
-              ))}
-            </span>
-          </button>
-        </Tooltip>
-        {side === 'conflict'
-          ? null
-          : (
-            <span className="dsh-cg-row-actions">
-              {side === 'unstaged'
-                ? (
-                  <RowAction
-                    label={t('stage.discard')}
-                    ariaLabel={t('stage.discardFolder', { path: folder.path })}
-                    busy={discardBusy}
-                    disabled={actionsBusy}
-                    onClick={() => onDiscardFolder(folder.path, files.length, untracked)}
-                    icon={<IconDiscard />}
-                  />
-                )
-                : null}
-              <RowAction
-                label={t(side === 'staged' ? 'stage.unstage' : 'stage.stage')}
-                ariaLabel={t(
-                  side === 'staged' ? 'stage.unstageFolder' : 'stage.stageFolder',
-                  { path: folder.path },
-                )}
-                busy={stageBusy}
-                disabled={actionsBusy}
-                onClick={() => onToggleFolderStage(folder.path, side)}
-                icon={side === 'staged' ? <IconMinus /> : <IconPlus />}
-              />
-            </span>
-          )}
-      </div>
-      {open ? (
-        <>
-          {folder.folders.map(child => (
-            <FolderBranch
-              key={child.path}
-              t={t}
-              folder={child}
-              side={side}
-              depth={depth + 1}
-              collapsed={collapsed}
-              onToggle={onToggle}
-              selection={selection}
-              staging={staging}
-              discarding={discarding}
-              marking={marking}
-              onSelect={onSelect}
-              onToggleStage={onToggleStage}
-              onDiscard={onDiscard}
-              onMarkResolved={onMarkResolved}
-              onToggleFolderStage={onToggleFolderStage}
-              onDiscardFolder={onDiscardFolder}
+          <span className="dsh-cg-folder-chevron"><IconArrowRight /></span>
+          <span className="dsh-cg-folder-name">
+            {folder.segments.map((segment, index) => (
+              <Fragment key={`${index}:${segment}`}>
+                {index === 0 ? null : <span className="dsh-cg-folder-sep">/</span>}
+                {segment}
+              </Fragment>
+            ))}
+          </span>
+        </button>
+      </Tooltip>
+      {side === 'conflict'
+        ? null
+        : (
+          <span className="dsh-cg-row-actions">
+            {side === 'unstaged'
+              ? (
+                <RowAction
+                  label={t('stage.discard')}
+                  ariaLabel={t('stage.discardFolder', { path: folder.path })}
+                  busy={discardBusy}
+                  disabled={actionsBusy}
+                  onClick={() => onDiscardFolder(folder.path, folder.count, folder.untracked)}
+                  icon={<IconDiscard />}
+                />
+              )
+              : null}
+            <RowAction
+              label={t(side === 'staged' ? 'stage.unstage' : 'stage.stage')}
+              ariaLabel={t(
+                side === 'staged' ? 'stage.unstageFolder' : 'stage.stageFolder',
+                { path: folder.path },
+              )}
+              busy={stageBusy}
+              disabled={actionsBusy}
+              onClick={() => onToggleFolderStage(folder.path, side)}
+              icon={side === 'staged' ? <IconMinus /> : <IconPlus />}
             />
-          ))}
-          {folder.files.map(file => (
-            <ChangeRow
-              key={file.path}
-              t={t}
-              file={file}
-              side={side}
-              depth={depth + 1}
-              selection={selection}
-              staging={staging}
-              discarding={discarding}
-              marking={marking}
-              onSelect={onSelect}
-              onToggleStage={onToggleStage}
-              onDiscard={onDiscard}
-              onMarkResolved={onMarkResolved}
-            />
-          ))}
-        </>
-      ) : null}
-    </>
+          </span>
+        )}
+    </div>
   )
 }
 
