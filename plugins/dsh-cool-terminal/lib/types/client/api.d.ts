@@ -25,6 +25,9 @@ export interface ActionResult {
     readonly ok: boolean;
     readonly delivered?: boolean;
     readonly targetPgid?: number;
+    readonly resized?: boolean;
+    readonly cols?: number;
+    readonly rows?: number;
     readonly error?: string;
 }
 /** Ask which workdir the Host would use for this session. */
@@ -53,6 +56,8 @@ export declare function fetchContext(sessionId?: string): Promise<ContextResult>
 export declare function openTerminal(sessionId: string | undefined, workspaceId: string | undefined, cols: number, rows: number, consoleId: string, startup?: string): Promise<OpenResult>;
 /** Deliver keystrokes exactly as typed (no implicit newline conversion). */
 export declare function sendInput(terminalId: string, data: string): Promise<ActionResult>;
+/** Resize a live terminal's PTY to the browser's current fitted grid. */
+export declare function resizeTerminal(terminalId: string, cols: number, rows: number): Promise<ActionResult>;
 /** Signal the terminal's foreground process group, e.g. `SIGINT` for Ctrl+C. */
 export declare function sendSignal(terminalId: string, signal: string): Promise<ActionResult>;
 /** Terminate a console's whole process session. */

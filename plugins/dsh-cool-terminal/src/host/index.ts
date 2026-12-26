@@ -32,6 +32,7 @@ export const ROUTES = {
   open: '/dsh-cool-terminal/api/open',
   stream: '/dsh-cool-terminal/api/stream',
   input: '/dsh-cool-terminal/api/input',
+  resize: '/dsh-cool-terminal/api/resize',
   signal: '/dsh-cool-terminal/api/signal',
   close: '/dsh-cool-terminal/api/close',
 } as const
@@ -163,6 +164,8 @@ interface PtySession {
   exited: { exitCode: number | null; signal: string | null; reason?: string } | null
   /** Serializes writes so keystrokes keep their order across HTTP requests. */
   writes: Promise<void>
+  /** Serializes PTY resizes so an older geometry cannot land last. */
+  resizes: Promise<void>
   keepalive: NodeJS.Timeout | undefined
   reap: NodeJS.Timeout | undefined
   /**
@@ -818,11 +821,12 @@ class PtyRegistry {
         // shell alone.
         if (hasGeometry(body)) {
           const { cols, rows } = geometryOf(body)
-          if ((cols !== existing.cols || rows !== existing.rows)
-            && typeof existing.handle.resize === 'function') {
-            existing.cols = cols
-            existing.rows = rows
-            void existing.handle.resize(cols, rows).catch(() => undefined)
+          if (cols !== existing.cols || rows !== existing.rows) {
+            try {
+              await this.resize(existing, cols, rows)
+            } catch {
+              /* a failed reattach resize is not fatal to the shell */
+            }
           }
         }
         return { session: existing }
@@ -842,6 +846,26 @@ class PtyRegistry {
       void allocation.then(settle, settle)
     }
     return allocation
+  }
+
+  /**
+   * Resize one live terminal to the browser's latest measurement.
+   *
+   * Calls are chained so overlapping browser resizes reach the PTY in order;
+   * the session's remembered geometry changes only after the resize succeeds.
+   */
+  resize(session: PtySession, cols: number, rows: number): Promise<boolean> {
+    const apply = async (): Promise<boolean> => {
+      if (session.exited !== null || typeof session.handle.resize !== 'function') return false
+      if (cols === session.cols && rows === session.rows) return true
+      await session.handle.resize(cols, rows)
+      session.cols = cols
+      session.rows = rows
+      return true
+    }
+    const result = session.resizes.then(apply, apply)
+    session.resizes = result.then(() => undefined, () => undefined)
+    return result
   }
 
   private async spawn(body: OpenBody, key: string): Promise<OpenOutcome> {
@@ -919,6 +943,7 @@ class PtyRegistry {
       clients: new Set(),
       exited: null,
       writes: Promise.resolve(),
+      resizes: Promise.resolve(),
       keepalive: undefined,
       reap: undefined,
       fgOpen: null,
@@ -1224,6 +1249,34 @@ async function handleInput(registry: PtyRegistry, req: any, res: any): Promise<v
   })
 }
 
+/** Resize a live terminal's PTY after its browser pane changed size. */
+async function handleResize(registry: PtyRegistry, req: any, res: any): Promise<void> {
+  if (!methodAllowed(req, res, ['POST'])) return
+  let body: Record<string, unknown>
+  try {
+    body = await readBody(req)
+  } catch (error) {
+    sendJson(res, 400, { ok: false, error: messageOf(error) })
+    return
+  }
+  if (!hasGeometry(body)) {
+    sendJson(res, 400, { ok: false, error: 'terminal geometry is required' })
+    return
+  }
+  const session = registry.get(body.terminalId)
+  if (session === undefined) {
+    sendJson(res, 404, { ok: false, error: 'unknown terminal' })
+    return
+  }
+  const { cols, rows } = geometryOf(body)
+  try {
+    const resized = await registry.resize(session, cols, rows)
+    sendJson(res, 200, { ok: true, resized, cols, rows })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, error: messageOf(error) })
+  }
+}
+
 /** Signal the foreground process group (Ctrl+C from the toolbar). */
 async function handleSignal(registry: PtyRegistry, req: any, res: any): Promise<void> {
   await mutateSession(registry, req, res, async (session, body) => {
@@ -1301,6 +1354,7 @@ export function apply(ctx: any): void {
       route(ROUTES.open, (req, res) => handleOpen(registry, req, res)),
       route(ROUTES.stream, (req, res) => handleStream(registry, req, res)),
       route(ROUTES.input, (req, res) => handleInput(registry, req, res)),
+      route(ROUTES.resize, (req, res) => handleResize(registry, req, res)),
       route(ROUTES.signal, (req, res) => handleSignal(registry, req, res)),
       route(ROUTES.close, (req, res) => handleClose(registry, req, res)),
     ]

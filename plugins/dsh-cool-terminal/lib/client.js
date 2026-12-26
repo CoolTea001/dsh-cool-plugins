@@ -14563,6 +14563,14 @@ window.__ModuleLoader__.load({
 				data
 			});
 		}
+		/** Resize a live terminal's PTY to the browser's current fitted grid. */
+		function resizeTerminal(terminalId, cols, rows) {
+			return postJson("/resize", {
+				terminalId,
+				cols,
+				rows
+			});
+		}
 		/** Terminate a console's whole process session. */
 		function closeTerminal(terminalId) {
 			return postJson("/close", { terminalId });
@@ -15780,9 +15788,10 @@ window.__ModuleLoader__.load({
 		* The bytes that replace the current line with `body` — and the resulting
 		* model. No newline: the filled command waits at the prompt for the user.
 		*
-		* End puts the caret at the line end across the shells' line editors,
+		* End puts a mid-line caret at the line end across the shells' line editors,
 		* including PSReadLine's default Windows edit mode; Ctrl+E would be inserted
-		* literally there instead of moving the caret. Then one Backspace per modeled
+		* literally there instead of moving the caret. At the end no key is needed,
+		* so the common fill sends no escape sequence. Then one Backspace per modeled
 		* character erases the line. Extra backspaces past the start of the editable
 		* buffer are no-ops in a line editor — they cannot eat the prompt — so a model
 		* one keystroke ahead of an in-flight echo still erases exactly the line
@@ -15793,7 +15802,26 @@ window.__ModuleLoader__.load({
 		*/
 		function fillLine(line, body) {
 			return {
-				forward: END_KEY + byte(127).repeat(line.text.length) + body,
+				forward: (line.cursor === line.text.length ? "" : END_KEY) + byte(127).repeat(line.text.length) + body,
+				line: {
+					...line,
+					text: body,
+					cursor: body.length,
+					trusted: true
+				}
+			};
+		}
+		/**
+		* Replace a cmd.exe command line during managed history recall.
+		*
+		* cmd.exe can echo xterm's End sequence (`ESC[F`) literally instead of moving
+		* the caret. A caret already at the end is therefore restored using only
+		* Backspaces; from the middle, Ctrl+C abandons the line and the recalled text
+		* starts at the fresh prompt. No escape sequence is sent in either case.
+		*/
+		function fillCmdLine(line, body) {
+			return {
+				forward: line.cursor === line.text.length ? byte(127).repeat(line.text.length) + body : byte(3) + body,
 				line: {
 					...line,
 					text: body,
@@ -16309,6 +16337,8 @@ window.__ModuleLoader__.load({
 		const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigator.platform);
 		/** Stop retrying a severed stream after this many consecutive failures. */
 		const MAX_STREAM_ERRORS = 3;
+		/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
+		const RESIZE_SETTLE_MS = 80;
 		/**
 		* A payload bound for the PTY that submits a line.
 		*
@@ -16654,6 +16684,38 @@ window.__ModuleLoader__.load({
 			function bumpView() {
 				viewContext?.bump();
 			}
+			/** Send the runtime's current fitted grid to the Host after resizing settles. */
+			function scheduleResize(runtime) {
+				if (runtime.resizeTimer !== void 0) window.clearTimeout(runtime.resizeTimer);
+				runtime.resizeTimer = window.setTimeout(() => {
+					runtime.resizeTimer = void 0;
+					const terminalId = runtime.terminalId;
+					if (terminalId === void 0) return;
+					resizeTerminal(terminalId, runtime.term.cols, runtime.term.rows);
+				}, RESIZE_SETTLE_MS);
+			}
+			/** Refit one visible screen after its pane changed size. */
+			function fitRuntime(runtime) {
+				const element = runtime.element;
+				if (element === void 0 || element.clientWidth === 0 || element.clientHeight === 0) return;
+				const cols = runtime.term.cols;
+				const rows = runtime.term.rows;
+				try {
+					runtime.fit.fit();
+				} catch {
+					return;
+				}
+				if (runtime.term.cols === cols && runtime.term.rows === rows) return;
+				writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows);
+				if (runtime.terminalId !== void 0) scheduleResize(runtime);
+			}
+			/** Watch whichever screen element currently hosts this runtime's xterm. */
+			function observeScreen(runtime, element) {
+				if (typeof ResizeObserver === "undefined") return;
+				if (runtime.resizeObserver === void 0) runtime.resizeObserver = new ResizeObserver(() => fitRuntime(runtime));
+				runtime.resizeObserver.disconnect();
+				runtime.resizeObserver.observe(element);
+			}
 			/**
 			* Dismiss one console's completion popup and repaint it away.
 			*
@@ -16715,6 +16777,8 @@ window.__ModuleLoader__.load({
 					detail: "",
 					opening: false,
 					writes: Promise.resolve(),
+					resizeObserver: void 0,
+					resizeTimer: void 0,
 					errors: 0,
 					completion: emptySession(),
 					shell: "",
@@ -16745,7 +16809,7 @@ window.__ModuleLoader__.load({
 										context.publish(completionView(id, runtime.completion, screen));
 										return;
 									}
-									const filled = fillLine(line, move.text);
+									const filled = fillCmdLine(line, move.text);
 									runtime.completion = {
 										line: filled.line,
 										popup: null
@@ -16787,6 +16851,10 @@ window.__ModuleLoader__.load({
 			/** Close the PTY and dispose the xterm instance behind one console. */
 			function disposeRuntime(runtime) {
 				if (runtime.terminalId !== void 0) closeTerminal(runtime.terminalId);
+				if (runtime.resizeTimer !== void 0) window.clearTimeout(runtime.resizeTimer);
+				runtime.resizeTimer = void 0;
+				runtime.resizeObserver?.disconnect();
+				runtime.resizeObserver = void 0;
 				detachStream(runtime);
 				runtime.term.dispose();
 			}
@@ -16876,8 +16944,10 @@ window.__ModuleLoader__.load({
 					try {
 						runtime.fit.fit();
 					} catch {}
-					writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows);
-					const result = await openTerminal(sessionId, group.kind === "workspace" ? group.key : void 0, runtime.term.cols, runtime.term.rows, runtime.id, startup);
+					const cols = runtime.term.cols;
+					const rows = runtime.term.rows;
+					writeGeometry(runtime.id, cols, rows);
+					const result = await openTerminal(sessionId, group.kind === "workspace" ? group.key : void 0, cols, rows, runtime.id, startup);
 					if (result.terminalId === void 0 || result.terminalId === "") {
 						const detail = result.error ?? t("terminal.unknown");
 						setStatus(runtime, "failed", detail);
@@ -16887,6 +16957,7 @@ window.__ModuleLoader__.load({
 					}
 					runtime.terminalId = result.terminalId;
 					if (typeof result.shell === "string") runtime.shell = result.shell;
+					if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime);
 					setStatus(runtime, "live");
 					attachStream(runtime);
 					bumpView();
@@ -17120,6 +17191,7 @@ window.__ModuleLoader__.load({
 							created.term.open(element);
 							created.element = element;
 							runtimes.set(id, created);
+							observeScreen(created, element);
 							continue;
 						}
 						if (runtime.term.textarea !== void 0) runtime.term.textarea.setAttribute("aria-label", inputLabel);
@@ -17128,6 +17200,7 @@ window.__ModuleLoader__.load({
 						if (own !== void 0 && own !== null) element.appendChild(own);
 						runtime.element = element;
 						runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1));
+						observeScreen(runtime, element);
 					}
 				});
 				const activeId = active?.id;

@@ -110,6 +110,7 @@ const ROUTES = {
 	open: "/dsh-cool-terminal/api/open",
 	stream: "/dsh-cool-terminal/api/stream",
 	input: "/dsh-cool-terminal/api/input",
+	resize: "/dsh-cool-terminal/api/resize",
 	signal: "/dsh-cool-terminal/api/signal",
 	close: "/dsh-cool-terminal/api/close"
 };
@@ -737,11 +738,9 @@ var PtyRegistry = class {
 			if (existing !== void 0) {
 				if (hasGeometry(body)) {
 					const { cols, rows } = geometryOf(body);
-					if ((cols !== existing.cols || rows !== existing.rows) && typeof existing.handle.resize === "function") {
-						existing.cols = cols;
-						existing.rows = rows;
-						existing.handle.resize(cols, rows).catch(() => void 0);
-					}
+					if (cols !== existing.cols || rows !== existing.rows) try {
+						await this.resize(existing, cols, rows);
+					} catch {}
 				}
 				return { session: existing };
 			}
@@ -757,6 +756,25 @@ var PtyRegistry = class {
 			allocation.then(settle, settle);
 		}
 		return allocation;
+	}
+	/**
+	* Resize one live terminal to the browser's latest measurement.
+	*
+	* Calls are chained so overlapping browser resizes reach the PTY in order;
+	* the session's remembered geometry changes only after the resize succeeds.
+	*/
+	resize(session, cols, rows) {
+		const apply = async () => {
+			if (session.exited !== null || typeof session.handle.resize !== "function") return false;
+			if (cols === session.cols && rows === session.rows) return true;
+			await session.handle.resize(cols, rows);
+			session.cols = cols;
+			session.rows = rows;
+			return true;
+		};
+		const result = session.resizes.then(apply, apply);
+		session.resizes = result.then(() => void 0, () => void 0);
+		return result;
 	}
 	async spawn(body, key) {
 		const subprocess = this.ctx.get("subprocess");
@@ -811,6 +829,7 @@ var PtyRegistry = class {
 			clients: /* @__PURE__ */ new Set(),
 			exited: null,
 			writes: Promise.resolve(),
+			resizes: Promise.resolve(),
 			keepalive: void 0,
 			reap: void 0,
 			fgOpen: null,
@@ -1084,6 +1103,49 @@ async function handleInput(registry, req, res) {
 		return { ok: true };
 	});
 }
+/** Resize a live terminal's PTY after its browser pane changed size. */
+async function handleResize(registry, req, res) {
+	if (!methodAllowed(req, res, ["POST"])) return;
+	let body;
+	try {
+		body = await readBody(req);
+	} catch (error) {
+		sendJson(res, 400, {
+			ok: false,
+			error: messageOf(error)
+		});
+		return;
+	}
+	if (!hasGeometry(body)) {
+		sendJson(res, 400, {
+			ok: false,
+			error: "terminal geometry is required"
+		});
+		return;
+	}
+	const session = registry.get(body.terminalId);
+	if (session === void 0) {
+		sendJson(res, 404, {
+			ok: false,
+			error: "unknown terminal"
+		});
+		return;
+	}
+	const { cols, rows } = geometryOf(body);
+	try {
+		sendJson(res, 200, {
+			ok: true,
+			resized: await registry.resize(session, cols, rows),
+			cols,
+			rows
+		});
+	} catch (error) {
+		sendJson(res, 500, {
+			ok: false,
+			error: messageOf(error)
+		});
+	}
+}
 /** Signal the foreground process group (Ctrl+C from the toolbar). */
 async function handleSignal(registry, req, res) {
 	await mutateSession(registry, req, res, async (session, body) => {
@@ -1172,6 +1234,7 @@ function apply(ctx) {
 			route(ROUTES.open, (req, res) => handleOpen(registry, req, res)),
 			route(ROUTES.stream, (req, res) => handleStream(registry, req, res)),
 			route(ROUTES.input, (req, res) => handleInput(registry, req, res)),
+			route(ROUTES.resize, (req, res) => handleResize(registry, req, res)),
 			route(ROUTES.signal, (req, res) => handleSignal(registry, req, res)),
 			route(ROUTES.close, (req, res) => handleClose(registry, req, res))
 		];

@@ -30,6 +30,9 @@ export interface ActionResult {
   readonly ok: boolean
   readonly delivered?: boolean
   readonly targetPgid?: number
+  readonly resized?: boolean
+  readonly cols?: number
+  readonly rows?: number
   readonly error?: string
 }
 
@@ -91,6 +94,11 @@ export function openTerminal(
 /** Deliver keystrokes exactly as typed (no implicit newline conversion). */
 export function sendInput(terminalId: string, data: string): Promise<ActionResult> {
   return postJson('/input', { terminalId, data })
+}
+
+/** Resize a live terminal's PTY to the browser's current fitted grid. */
+export function resizeTerminal(terminalId: string, cols: number, rows: number): Promise<ActionResult> {
+  return postJson('/resize', { terminalId, cols, rows })
 }
 
 /** Signal the terminal's foreground process group, e.g. `SIGINT` for Ctrl+C. */

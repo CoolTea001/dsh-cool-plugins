@@ -43,6 +43,7 @@ import {
   closeTerminal,
   fetchContext,
   openTerminal,
+  resizeTerminal,
   sendInput,
   streamUrl,
 } from './api.js'
@@ -59,6 +60,7 @@ import {
   anchorOf,
   classify,
   emptySession,
+  fillCmdLine,
   fillLine,
   POPUP_MAX_PX,
   POPUP_MAX_W,
@@ -146,6 +148,10 @@ interface Runtime {
   opening: boolean
   /** Serializes keystrokes so they reach the PTY in the order they were typed. */
   writes: Promise<void>
+  /** Watches the mounted pane and refits xterm when its box changes. */
+  resizeObserver: ResizeObserver | undefined
+  /** Pending debounce that sends the fitted grid to the Host. */
+  resizeTimer: number | undefined
   /** Consecutive SSE failures; a reconnecting EventSource resets it. */
   errors: number
   /** Shadow input line plus any open completion popup (see completion.ts). */
@@ -204,6 +210,9 @@ const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigato
 
 /** Stop retrying a severed stream after this many consecutive failures. */
 const MAX_STREAM_ERRORS = 3
+
+/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
+const RESIZE_SETTLE_MS = 80
 
 /**
  * A payload bound for the PTY that submits a line.
@@ -629,6 +638,43 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     viewContext?.bump()
   }
 
+  /** Send the runtime's current fitted grid to the Host after resizing settles. */
+  function scheduleResize(runtime: Runtime): void {
+    if (runtime.resizeTimer !== undefined) window.clearTimeout(runtime.resizeTimer)
+    runtime.resizeTimer = window.setTimeout(() => {
+      runtime.resizeTimer = undefined
+      const terminalId = runtime.terminalId
+      if (terminalId === undefined) return
+      void resizeTerminal(terminalId, runtime.term.cols, runtime.term.rows)
+    }, RESIZE_SETTLE_MS)
+  }
+
+  /** Refit one visible screen after its pane changed size. */
+  function fitRuntime(runtime: Runtime): void {
+    const element = runtime.element
+    if (element === undefined || element.clientWidth === 0 || element.clientHeight === 0) return
+    const cols = runtime.term.cols
+    const rows = runtime.term.rows
+    try {
+      runtime.fit.fit()
+    } catch {
+      return
+    }
+    if (runtime.term.cols === cols && runtime.term.rows === rows) return
+    writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows)
+    if (runtime.terminalId !== undefined) scheduleResize(runtime)
+  }
+
+  /** Watch whichever screen element currently hosts this runtime's xterm. */
+  function observeScreen(runtime: Runtime, element: HTMLDivElement): void {
+    if (typeof ResizeObserver === 'undefined') return
+    if (runtime.resizeObserver === undefined) {
+      runtime.resizeObserver = new ResizeObserver(() => fitRuntime(runtime))
+    }
+    runtime.resizeObserver.disconnect()
+    runtime.resizeObserver.observe(element)
+  }
+
   /**
    * Dismiss one console's completion popup and repaint it away.
    *
@@ -702,6 +748,8 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       detail: '',
       opening: false,
       writes: Promise.resolve(),
+      resizeObserver: undefined,
+      resizeTimer: undefined,
       errors: 0,
       completion: emptySession(),
       shell: '',
@@ -760,7 +808,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
                 context.publish(completionView(id, runtime.completion, screen))
                 return
               }
-              const filled = fillLine(line, move.text)
+              const filled = fillCmdLine(line, move.text)
               runtime.completion = { line: filled.line, popup: null }
               context.publish(completionView(id, runtime.completion, screen))
               queueInput(runtime, filled.forward)
@@ -809,6 +857,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
   /** Close the PTY and dispose the xterm instance behind one console. */
   function disposeRuntime(runtime: Runtime): void {
     if (runtime.terminalId !== undefined) void closeTerminal(runtime.terminalId)
+    if (runtime.resizeTimer !== undefined) window.clearTimeout(runtime.resizeTimer)
+    runtime.resizeTimer = undefined
+    runtime.resizeObserver?.disconnect()
+    runtime.resizeObserver = undefined
     detachStream(runtime)
     runtime.term.dispose()
   }
@@ -939,15 +991,17 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       } catch {
         /* measurement is best-effort */
       }
-      writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows)
+      const cols = runtime.term.cols
+      const rows = runtime.term.rows
+      writeGeometry(runtime.id, cols, rows)
       const workspaceId = group.kind === 'workspace' ? group.key : undefined
       // `runtime.id` is the console id; the Host uses it to hand back a shell
       // this console already owns, which is what survives a page reload.
       const result = await openTerminal(
         sessionId,
         workspaceId,
-        runtime.term.cols,
-        runtime.term.rows,
+        cols,
+        rows,
         runtime.id,
         startup,
       )
@@ -960,6 +1014,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       }
       runtime.terminalId = result.terminalId
       if (typeof result.shell === 'string') runtime.shell = result.shell
+      if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime)
       setStatus(runtime, 'live')
       attachStream(runtime)
       bumpView()
@@ -1237,6 +1292,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           created.term.open(element)
           created.element = element
           runtimes.set(id, created)
+          observeScreen(created, element)
           continue
         }
         if (runtime.term.textarea !== undefined) runtime.term.textarea.setAttribute('aria-label', inputLabel)
@@ -1245,6 +1301,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         if (own !== undefined && own !== null) element.appendChild(own)
         runtime.element = element
         runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1))
+        observeScreen(runtime, element)
       }
     })
 
