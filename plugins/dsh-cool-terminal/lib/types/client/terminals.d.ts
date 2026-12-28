@@ -138,6 +138,19 @@ export declare function loadAccount(): TerminalAccount;
  */
 export declare function saveAccount(account: TerminalAccount): void;
 /**
+ * Read the persisted expanded group keys.
+ *
+ * Only expansion is stored: a group missing from the list is collapsed, which
+ * makes "collapsed" the state every group starts in.
+ * @returns the validated keys, or an empty list.
+ */
+export declare function loadExpanded(): string[];
+/**
+ * Persist the expanded group keys.
+ * @param keys - group keys currently expanded.
+ */
+export declare function saveExpanded(keys: readonly string[]): void;
+/**
  * Read the persisted active console.
  *
  * This is what makes a reload reopen the console the user was last using

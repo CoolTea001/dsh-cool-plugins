@@ -51,6 +51,9 @@ export const SESSION_KEY = '__session__'
  */
 const STORAGE_KEY = 'dsh-cool-terminal.terminals.v3'
 
+/** Expanded group keys, in the sidebar's order of expansion. */
+const EXPANDED_KEY = 'dsh-cool-terminal.expanded.v1'
+
 /** The console the page last showed; both seats share it, being the same page. */
 const SELECTION_KEY = 'dsh-cool-terminal.selection.v1'
 
@@ -306,6 +309,37 @@ export function loadAccount(): TerminalAccount {
 export function saveAccount(account: TerminalAccount): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(account))
+  } catch {
+    /* persistence is a convenience, never a precondition */
+  }
+}
+
+/**
+ * Read the persisted expanded group keys.
+ *
+ * Only expansion is stored: a group missing from the list is collapsed, which
+ * makes "collapsed" the state every group starts in.
+ * @returns the validated keys, or an empty list.
+ */
+export function loadExpanded(): string[] {
+  try {
+    const raw = window.localStorage.getItem(EXPANDED_KEY)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((key): key is string => typeof key === 'string' && key !== '')
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Persist the expanded group keys.
+ * @param keys - group keys currently expanded.
+ */
+export function saveExpanded(keys: readonly string[]): void {
+  try {
+    window.localStorage.setItem(EXPANDED_KEY, JSON.stringify([...keys]))
   } catch {
     /* persistence is a convenience, never a precondition */
   }

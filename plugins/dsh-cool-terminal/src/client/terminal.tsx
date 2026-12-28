@@ -27,12 +27,15 @@ import {
   Modal,
   PanelShadow,
   TextShimmer,
+  Tooltip,
   writeClipboard,
   type MenuEntry,
 } from '@dsh-cool/ui'
 import {
   IconAutostart,
   IconEdit,
+  IconFolderClosed,
+  IconFolderOpened,
   IconList,
   IconMore,
   IconPlus,
@@ -95,11 +98,13 @@ import {
   SESSION_KEY,
   addTerminal,
   loadAccount,
+  loadExpanded,
   loadSelection,
   moveTerminal,
   removeTerminal,
   renameTerminal,
   saveAccount,
+  saveExpanded,
   saveSelection,
   setTerminalStartup,
   startupCommand,
@@ -221,6 +226,9 @@ const MAX_STREAM_ERRORS = 3
 /** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
 const RESIZE_SETTLE_MS = 80
 
+/** Hold the row tooltip briefly so sweeping the pointer across the list does not flash it. */
+const TOOLTIP_DELAY_MS = 1000
+
 /**
  * A payload bound for the PTY that submits a line.
  *
@@ -231,12 +239,12 @@ const RESIZE_SETTLE_MS = 80
 const SUBMITTED = /[\r\n]/
 
 /**
- * One terminal card's vertical pitch: the 37px card plus the 6px flex gap,
+ * One sidebar row's vertical pitch: the 32px row box plus the 2px flex gap,
  * mirroring `.dsh-ct-term` and `.dsh-ct-terms` in styles.ts. The drop line is
- * positioned at whole pitches from the list top, which lands it in the gap
- * before the card at the insertion index.
+ * positioned at whole pitches from the list top, which lands it exactly in
+ * the 2px gap before the row at the insertion index.
  */
-const CARD_PITCH = 43
+const ROW_PITCH = 34
 
 /**
  * The workspace list's scrollbar alpha, 0..1.
@@ -270,15 +278,16 @@ function trimTail(text: string): string {
  * the pointer, as an index into the current list (`0..length`, where `length`
  * is "after the last row").
  *
- * Cards are a fixed 37px tall with a 6px gap ({@link CARD_PITCH}), so geometry
- * alone answers it — no per-row hit testing. The pointer's upper half of a
- * card rounds to the slot above it, its lower half to the slot below.
- * `dragover` and `drop` both call this, so the line always shows exactly where
- * the drop will land.
+ * Rows are a fixed 32px tall with a 2px gap ({@link ROW_PITCH}), starting
+ * after the container's 2px top padding, so geometry alone answers it — no
+ * per-row hit testing. The pointer's upper half of a row rounds to the gap
+ * above it, its lower half to the gap below, matching "before/after the
+ * hovered row". `dragover` and `drop` both call this, so the line always
+ * shows exactly where the drop will land.
  */
 function slotFor(event: React.DragEvent<HTMLElement>, length: number): number {
-  const top = event.currentTarget.getBoundingClientRect().top
-  return Math.max(0, Math.min(length, Math.round((event.clientY - top) / CARD_PITCH)))
+  const top = event.currentTarget.getBoundingClientRect().top + 2
+  return Math.max(0, Math.min(length, Math.round((event.clientY - top) / ROW_PITCH)))
 }
 
 /**
@@ -1088,6 +1097,8 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     /** The insertion slot the drag currently hovers, inside `drag.key`'s
      *  group; null once the pointer leaves that group's list. */
     const [slot, setSlot] = React.useState<number | null>(null)
+    /** Groups the user expanded; anything absent is collapsed. */
+    const [expanded, setExpanded] = React.useState<readonly string[]>(() => loadExpanded())
     /** Which workspaces the title bar's menu asks the list to show. */
     /** Whether the column lists every workspace, or only the ones with a console. */
     const [showAll, setShowAll] = React.useState<boolean>(() => readShowAll())
@@ -1230,6 +1241,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       writeShowAll(showAll)
     }, [showAll])
 
+    React.useEffect(() => {
+      saveExpanded(expanded)
+    }, [expanded])
+
     // Remember the active console: the next page load reopens this one rather
     // than the first console of the first group.
     React.useEffect(() => {
@@ -1242,7 +1257,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     // Ask the Host for the current phase of every console this page knows. A
     // cached value is only a first paint; this response, followed by the live
-    // stream below, is what makes the cards authoritative.
+    // stream below, is what makes the rows authoritative.
     React.useEffect(() => {
       if (consoleIds.length === 0) return
       let cancelled = false
@@ -1272,7 +1287,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // replaced; renaming or editing autostart leaves the connection alone.
     }, [consoleIdsKey])
 
-    // One activity stream feeds every card and every workspace header. It
+    // One activity stream feeds every console row and every workspace header. It
     // reconnects with EventSource, and the Host sends a fresh snapshot on each
     // connection, so a dropped stream heals without any polling loop.
     React.useEffect(() => {
@@ -1301,7 +1316,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           const payload = JSON.parse((event as MessageEvent).data) as { activities?: unknown }
           applyIncoming(payload.activities)
         } catch {
-          /* a malformed snapshot leaves the cached cards in place */
+          /* a malformed snapshot leaves the cached rows in place */
         }
       })
       source.addEventListener('activity', (event: Event) => {
@@ -1359,6 +1374,16 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       ? undefined
       : activeList.find((terminal) => terminal.id === selection.terminalId)
     const activeGroupKey = activeGroup?.key
+
+    // An active console must be visible, so reveal its group whenever the
+    // active group changes — including the one restored on load. Keyed on the
+    // group key rather than the row object so an unrelated workspace update
+    // does not reopen a group the user has just collapsed; collapsing the
+    // active group stays possible because this runs only on change.
+    React.useEffect(() => {
+      if (activeGroupKey === undefined) return
+      setExpanded((current) => current.includes(activeGroupKey) ? current : [...current, activeGroupKey])
+    }, [activeGroupKey])
 
     // Mark a console as opened the first time it becomes active. Its screen
     // then stays mounted even after the user switches away.
@@ -1524,6 +1549,9 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       const list = addTerminal(terminalsFor(account, key), key)
       const created = list[list.length - 1]
       setAccount(withTerminalList(account, key, list))
+      // The ＋ sits on the header, so it is reachable while collapsed: adding
+      // must reveal what it created.
+      setExpanded((current) => current.includes(key) ? current : [...current, key])
       if (created !== undefined) select(key, created.id)
     }
 
@@ -1549,6 +1577,11 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     const commitRename = (key: string, id: string): void => {
       setRenamingId(null)
       setAccount(withTerminalList(account, key, renameTerminal(terminalsFor(account, key), id, renameDraft)))
+    }
+
+    const toggleExpanded = (key: string): void => {
+      setMenuId(null)
+      setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])
     }
 
     /**
@@ -1609,10 +1642,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
      *
      * @param row - the group the console belongs to.
      * @param terminal - the console this menu acts on.
-     * @param wrapperClass - the seat the trigger is drawn in. Both views use the
-     *   same seat (`.dsh-ct-term-actions`), which hides the trigger until the
-     *   row is hovered or active; it is a parameter because the seat is the one
-     *   part of the row a future layout might want to place differently.
+     * @param wrapperClass - the seat the trigger is drawn in
+     *   (`.dsh-ct-term-actions`), which hides the trigger until the row is
+     *   hovered or active; it is a parameter because the seat is the one part
+     *   of the row a future layout might want to place differently.
      */
     const renderOverflowMenu = (
       row: GroupRow,
@@ -1719,23 +1752,24 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           className: titleClass,
           lang: titleKind === 'empty' ? 'en' : undefined,
         }, titleText)
-      const hoverLabel = (terminal.customTitle || command !== undefined) && activity.phase !== 'never'
-        ? `${titleText} · ${activity.phase === 'running' ? t('terminal.activity.running') : t('terminal.activity.last')}`
-        : titleText
+      const hoverParts = [
+        ...(terminal.customTitle ? [terminal.title] : []),
+        ...(command === undefined ? [] : [command]),
+        activityLabel,
+      ]
+      const hoverLabel = hoverParts.join(' · ')
       const children: React.ReactNode[] = [
         h('span', { key: 'state', className: 'dsh-ct-sr-only' }, activityLabel),
         h('div', {
           key: 'line',
           className: 'dsh-ct-term-line',
-          title: isRenaming ? undefined : hoverLabel,
         },
           isRenaming ? renderRenameInput(row, terminal) : title,
           isRenaming ? null : renderOverflowMenu(row, terminal, 'dsh-ct-term-actions'),
         ),
       ]
       const menuOpen = menuId === terminal.id
-      return h('div', {
-        key: terminal.id,
+      const rowElement = h('div', {
         className: `dsh-ct-term${isActive ? ' dsh-ct-term-active' : ''}${menuOpen ? ' dsh-ct-term-menu-open' : ''}${drag?.id === terminal.id ? ' dsh-ct-term-dragging' : ''}`,
         'data-activity': activity.phase,
         // An open rename field must not turn a click on the text into a row
@@ -1752,16 +1786,24 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           select(row.key, terminal.id)
         },
       }, children)
+      return h(Tooltip, {
+        key: terminal.id,
+        label: hoverLabel,
+        side: 'right',
+        portal: true,
+        delayMs: TOOLTIP_DELAY_MS,
+        disabled: isRenaming || drag !== null,
+        children: rowElement,
+      })
     }
 
     /**
      * The drag protocol for one workspace's rows, stated once.
      *
-     * Both views reorder consoles inside a workspace and both must do it the
-     * same way, so the handlers live here rather than in either renderer. What
-     * the caller supplies is only the box the protocol is attached to and the
-     * rows inside it; everything else — which drags are accepted, where the
-     * drop lands, and how the artifacts are cleaned up — is this function's.
+     * What the caller supplies is only the box the protocol is attached to and
+     * the rows inside it; everything else — which drags are accepted, where
+     * the drop lands, and how the artifacts are cleaned up — is this
+     * function's.
      *
      * @param row - the workspace whose rows this container holds.
      * @param list - the container's current consoles, in display order.
@@ -1815,17 +1857,18 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       },
     },
       rows,
-      // One line per container, a child of it — never of a card — at whole
-      // card pitches, so it sits in the target gap and looks identical
-      // everywhere, including next to the dragged card (which a card-anchored
-      // mark would fade along with). Offset and thickness are snapped to
-      // device pixels: under fractional display scaling an unsnapped 2px line
-      // rasterizes to 2 device pixels in some gaps and 3 in others.
+      // One line per container, a child of it — never of a row — at whole row
+      // pitches, so it fills exactly the 2px gap of the target slot and looks
+      // identical everywhere, including next to the dragged row (which a
+      // row-anchored mark would fade along with). Offset and thickness are
+      // snapped to device pixels: under fractional display scaling an
+      // unsnapped 2px line rasterizes to 2 device pixels in some gaps and 3 in
+      // others.
       drag?.key === row.key && slot !== null ? h('span', {
         key: 'drop-line',
         className: 'dsh-ct-drop-line',
         style: {
-          top: `${snapToDevicePx(Math.max(0, CARD_PITCH * slot - 4))}px`,
+          top: `${snapToDevicePx(ROW_PITCH * slot)}px`,
           height: `${snapToDevicePx(2)}px`,
         },
       }) : null,
@@ -1833,24 +1876,32 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     const renderGroup = (row: GroupRow): React.ReactElement => {
       const list = terminalsFor(account, row.key)
+      const isCollapsed = !expanded.includes(row.key)
       const head = h('div', {
         key: 'head',
         className: 'dsh-ct-ws-head',
         title: row.path,
+        onClick: () => toggleExpanded(row.key),
       },
+      // The shipped sidebar swaps its folder for a hover arrow; here the
+      // folder alone carries the state (open vs closed), so it is stable.
+      h('span', { key: 'folder', className: 'dsh-ct-folder' }, h(isCollapsed ? IconFolderClosed : IconFolderOpened)),
       h('span', { key: 'title', className: 'dsh-ct-ws-title' }, row.title),
       h('button', {
         key: 'add',
         type: 'button',
         className: 'dsh-ct-icon dsh-ct-ws-add',
         title: t('sidebar.new'),
-        onClick: () => addConsole(row.key),
+        onClick: (event: React.MouseEvent) => {
+          event.stopPropagation()
+          addConsole(row.key)
+        },
       }, h(IconPlus)),
       )
       const children: React.ReactNode[] = [head]
-      if (list.length > 0) {
+      if (!isCollapsed && list.length > 0) {
         // The tree's own inset class supplies the indentation the header gives
-        // it; the drag protocol itself is shared with the flat list.
+        // it.
         children.push(renderDragContainer(
           row,
           list,

@@ -14260,6 +14260,36 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/folder.tsx
+		function IconFolder(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+				})
+			});
+		}
+		// ../../packages/icons/src/folder-opened.tsx
+		function IconFolderOpened$1(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "m6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+				})
+			});
+		}
 		// ../../packages/icons/src/list.tsx
 		function IconList$1(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -14397,6 +14427,10 @@ window.__ModuleLoader__.load({
 		}
 		/** Row overflow trigger glyph. */
 		const IconMore = seat(IconMoreHorizontal);
+		/** Sidebar group marker when a Workspace is collapsed. */
+		const IconFolderClosed = seat(IconFolder);
+		/** Sidebar group marker when a Workspace is expanded. */
+		const IconFolderOpened = seat(IconFolderOpened$1);
 		/** Add a console. */
 		const IconPlus = seat(IconPlus$1);
 		/** Rename a console. */
@@ -15932,6 +15966,8 @@ window.__ModuleLoader__.load({
 		* they need.
 		*/
 		const STORAGE_KEY = "dsh-cool-terminal.terminals.v3";
+		/** Expanded group keys, in the sidebar's order of expansion. */
+		const EXPANDED_KEY = "dsh-cool-terminal.expanded.v1";
 		/** The console the page last showed; both seats share it, being the same page. */
 		const SELECTION_KEY = "dsh-cool-terminal.selection.v1";
 		/** Monotone counter; combined with the clock so ids stay unique across resets. */
@@ -16160,6 +16196,33 @@ window.__ModuleLoader__.load({
 			} catch {}
 		}
 		/**
+		* Read the persisted expanded group keys.
+		*
+		* Only expansion is stored: a group missing from the list is collapsed, which
+		* makes "collapsed" the state every group starts in.
+		* @returns the validated keys, or an empty list.
+		*/
+		function loadExpanded() {
+			try {
+				const raw = window.localStorage.getItem(EXPANDED_KEY);
+				if (raw === null) return [];
+				const parsed = JSON.parse(raw);
+				if (!Array.isArray(parsed)) return [];
+				return parsed.filter((key) => typeof key === "string" && key !== "");
+			} catch {
+				return [];
+			}
+		}
+		/**
+		* Persist the expanded group keys.
+		* @param keys - group keys currently expanded.
+		*/
+		function saveExpanded(keys) {
+			try {
+				window.localStorage.setItem(EXPANDED_KEY, JSON.stringify([...keys]));
+			} catch {}
+		}
+		/**
 		* Read the persisted active console.
 		*
 		* This is what makes a reload reopen the console the user was last using
@@ -16279,6 +16342,8 @@ window.__ModuleLoader__.load({
 		const MAX_STREAM_ERRORS = 3;
 		/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
 		const RESIZE_SETTLE_MS = 80;
+		/** Hold the row tooltip briefly so sweeping the pointer across the list does not flash it. */
+		const TOOLTIP_DELAY_MS = 1e3;
 		/**
 		* A payload bound for the PTY that submits a line.
 		*
@@ -16288,12 +16353,12 @@ window.__ModuleLoader__.load({
 		*/
 		const SUBMITTED = /[\r\n]/;
 		/**
-		* One terminal card's vertical pitch: the 37px card plus the 6px flex gap,
+		* One sidebar row's vertical pitch: the 32px row box plus the 2px flex gap,
 		* mirroring `.dsh-ct-term` and `.dsh-ct-terms` in styles.ts. The drop line is
-		* positioned at whole pitches from the list top, which lands it in the gap
-		* before the card at the insertion index.
+		* positioned at whole pitches from the list top, which lands it exactly in
+		* the 2px gap before the row at the insertion index.
 		*/
-		const CARD_PITCH = 43;
+		const ROW_PITCH = 34;
 		/**
 		* The workspace list's scrollbar alpha, 0..1.
 		*
@@ -16322,15 +16387,16 @@ window.__ModuleLoader__.load({
 		* the pointer, as an index into the current list (`0..length`, where `length`
 		* is "after the last row").
 		*
-		* Cards are a fixed 37px tall with a 6px gap ({@link CARD_PITCH}), so geometry
-		* alone answers it — no per-row hit testing. The pointer's upper half of a
-		* card rounds to the slot above it, its lower half to the slot below.
-		* `dragover` and `drop` both call this, so the line always shows exactly where
-		* the drop will land.
+		* Rows are a fixed 32px tall with a 2px gap ({@link ROW_PITCH}), starting
+		* after the container's 2px top padding, so geometry alone answers it — no
+		* per-row hit testing. The pointer's upper half of a row rounds to the gap
+		* above it, its lower half to the gap below, matching "before/after the
+		* hovered row". `dragover` and `drop` both call this, so the line always
+		* shows exactly where the drop will land.
 		*/
 		function slotFor(event, length) {
-			const top = event.currentTarget.getBoundingClientRect().top;
-			return Math.max(0, Math.min(length, Math.round((event.clientY - top) / CARD_PITCH)));
+			const top = event.currentTarget.getBoundingClientRect().top + 2;
+			return Math.max(0, Math.min(length, Math.round((event.clientY - top) / ROW_PITCH)));
 		}
 		/**
 		* Snap a CSS-px length onto the device-pixel grid.
@@ -16956,6 +17022,8 @@ window.__ModuleLoader__.load({
 				/** The insertion slot the drag currently hovers, inside `drag.key`'s
 				*  group; null once the pointer leaves that group's list. */
 				const [slot, setSlot] = react.useState(null);
+				/** Groups the user expanded; anything absent is collapsed. */
+				const [expanded, setExpanded] = react.useState(() => loadExpanded());
 				/** Which workspaces the title bar's menu asks the list to show. */
 				/** Whether the column lists every workspace, or only the ones with a console. */
 				const [showAll, setShowAll] = react.useState(() => readShowAll());
@@ -17088,6 +17156,9 @@ window.__ModuleLoader__.load({
 					writeShowAll(showAll);
 				}, [showAll]);
 				react.useEffect(() => {
+					saveExpanded(expanded);
+				}, [expanded]);
+				react.useEffect(() => {
 					saveSelection(selection);
 				}, [selection]);
 				react.useEffect(() => {
@@ -17187,6 +17258,10 @@ window.__ModuleLoader__.load({
 				const activeList = activeGroup === void 0 ? [] : terminalsFor(account, activeGroup.key);
 				const active = selection === null ? void 0 : activeList.find((terminal) => terminal.id === selection.terminalId);
 				const activeGroupKey = activeGroup?.key;
+				react.useEffect(() => {
+					if (activeGroupKey === void 0) return;
+					setExpanded((current) => current.includes(activeGroupKey) ? current : [...current, activeGroupKey]);
+				}, [activeGroupKey]);
 				react.useEffect(() => {
 					if (active === void 0 || openIds.includes(active.id)) return;
 					openIds.push(active.id);
@@ -17318,6 +17393,7 @@ window.__ModuleLoader__.load({
 					const list = addTerminal(terminalsFor(account, key), key);
 					const created = list[list.length - 1];
 					setAccount(withTerminalList(account, key, list));
+					setExpanded((current) => current.includes(key) ? current : [...current, key]);
 					if (created !== void 0) select(key, created.id);
 				};
 				const removeConsole = (key, id) => {
@@ -17338,6 +17414,10 @@ window.__ModuleLoader__.load({
 				const commitRename = (key, id) => {
 					setRenamingId(null);
 					setAccount(withTerminalList(account, key, renameTerminal(terminalsFor(account, key), id, renameDraft)));
+				};
+				const toggleExpanded = (key) => {
+					setMenuId(null);
+					setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
 				};
 				/**
 				* Persist the autostart pair the dialog reported.
@@ -17392,10 +17472,10 @@ window.__ModuleLoader__.load({
 				*
 				* @param row - the group the console belongs to.
 				* @param terminal - the console this menu acts on.
-				* @param wrapperClass - the seat the trigger is drawn in. Both views use the
-				*   same seat (`.dsh-ct-term-actions`), which hides the trigger until the
-				*   row is hovered or active; it is a parameter because the seat is the one
-				*   part of the row a future layout might want to place differently.
+				* @param wrapperClass - the seat the trigger is drawn in
+				*   (`.dsh-ct-term-actions`), which hides the trigger until the row is
+				*   hovered or active; it is a parameter because the seat is the one part
+				*   of the row a future layout might want to place differently.
 				*/
 				const renderOverflowMenu = (row, terminal, wrapperClass) => {
 					const menuItems = [
@@ -17484,18 +17564,20 @@ window.__ModuleLoader__.load({
 						className: titleClass,
 						lang: titleKind === "empty" ? "en" : void 0
 					}, titleText);
-					const hoverLabel = (terminal.customTitle || command !== void 0) && activity.phase !== "never" ? `${titleText} · ${activity.phase === "running" ? t("terminal.activity.running") : t("terminal.activity.last")}` : titleText;
+					const hoverLabel = [
+						...terminal.customTitle ? [terminal.title] : [],
+						...command === void 0 ? [] : [command],
+						activityLabel
+					].join(" · ");
 					const children = [h("span", {
 						key: "state",
 						className: "dsh-ct-sr-only"
 					}, activityLabel), h("div", {
 						key: "line",
-						className: "dsh-ct-term-line",
-						title: isRenaming ? void 0 : hoverLabel
+						className: "dsh-ct-term-line"
 					}, isRenaming ? renderRenameInput(row, terminal) : title, isRenaming ? null : renderOverflowMenu(row, terminal, "dsh-ct-term-actions"))];
 					const menuOpen = menuId === terminal.id;
-					return h("div", {
-						key: terminal.id,
+					const rowElement = h("div", {
 						className: `dsh-ct-term${isActive ? " dsh-ct-term-active" : ""}${menuOpen ? " dsh-ct-term-menu-open" : ""}${drag?.id === terminal.id ? " dsh-ct-term-dragging" : ""}`,
 						"data-activity": activity.phase,
 						draggable: !isRenaming,
@@ -17512,15 +17594,23 @@ window.__ModuleLoader__.load({
 							select(row.key, terminal.id);
 						}
 					}, children);
+					return h(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
+						key: terminal.id,
+						label: hoverLabel,
+						side: "right",
+						portal: true,
+						delayMs: TOOLTIP_DELAY_MS,
+						disabled: isRenaming || drag !== null,
+						children: rowElement
+					});
 				};
 				/**
 				* The drag protocol for one workspace's rows, stated once.
 				*
-				* Both views reorder consoles inside a workspace and both must do it the
-				* same way, so the handlers live here rather than in either renderer. What
-				* the caller supplies is only the box the protocol is attached to and the
-				* rows inside it; everything else — which drags are accepted, where the
-				* drop lands, and how the artifacts are cleaned up — is this function's.
+				* What the caller supplies is only the box the protocol is attached to and
+				* the rows inside it; everything else — which drags are accepted, where
+				* the drop lands, and how the artifacts are cleaned up — is this
+				* function's.
 				*
 				* @param row - the workspace whose rows this container holds.
 				* @param list - the container's current consoles, in display order.
@@ -17559,17 +17649,22 @@ window.__ModuleLoader__.load({
 					key: "drop-line",
 					className: "dsh-ct-drop-line",
 					style: {
-						top: `${snapToDevicePx(Math.max(0, CARD_PITCH * slot - 4))}px`,
+						top: `${snapToDevicePx(ROW_PITCH * slot)}px`,
 						height: `${snapToDevicePx(2)}px`
 					}
 				}) : null);
 				const renderGroup = (row) => {
 					const list = terminalsFor(account, row.key);
+					const isCollapsed = !expanded.includes(row.key);
 					const children = [h("div", {
 						key: "head",
 						className: "dsh-ct-ws-head",
-						title: row.path
+						title: row.path,
+						onClick: () => toggleExpanded(row.key)
 					}, h("span", {
+						key: "folder",
+						className: "dsh-ct-folder"
+					}, h(isCollapsed ? IconFolderClosed : IconFolderOpened)), h("span", {
 						key: "title",
 						className: "dsh-ct-ws-title"
 					}, row.title), h("button", {
@@ -17577,9 +17672,12 @@ window.__ModuleLoader__.load({
 						type: "button",
 						className: "dsh-ct-icon dsh-ct-ws-add",
 						title: t("sidebar.new"),
-						onClick: () => addConsole(row.key)
+						onClick: (event) => {
+							event.stopPropagation();
+							addConsole(row.key);
+						}
 					}, h(IconPlus)))];
-					if (list.length > 0) children.push(renderDragContainer(row, list, "dsh-ct-terms-tree", list.map((terminal) => renderConsole(row, terminal))));
+					if (!isCollapsed && list.length > 0) children.push(renderDragContainer(row, list, "dsh-ct-terms-tree", list.map((terminal) => renderConsole(row, terminal))));
 					return h("div", {
 						key: row.key,
 						className: "dsh-ct-ws"
@@ -17875,28 +17973,29 @@ window.__ModuleLoader__.load({
 			".dsh-ct-icon.dsh-ct-side-more-btn{width:24px;height:24px}",
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]{position:relative;padding-right:30px}",
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]>svg{position:absolute;right:8px;top:50%;translate:0 -50%}",
-			".dsh-ct-side-list{flex:1;min-height:0;padding:10px 8px 12px}",
+			".dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}",
 			".dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}",
 			".dsh-ct-side-footer{flex:none;box-sizing:border-box;padding:4px 8px 10px 8px}",
 			".dsh-ct-ghost-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:44px;padding:0 12px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;user-select:none}",
 			".dsh-ct-ghost-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-ct-ghost-btn:active{background:var(--dsw-alias-interactive-bg-active)}",
 			".dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}",
-			".dsh-ct-ws{margin-bottom:8px}",
-			".dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;user-select:none}",
-			".dsh-ct-ws-head:hover{color:var(--dsw-alias-label-secondary)}",
-			".dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}",
+			".dsh-ct-ws{margin-bottom:4px}",
+			".dsh-ct-ws-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
+			".dsh-ct-ws-head:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
+			".dsh-ct-folder{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary)}",
+			".dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}",
 			".dsh-ct-ws-add{opacity:0;pointer-events:none;transition:opacity .1s ease}",
-			".dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:.9;pointer-events:auto}",
+			".dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:1;pointer-events:auto}",
 			".dsh-ct-icon.dsh-ct-ws-add{width:24px;height:24px}",
-			".dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}",
-			".dsh-ct-terms-tree{padding:0 0 6px}",
-			".dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;height:37px;padding:8px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}",
-			".dsh-ct-term:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,var(--dsw-alias-label-primary) 8%);color:var(--dsw-alias-label-primary)}",
-			".dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}",
+			".dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:2px}",
+			".dsh-ct-terms-tree{padding:2px 0 4px 16px}",
+			".dsh-ct-term{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 18px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
+			".dsh-ct-term:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
+			".dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-term-dragging{opacity:.4}",
-			".dsh-ct-drop-line{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}",
-			".dsh-ct-term-line{display:flex;align-items:center;gap:4px;height:20px;min-width:0}",
+			".dsh-ct-drop-line{position:absolute;left:16px;right:0;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}",
+			".dsh-ct-term-line{flex:1;display:flex;align-items:center;gap:4px;min-width:0}",
 			".dsh-ct-term-title{flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:20px}",
 			".dsh-ct-term-title-custom{font-family:inherit;font-size:13px}",
 			".dsh-ct-term-title-command{font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}",
@@ -17905,14 +18004,14 @@ window.__ModuleLoader__.load({
 			".dsh-ct-term .dsh-ct-term-title-running{display:flex;flex:1 1 0%;width:auto;max-width:none;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}",
 			".dsh-ct-term .dsh-ct-term-title-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 			".dsh-ct-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}",
-			".dsh-ct-term-actions{flex:none;display:inline-flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity .1s ease}",
-			".dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term:focus-within .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{opacity:1;pointer-events:auto}",
+			".dsh-ct-term-actions{flex:none;display:none;align-items:center;gap:2px}",
+			".dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term:focus-within .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{display:inline-flex}",
 			".dsh-ct-term-actions .dsh-ct-icon{width:20px;height:20px}",
 			".dsh-ct-svg{display:block;width:16px;height:16px}",
 			".dsh-ct-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:1;cursor:pointer}",
 			".dsh-ct-icon:hover{color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-rename{flex:1 1 0%;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:20px;outline:0;caret-color:currentColor}",
-			"@media (hover: none){.dsh-ct-ws-add,.dsh-ct-term-actions{opacity:.8;pointer-events:auto}}",
+			"@media (hover: none){.dsh-ct-ws-add{opacity:.8;pointer-events:auto}.dsh-ct-term-actions{display:inline-flex}}",
 			".dsh-ct-cmd-dialog.dsh-ct-cmd-dialog{width:min(550px,100%)}",
 			".dsh-ct-cmd-content{min-height:0;max-height:100%}",
 			".dsh-ct-cmd-toolbar{flex:none;display:flex;align-items:center;gap:8px;margin-bottom:8px}",

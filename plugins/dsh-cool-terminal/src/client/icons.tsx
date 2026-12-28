@@ -10,6 +10,8 @@ import * as React from 'react'
 import {
   IconCopy as BaseCopy,
   IconEdit as BaseEdit,
+  IconFolder as BaseFolder,
+  IconFolderOpened as BaseFolderOpened,
   IconList as BaseList,
   IconMoreHorizontal as BaseMore,
   IconPlus as BasePlus,
@@ -36,6 +38,12 @@ function seat(Icon: (props: DshCtIconProps) => React.ReactElement): (props: DshC
 
 /** Row overflow trigger glyph. */
 export const IconMore = seat(BaseMore)
+
+/** Sidebar group marker when a Workspace is collapsed. */
+export const IconFolderClosed = seat(BaseFolder)
+
+/** Sidebar group marker when a Workspace is expanded. */
+export const IconFolderOpened = seat(BaseFolderOpened)
 
 /** Add a console. */
 export const IconPlus = seat(BasePlus)

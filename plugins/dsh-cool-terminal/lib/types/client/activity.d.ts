@@ -3,7 +3,7 @@
  *
  * The Host is the source of truth. This module only validates payloads,
  * normalizes command previews, and keeps a small localStorage cache so a page
- * refresh does not flash every card back to “never ran” before the snapshot
+ * refresh does not flash every row back to “never ran” before the snapshot
  * arrives.
  */
 /** One console's command phase. */

@@ -17,6 +17,10 @@ export interface DshCtIconProps {
 }
 /** Row overflow trigger glyph. */
 export declare const IconMore: (props: DshCtIconProps) => React.ReactElement;
+/** Sidebar group marker when a Workspace is collapsed. */
+export declare const IconFolderClosed: (props: DshCtIconProps) => React.ReactElement;
+/** Sidebar group marker when a Workspace is expanded. */
+export declare const IconFolderOpened: (props: DshCtIconProps) => React.ReactElement;
 /** Add a console. */
 export declare const IconPlus: (props: DshCtIconProps) => React.ReactElement;
 /** Rename a console. */
