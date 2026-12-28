@@ -44,6 +44,30 @@ export declare function scopeOf(sessionId: unknown, root: string): {
     sessionId: string;
     workspaceRoot: string;
 };
+/** One workspaceFiles call context, in the shape the running DSH service expects. */
+export interface WorkspaceAccess {
+    /** The composed workspace file service. */
+    readonly files: any;
+    /** The authorized scope for the session, or the older shape on DSH before 0.4. */
+    readonly scope: any;
+    /** The absolute local root the page browses. */
+    readonly root: string;
+    /** Whether the service uses the DSH 0.4 `(scope, location, signal)` signatures. */
+    readonly current: boolean;
+}
+/**
+ * Resolve the scope and local root one workspace read runs against.
+ *
+ * DSH 0.4 resolves a session to an authorized scope whose `roots` bindings
+ * carry the execution host and absolute root. Older releases expect a
+ * `workspaceRoot` scope and relative paths, so both are kept behind
+ * {@link WorkspaceAccess.current}.
+ *
+ * @param ctx - the Host plugin context.
+ * @param sessionId - the session the page belongs to, when it named one.
+ * @returns the access context, or undefined when no root or file service exists.
+ */
+export declare function resolveWorkspace(ctx: any, sessionId: unknown): Promise<WorkspaceAccess | undefined>;
 /**
  * Read a path the page named as a workspace-relative `/`-separated path.
  *

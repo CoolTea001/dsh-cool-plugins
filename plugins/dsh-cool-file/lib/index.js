@@ -411,6 +411,12 @@ const LOCAL_SESSION = "local";
 async function resolveRoot(ctx, sessionId) {
 	if (typeof sessionId === "string" && sessionId !== "") {
 		const sessions = ctx.get("sessions");
+		const workingDirectory = ctx.get("workingDirectory");
+		try {
+			const session = sessions?.get(sessionId);
+			const cwd = session !== void 0 && typeof workingDirectory?.get === "function" ? workingDirectory.get(session) : void 0;
+			if (typeof cwd === "string" && cwd !== "") return cwd;
+		} catch {}
 		try {
 			const cwd = sessions?.get(sessionId)?.header?.cwd;
 			if (typeof cwd === "string" && cwd !== "") return cwd;
@@ -438,6 +444,55 @@ function scopeOf(sessionId, root) {
 	return {
 		sessionId: typeof sessionId === "string" && sessionId !== "" ? sessionId : LOCAL_SESSION,
 		workspaceRoot: root
+	};
+}
+/**
+* Resolve the scope and local root one workspace read runs against.
+*
+* DSH 0.4 resolves a session to an authorized scope whose `roots` bindings
+* carry the execution host and absolute root. Older releases expect a
+* `workspaceRoot` scope and relative paths, so both are kept behind
+* {@link WorkspaceAccess.current}.
+*
+* @param ctx - the Host plugin context.
+* @param sessionId - the session the page belongs to, when it named one.
+* @returns the access context, or undefined when no root or file service exists.
+*/
+async function resolveWorkspace(ctx, sessionId) {
+	const files = ctx.get("workspaceFiles");
+	if (files === void 0) return void 0;
+	const id = typeof sessionId === "string" && sessionId !== "" ? sessionId : void 0;
+	const current = typeof files.scopeOf === "function";
+	if (current && id !== void 0) try {
+		const scope = await files.scopeOf(id);
+		const local = (Array.isArray(scope?.roots) ? scope.roots : []).find((binding) => binding?.host?.kind === "local" && typeof binding?.rootDir === "string" && binding.rootDir !== "");
+		if (scope !== void 0 && local !== void 0) return {
+			files,
+			scope,
+			root: local.rootDir,
+			current: true
+		};
+		if (scope !== void 0) return void 0;
+	} catch {}
+	const root = await resolveRoot(ctx, sessionId);
+	if (root === void 0) return void 0;
+	if (!current) return {
+		files,
+		scope: scopeOf(sessionId, root),
+		root,
+		current: false
+	};
+	return {
+		files,
+		scope: {
+			sessionId: id ?? "local",
+			roots: [{
+				host: { kind: "local" },
+				rootDir: root
+			}]
+		},
+		root,
+		current: true
 	};
 }
 /**
@@ -1130,27 +1185,27 @@ async function listDirectory(ctx, sessionId, rawPath) {
 		ok: false,
 		error: "The path must be a workspace-relative path"
 	};
-	const root = await resolveRoot(ctx, sessionId);
-	if (root === void 0) return {
-		ok: false,
-		error: "This session has no working directory to browse"
-	};
 	const files = ctx.get("workspaceFiles");
 	if (files === void 0) return {
 		ok: false,
 		error: "The workspace file service is not mounted"
 	};
-	const workspace = await workspaceName(ctx, root);
+	const access = await resolveWorkspace(ctx, sessionId);
+	if (access === void 0) return {
+		ok: false,
+		error: "This session has no working directory to browse"
+	};
+	const workspace = await workspaceName(ctx, access.root);
 	try {
-		const listing = await files.list(scopeOf(sessionId, root), path === "" ? "." : path, void 0);
+		const listing = access.current ? await files.list(access.scope, { path: absoluteOf(access.root, path) }, new AbortController().signal) : await files.list(access.scope, path === "" ? "." : path, void 0);
 		const entries = Array.isArray(listing.entries) ? listing.entries : [];
-		const absolute = typeof listing.path === "string" ? absoluteOf(root, listing.path) : root;
+		const absolute = typeof listing.path === "string" ? absoluteOf(access.root, listing.path) : access.root;
 		const names = entries.map((entry) => String(entry.name));
 		const [marked, excluded] = await Promise.all([platformHiddenNames(ctx, absolute), ignoredNames(ctx, absolute, names)]);
 		return {
 			ok: true,
 			path: typeof listing.path === "string" ? listing.path : path,
-			root,
+			root: access.root,
 			...workspace === void 0 ? {} : { workspace },
 			entries: entries.map((entry, index) => {
 				const name = names[index] ?? String(entry.name);
@@ -1199,23 +1254,25 @@ async function searchWorkspace(ctx, sessionId, rawQuery, includeHidden) {
 		ok: false,
 		error: `The search query must be at most ${MAX_SEARCH_QUERY} characters`
 	};
-	const root = await resolveRoot(ctx, sessionId);
-	if (root === void 0) return {
-		ok: false,
-		error: "This session has no working directory to browse"
-	};
 	const files = ctx.get("workspaceFiles");
 	if (files === void 0) return {
 		ok: false,
 		error: "The workspace file service is not mounted"
 	};
+	const access = await resolveWorkspace(ctx, sessionId);
+	if (access === void 0) return {
+		ok: false,
+		error: "This session has no working directory to browse"
+	};
 	try {
-		const result = await files.search(scopeOf(sessionId, root), {
+		const request = {
 			query,
 			excludedPaths: [],
 			includeHidden: includeHidden === true,
 			respectGitignore: true
-		}, new AbortController().signal);
+		};
+		const signal = new AbortController().signal;
+		const result = access.current ? await files.search(access.scope, { path: access.root }, request, signal) : await files.search(access.scope, request, signal);
 		return {
 			ok: true,
 			matches: Array.isArray(result?.matches) ? result.matches.filter((match) => typeof match?.path === "string" && match.path !== "").map((match) => ({
@@ -1246,18 +1303,18 @@ async function readFile(ctx, sessionId, rawPath) {
 		ok: false,
 		error: "The path must name a workspace file"
 	};
-	const root = await resolveRoot(ctx, sessionId);
-	if (root === void 0) return {
-		ok: false,
-		error: "This session has no working directory to browse"
-	};
 	const files = ctx.get("workspaceFiles");
 	if (files === void 0) return {
 		ok: false,
 		error: "The workspace file service is not mounted"
 	};
+	const access = await resolveWorkspace(ctx, sessionId);
+	if (access === void 0) return {
+		ok: false,
+		error: "This session has no working directory to browse"
+	};
 	try {
-		const page = await files.read(scopeOf(sessionId, root), path, { limit: READ_LINES }, void 0);
+		const page = access.current ? await files.read(access.scope, { path: absoluteOf(access.root, path) }, { limit: READ_LINES }, new AbortController().signal) : await files.read(access.scope, path, { limit: READ_LINES }, void 0);
 		return {
 			ok: true,
 			path,
