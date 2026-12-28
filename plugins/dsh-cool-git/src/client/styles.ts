@@ -67,10 +67,14 @@ const GIT_CSS = [
   // diff pane keeps every remaining pixel and its own scroll position; an explicit
   // `min-height` at every level — `0` where a box has to be free to shrink, 96px at
   // the two panes' own floor — is what lets the inner lists scroll instead of
-  // stretching the page. `flex:1 1 auto` in addition to the View's inline
-  // `height:100%` keeps the page full-height whichever way the shell's own wrapper
-  // hands the body over.
-  `.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
+  // stretching the page. Inside the Conversation tab the shell sizes the active
+  // View's area to its content (`.viewArea` is `flex:1 0 auto`), so `height:100%`
+  // resolves to `auto` and a long diff scrolls the whole page, sidebar included.
+  // The shell publishes the visible scrollport height as
+  // `--dsh-conversation-viewport-height`; pinning the root to it keeps the page
+  // one viewport tall and leaves scrolling to the diff pane. The fallback covers
+  // the standalone main panel, which has no Conversation scrollport around it.
+  `.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
   `.${GIT_ROOT_CLASS} *{box-sizing:border-box}`,
   // The width is the drag's to set: one custom property the page publishes on
   // its root (see `layout.tsx`), with the panel's own bounds as the rule's

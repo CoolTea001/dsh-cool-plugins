@@ -3190,7 +3190,7 @@ window.__ModuleLoader__.load({
 		/** CSS rules, one selector per line. */
 		const GIT_CSS = [
 			composerSeatCss(GIT_ROOT_CLASS),
-			`.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
+			`.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
 			`.${GIT_ROOT_CLASS} *{box-sizing:border-box}`,
 			resizablePanelCss(".dsh-cg-side", {
 				property: "--dsh-cg-side-width",
@@ -4499,11 +4499,6 @@ window.__ModuleLoader__.load({
 		* It stands in for whichever glyph the wait belongs to.
 		*/
 		const SPINNER_ICON = /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconLoaderCircle, {});
-		/** Root style: fill the body the shell hands this View. */
-		const PAGE = {
-			height: "100%",
-			width: "100%"
-		};
 		/**
 		* Render the Git tab's body.
 		*
@@ -5571,7 +5566,6 @@ window.__ModuleLoader__.load({
 				className: GIT_ROOT_CLASS,
 				"data-dsh-cool-git": "view",
 				"data-conversation-composer-overlay": "",
-				style: PAGE,
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ResizablePanel, {
 						className: "dsh-cg-side",
