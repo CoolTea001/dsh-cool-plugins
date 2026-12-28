@@ -31,7 +31,7 @@ export const pt = {
   'terminal.more': 'Mais ações',
   'terminal.input': 'Entrada do terminal',
   'terminal.activity.running': 'Em execução',
-  'terminal.activity.last': 'Último',
+  'terminal.activity.last': 'Última execução',
   'terminal.activity.never': 'Nenhum comando ainda',
   'terminal.ended': 'Encerrado',
   'terminal.exitCode': 'Código de saída {code}',

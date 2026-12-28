@@ -234,12 +234,12 @@ const RESIZE_SETTLE_MS = 80
 const SUBMITTED = /[\r\n]/
 
 /**
- * One terminal card's vertical pitch: the 56px card plus the 6px flex gap,
+ * One terminal card's vertical pitch: the 37px card plus the 6px flex gap,
  * mirroring `.dsh-ct-term` and `.dsh-ct-terms` in styles.ts. The drop line is
  * positioned at whole pitches from the list top, which lands it in the gap
  * before the card at the insertion index.
  */
-const CARD_PITCH = 62
+const CARD_PITCH = 43
 
 /**
  * The workspace list's scrollbar alpha, 0..1.
@@ -273,7 +273,7 @@ function trimTail(text: string): string {
  * the pointer, as an index into the current list (`0..length`, where `length`
  * is "after the last row").
  *
- * Cards are a fixed 56px tall with a 6px gap ({@link CARD_PITCH}), so geometry
+ * Cards are a fixed 37px tall with a 6px gap ({@link CARD_PITCH}), so geometry
  * alone answers it — no per-row hit testing. The pointer's upper half of a
  * card rounds to the slot above it, its lower half to the slot below.
  * `dragover` and `drop` both call this, so the line always shows exactly where
@@ -1718,60 +1718,53 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
             ? 'terminal.activity.last'
             : 'terminal.activity.never',
       )
-      const meta: React.ReactNode[] = [
-        h('span', {
-          key: 'state',
-          className: 'dsh-ct-sr-only',
-        }, activityLabel),
-      ]
-      if (activity.command !== undefined) {
-        const command = previewCommand(activity.command)
-        meta.push(activity.phase === 'running'
-          ? h(TextShimmer, {
-            key: 'command',
-            active: true,
-            className: 'dsh-ct-term-command dsh-ct-term-command-running',
-            contentClassName: 'dsh-ct-term-command-content',
-            children: command,
-          })
-          : h('span', {
-            key: 'command',
-            className: 'dsh-ct-term-command',
-          }, command))
-      } else if (activity.phase === 'running') {
-        meta.push(h(TextShimmer, {
-          key: 'command',
+      const running = activity.phase === 'running'
+      const command = activity.command === undefined ? undefined : previewCommand(activity.command)
+      const titleText = terminal.customTitle
+        ? terminal.title
+        : command ?? (running ? activityLabel : 'No commands yet')
+      const titleKind = terminal.customTitle
+        ? 'custom'
+        : command !== undefined
+          ? 'command'
+          : running ? 'status' : 'empty'
+      const titleClass = [
+        'dsh-ct-term-title',
+        `dsh-ct-term-title-${titleKind}`,
+        running ? 'dsh-ct-term-title-running' : `dsh-ct-term-title-${activity.phase}`,
+      ].join(' ')
+      const title = running
+        ? h(TextShimmer, {
+          key: 'title',
           active: true,
-          className: 'dsh-ct-term-command dsh-ct-term-command-running',
-          contentClassName: 'dsh-ct-term-command-content',
-          children: t('terminal.activity.running'),
-        }))
-      } else if (activity.phase === 'never') {
-        meta.push(h('span', {
-          key: 'hint',
-          className: 'dsh-ct-term-hint',
-          lang: 'en',
-        }, 'No commands yet'))
-      }
+          className: titleClass,
+          contentClassName: 'dsh-ct-term-title-content',
+          children: titleText,
+        })
+        : h('span', {
+          key: 'title',
+          className: titleClass,
+          lang: titleKind === 'empty' ? 'en' : undefined,
+        }, titleText)
+      const hoverLabel = (terminal.customTitle || command !== undefined) && activity.phase !== 'never'
+        ? `${titleText} · ${activity.phase === 'running' ? t('terminal.activity.running') : t('terminal.activity.last')}`
+        : titleText
       const children: React.ReactNode[] = [
-        h('div', { key: 'head', className: 'dsh-ct-term-head' },
-          isRenaming
-            ? renderRenameInput(row, terminal)
-            : h('span', { key: 'title', className: 'dsh-ct-term-title' }, terminal.title),
+        h('span', { key: 'state', className: 'dsh-ct-sr-only' }, activityLabel),
+        h('div', {
+          key: 'line',
+          className: 'dsh-ct-term-line',
+          title: isRenaming ? undefined : hoverLabel,
+        },
+          isRenaming ? renderRenameInput(row, terminal) : title,
           isRenaming ? null : renderOverflowMenu(row, terminal, 'dsh-ct-term-actions'),
         ),
-        h('div', {
-          key: 'meta',
-          className: `dsh-ct-term-meta dsh-ct-term-meta-${activity.phase}`,
-          title: activity.command,
-        }, meta),
       ]
       const menuOpen = menuId === terminal.id
       return h('div', {
         key: terminal.id,
         className: `dsh-ct-term${isActive ? ' dsh-ct-term-active' : ''}${menuOpen ? ' dsh-ct-term-menu-open' : ''}${drag?.id === terminal.id ? ' dsh-ct-term-dragging' : ''}`,
         'data-activity': activity.phase,
-        title: row.path,
         // An open rename field must not turn a click on the text into a row
         // drag, so dragging is armed only on settled rows.
         draggable: !isRenaming,

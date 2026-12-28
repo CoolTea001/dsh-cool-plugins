@@ -16039,7 +16039,8 @@ window.__ModuleLoader__.load({
 			if (trimmed === "") return [...list];
 			return list.map((terminal) => terminal.id === id ? {
 				...terminal,
-				title: trimmed
+				title: trimmed,
+				customTitle: true
 			} : terminal);
 		}
 		/**
@@ -16128,12 +16129,15 @@ window.__ModuleLoader__.load({
 			if (item === null || typeof item !== "object") return void 0;
 			const record = item;
 			if (typeof record.id !== "string" || record.id === "") return void 0;
-			const title = typeof record.title === "string" && record.title !== "" ? record.title : AUTO_NAME;
+			const rawTitle = typeof record.title === "string" && record.title !== "" ? record.title : void 0;
+			const title = rawTitle ?? AUTO_NAME;
+			const customTitle = typeof record.customTitle === "boolean" ? record.customTitle : rawTitle !== void 0 && !AUTO_TITLE.test(rawTitle);
 			const startup = typeof record.startup === "string" && record.startup.trim() !== "" ? record.startup : void 0;
 			const autoStart = typeof record.autoStart === "boolean" ? record.autoStart : void 0;
 			return {
 				id: record.id,
 				title,
+				...customTitle ? { customTitle: true } : {},
 				...startup === void 0 ? {} : { startup },
 				...autoStart === void 0 ? {} : { autoStart }
 			};
@@ -16330,12 +16334,12 @@ window.__ModuleLoader__.load({
 		*/
 		const SUBMITTED = /[\r\n]/;
 		/**
-		* One terminal card's vertical pitch: the 56px card plus the 6px flex gap,
+		* One terminal card's vertical pitch: the 37px card plus the 6px flex gap,
 		* mirroring `.dsh-ct-term` and `.dsh-ct-terms` in styles.ts. The drop line is
 		* positioned at whole pitches from the list top, which lands it in the gap
 		* before the card at the insertion index.
 		*/
-		const CARD_PITCH = 62;
+		const CARD_PITCH = 43;
 		/**
 		* The workspace list's scrollbar alpha, 0..1.
 		*
@@ -16364,7 +16368,7 @@ window.__ModuleLoader__.load({
 		* the pointer, as an index into the current list (`0..length`, where `length`
 		* is "after the last row").
 		*
-		* Cards are a fixed 56px tall with a 6px gap ({@link CARD_PITCH}), so geometry
+		* Cards are a fixed 37px tall with a 6px gap ({@link CARD_PITCH}), so geometry
 		* alone answers it — no per-row hit testing. The pointer's upper half of a
 		* card rounds to the slot above it, its lower half to the slot below.
 		* `dragover` and `drop` both call this, so the line always shows exactly where
@@ -17520,51 +17524,40 @@ window.__ModuleLoader__.load({
 					const isRenaming = renamingId === terminal.id;
 					const activity = activities[terminal.id] ?? NEVER_ACTIVITY;
 					const activityLabel = t(activity.phase === "running" ? "terminal.activity.running" : activity.phase === "idle" ? "terminal.activity.last" : "terminal.activity.never");
-					const meta = [h("span", {
+					const running = activity.phase === "running";
+					const command = activity.command === void 0 ? void 0 : previewCommand(activity.command);
+					const titleText = terminal.customTitle ? terminal.title : command ?? (running ? activityLabel : "No commands yet");
+					const titleKind = terminal.customTitle ? "custom" : command !== void 0 ? "command" : running ? "status" : "empty";
+					const titleClass = [
+						"dsh-ct-term-title",
+						`dsh-ct-term-title-${titleKind}`,
+						running ? "dsh-ct-term-title-running" : `dsh-ct-term-title-${activity.phase}`
+					].join(" ");
+					const title = running ? h(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
+						key: "title",
+						active: true,
+						className: titleClass,
+						contentClassName: "dsh-ct-term-title-content",
+						children: titleText
+					}) : h("span", {
+						key: "title",
+						className: titleClass,
+						lang: titleKind === "empty" ? "en" : void 0
+					}, titleText);
+					const hoverLabel = (terminal.customTitle || command !== void 0) && activity.phase !== "never" ? `${titleText} · ${activity.phase === "running" ? t("terminal.activity.running") : t("terminal.activity.last")}` : titleText;
+					const children = [h("span", {
 						key: "state",
 						className: "dsh-ct-sr-only"
-					}, activityLabel)];
-					if (activity.command !== void 0) {
-						const command = previewCommand(activity.command);
-						meta.push(activity.phase === "running" ? h(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
-							key: "command",
-							active: true,
-							className: "dsh-ct-term-command dsh-ct-term-command-running",
-							contentClassName: "dsh-ct-term-command-content",
-							children: command
-						}) : h("span", {
-							key: "command",
-							className: "dsh-ct-term-command"
-						}, command));
-					} else if (activity.phase === "running") meta.push(h(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
-						key: "command",
-						active: true,
-						className: "dsh-ct-term-command dsh-ct-term-command-running",
-						contentClassName: "dsh-ct-term-command-content",
-						children: t("terminal.activity.running")
-					}));
-					else if (activity.phase === "never") meta.push(h("span", {
-						key: "hint",
-						className: "dsh-ct-term-hint",
-						lang: "en"
-					}, "No commands yet"));
-					const children = [h("div", {
-						key: "head",
-						className: "dsh-ct-term-head"
-					}, isRenaming ? renderRenameInput(row, terminal) : h("span", {
-						key: "title",
-						className: "dsh-ct-term-title"
-					}, terminal.title), isRenaming ? null : renderOverflowMenu(row, terminal, "dsh-ct-term-actions")), h("div", {
-						key: "meta",
-						className: `dsh-ct-term-meta dsh-ct-term-meta-${activity.phase}`,
-						title: activity.command
-					}, meta)];
+					}, activityLabel), h("div", {
+						key: "line",
+						className: "dsh-ct-term-line",
+						title: isRenaming ? void 0 : hoverLabel
+					}, isRenaming ? renderRenameInput(row, terminal) : title, isRenaming ? null : renderOverflowMenu(row, terminal, "dsh-ct-term-actions"))];
 					const menuOpen = menuId === terminal.id;
 					return h("div", {
 						key: terminal.id,
 						className: `dsh-ct-term${isActive ? " dsh-ct-term-active" : ""}${menuOpen ? " dsh-ct-term-menu-open" : ""}${drag?.id === terminal.id ? " dsh-ct-term-dragging" : ""}`,
 						"data-activity": activity.phase,
-						title: row.path,
 						draggable: !isRenaming,
 						onDragStart: (event) => {
 							setDrag({
@@ -17969,18 +17962,19 @@ window.__ModuleLoader__.load({
 			".dsh-ct-chevron-open{transform:none}",
 			".dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}",
 			".dsh-ct-terms-tree{padding:0 0 6px}",
-			".dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:3px;height:56px;padding:8px 5.5px 8px 7.5px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}",
+			".dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;height:37px;padding:8px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}",
 			".dsh-ct-term:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,var(--dsw-alias-label-primary) 8%);color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-term-dragging{opacity:.4}",
 			".dsh-ct-drop-line{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}",
-			".dsh-ct-term-head{display:flex;align-items:center;gap:4px;height:20px;min-width:0}",
-			".dsh-ct-term-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:20px}",
-			".dsh-ct-term-meta{display:flex;align-items:center;gap:0;height:16px;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}",
-			".dsh-ct-term-command{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary)}",
-			".dsh-ct-term .dsh-ct-term-command-running{display:flex;flex:0 1 auto;width:auto;max-width:100%;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}",
-			".dsh-ct-term .dsh-ct-term-command-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-			".dsh-ct-term-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}",
+			".dsh-ct-term-line{display:flex;align-items:center;gap:4px;height:20px;min-width:0}",
+			".dsh-ct-term-title{flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:20px}",
+			".dsh-ct-term-title-custom{font-family:inherit;font-size:13px}",
+			".dsh-ct-term-title-command{font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}",
+			".dsh-ct-term-title-idle{color:var(--dsw-alias-label-secondary)}",
+			".dsh-ct-term-title-never{color:var(--dsw-alias-label-tertiary)}",
+			".dsh-ct-term .dsh-ct-term-title-running{display:flex;flex:1 1 0%;width:auto;max-width:none;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}",
+			".dsh-ct-term .dsh-ct-term-title-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 			".dsh-ct-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}",
 			".dsh-ct-term-actions{flex:none;display:inline-flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity .1s ease}",
 			".dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term:focus-within .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{opacity:1;pointer-events:auto}",
@@ -17988,7 +17982,7 @@ window.__ModuleLoader__.load({
 			".dsh-ct-svg{display:block;width:16px;height:16px}",
 			".dsh-ct-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:1;cursor:pointer}",
 			".dsh-ct-icon:hover{color:var(--dsw-alias-label-primary)}",
-			".dsh-ct-rename{flex:1;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;line-height:20px;outline:0;caret-color:currentColor}",
+			".dsh-ct-rename{flex:1 1 0%;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:20px;outline:0;caret-color:currentColor}",
 			"@media (hover: none){.dsh-ct-ws-add,.dsh-ct-term-actions{opacity:.8;pointer-events:auto}}",
 			".dsh-ct-cmd-dialog.dsh-ct-cmd-dialog{width:min(550px,100%)}",
 			".dsh-ct-cmd-content{min-height:0;max-height:100%}",
@@ -18190,7 +18184,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "更多操作",
 			"terminal.input": "终端输入",
 			"terminal.activity.running": "运行中",
-			"terminal.activity.last": "上次",
+			"terminal.activity.last": "上次运行",
 			"terminal.activity.never": "尚未运行命令",
 			"terminal.ended": "已结束",
 			"terminal.exitCode": "退出码 {code}",
@@ -18248,7 +18242,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "More actions",
 			"terminal.input": "Terminal input",
 			"terminal.activity.running": "Running",
-			"terminal.activity.last": "Last",
+			"terminal.activity.last": "Last run",
 			"terminal.activity.never": "No commands yet",
 			"terminal.ended": "Ended",
 			"terminal.exitCode": "Exit code {code}",
@@ -18306,7 +18300,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "その他の操作",
 			"terminal.input": "ターミナル入力",
 			"terminal.activity.running": "実行中",
-			"terminal.activity.last": "前回",
+			"terminal.activity.last": "前回の実行",
 			"terminal.activity.never": "コマンド未実行",
 			"terminal.ended": "終了しました",
 			"terminal.exitCode": "終了コード {code}",
@@ -18364,7 +18358,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "Más acciones",
 			"terminal.input": "Entrada de terminal",
 			"terminal.activity.running": "En ejecución",
-			"terminal.activity.last": "Último",
+			"terminal.activity.last": "Última ejecución",
 			"terminal.activity.never": "Aún sin comandos",
 			"terminal.ended": "Finalizada",
 			"terminal.exitCode": "Código de salida {code}",
@@ -18422,7 +18416,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "Plus d’actions",
 			"terminal.input": "Saisie du terminal",
 			"terminal.activity.running": "En cours",
-			"terminal.activity.last": "Dernière",
+			"terminal.activity.last": "Dernière exécution",
 			"terminal.activity.never": "Aucune commande",
 			"terminal.ended": "Terminé",
 			"terminal.exitCode": "Code de sortie {code}",
@@ -18480,7 +18474,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "Weitere Aktionen",
 			"terminal.input": "Terminal-Eingabe",
 			"terminal.activity.running": "Läuft",
-			"terminal.activity.last": "Zuletzt",
+			"terminal.activity.last": "Letzter Lauf",
 			"terminal.activity.never": "Noch keine Befehle",
 			"terminal.ended": "Beendet",
 			"terminal.exitCode": "Exit-Code {code}",
@@ -18538,7 +18532,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "Другие действия",
 			"terminal.input": "Ввод терминала",
 			"terminal.activity.running": "Выполняется",
-			"terminal.activity.last": "Последняя",
+			"terminal.activity.last": "Последний запуск",
 			"terminal.activity.never": "Команд ещё не было",
 			"terminal.ended": "Завершён",
 			"terminal.exitCode": "Код выхода {code}",
@@ -18596,7 +18590,7 @@ window.__ModuleLoader__.load({
 			"terminal.more": "Mais ações",
 			"terminal.input": "Entrada do terminal",
 			"terminal.activity.running": "Em execução",
-			"terminal.activity.last": "Último",
+			"terminal.activity.last": "Última execução",
 			"terminal.activity.never": "Nenhum comando ainda",
 			"terminal.ended": "Encerrado",
 			"terminal.exitCode": "Código de saída {code}",

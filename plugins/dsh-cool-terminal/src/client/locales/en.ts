@@ -29,7 +29,7 @@ export const en = {
   'terminal.more': 'More actions',
   'terminal.input': 'Terminal input',
   'terminal.activity.running': 'Running',
-  'terminal.activity.last': 'Last',
+  'terminal.activity.last': 'Last run',
   'terminal.activity.never': 'No commands yet',
   'terminal.ended': 'Ended',
   'terminal.exitCode': 'Exit code {code}',

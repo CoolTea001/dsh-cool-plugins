@@ -31,7 +31,7 @@ export const ru = {
   'terminal.more': 'Другие действия',
   'terminal.input': 'Ввод терминала',
   'terminal.activity.running': 'Выполняется',
-  'terminal.activity.last': 'Последняя',
+  'terminal.activity.last': 'Последний запуск',
   'terminal.activity.never': 'Команд ещё не было',
   'terminal.ended': 'Завершён',
   'terminal.exitCode': 'Код выхода {code}',

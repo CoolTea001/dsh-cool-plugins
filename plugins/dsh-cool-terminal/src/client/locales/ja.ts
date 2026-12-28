@@ -29,7 +29,7 @@ export const ja = {
   'terminal.more': 'その他の操作',
   'terminal.input': 'ターミナル入力',
   'terminal.activity.running': '実行中',
-  'terminal.activity.last': '前回',
+  'terminal.activity.last': '前回の実行',
   'terminal.activity.never': 'コマンド未実行',
   'terminal.ended': '終了しました',
   'terminal.exitCode': '終了コード {code}',

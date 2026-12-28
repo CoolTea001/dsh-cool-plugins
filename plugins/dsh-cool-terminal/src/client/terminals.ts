@@ -14,6 +14,13 @@ export interface TerminalDef {
   readonly id: string
   readonly title: string
   /**
+   * True once the user gave this console its own name. Such a name stays the
+   * card title regardless of command activity; an unnamed console lets the
+   * command preview take that slot. Saved consoles without the flag are
+   * inferred from {@link AUTO_TITLE} when loaded.
+   */
+  readonly customTitle?: boolean
+  /**
    * Shell command to run once whenever this console gets a fresh shell.
    *
    * It is stored as one line of shell text and typed into the PTY, so it sees
@@ -149,7 +156,9 @@ export function renameTerminal(
 ): TerminalDef[] {
   const trimmed = title.trim()
   if (trimmed === '') return [...list]
-  return list.map(terminal => (terminal.id === id ? { ...terminal, title: trimmed } : terminal))
+  return list.map(terminal => (
+    terminal.id === id ? { ...terminal, title: trimmed, customTitle: true } : terminal
+  ))
 }
 
 /**
@@ -243,7 +252,11 @@ function parseTerminalDef(item: unknown): TerminalDef | undefined {
   if (item === null || typeof item !== 'object') return undefined
   const record = item as Record<string, unknown>
   if (typeof record.id !== 'string' || record.id === '') return undefined
-  const title = typeof record.title === 'string' && record.title !== '' ? record.title : AUTO_NAME
+  const rawTitle = typeof record.title === 'string' && record.title !== '' ? record.title : undefined
+  const title = rawTitle ?? AUTO_NAME
+  const customTitle = typeof record.customTitle === 'boolean'
+    ? record.customTitle
+    : rawTitle !== undefined && !AUTO_TITLE.test(rawTitle)
   // A blank command is the same as none; keeping it as an empty string would
   // make the dialog and the autostart runner disagree about whether one exists.
   const startup = typeof record.startup === 'string' && record.startup.trim() !== ''
@@ -253,6 +266,7 @@ function parseTerminalDef(item: unknown): TerminalDef | undefined {
   return {
     id: record.id,
     title,
+    ...(customTitle ? { customTitle: true } : {}),
     ...(startup === undefined ? {} : { startup }),
     ...(autoStart === undefined ? {} : { autoStart }),
   }

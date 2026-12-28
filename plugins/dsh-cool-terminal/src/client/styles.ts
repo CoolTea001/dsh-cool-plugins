@@ -191,10 +191,10 @@ export const TERMINAL_CSS = [
   '.dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}',
   '.dsh-ct-terms-tree{padding:0 0 6px}',
 
-  // Terminal card: one 56px block with a quiet default fill, but no
-  // border. The fill separates terminals from headers without turning every
-  // row into a framed box; state changes and long commands cannot resize it.
-  '.dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:3px;height:56px;padding:8px 5.5px 8px 7.5px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}',
+  // Terminal card: one 37px row whose title is its only visible label. The
+  // fill separates terminals from headers without turning every row into a
+  // framed box; state changes and long commands cannot resize it.
+  '.dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;height:37px;padding:8px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}',
   '.dsh-ct-term:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,var(--dsw-alias-label-primary) 8%);color:var(--dsw-alias-label-primary)}',
   // Selection keeps the resting surface and marks it with a 0.5px primary
   // hairline; the transparent resting border reserves the same space so
@@ -204,16 +204,20 @@ export const TERMINAL_CSS = [
   // gap rather than inside a card, so it never inherits the dragged fading.
   '.dsh-ct-term-dragging{opacity:.4}',
   '.dsh-ct-drop-line{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}',
-  '.dsh-ct-term-head{display:flex;align-items:center;gap:4px;height:20px;min-width:0}',
-  '.dsh-ct-term-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:20px}',
-  '.dsh-ct-term-meta{display:flex;align-items:center;gap:0;height:16px;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
-  '.dsh-ct-term-command{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary)}',
+  '.dsh-ct-term-line{display:flex;align-items:center;gap:4px;height:20px;min-width:0}',
+  // The one visible line is the user's console name when they gave it one,
+  // otherwise the current or most recent command, otherwise the empty hint.
+  // Command and empty titles keep the command styling; custom names stay sans.
+  '.dsh-ct-term-title{flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:20px}',
+  '.dsh-ct-term-title-custom{font-family:inherit;font-size:13px}',
+  '.dsh-ct-term-title-command{font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}',
+  '.dsh-ct-term-title-idle{color:var(--dsw-alias-label-secondary)}',
+  '.dsh-ct-term-title-never{color:var(--dsw-alias-label-tertiary)}',
   // Running text uses the shared TextShimmer primitive. Its sweep reads one
   // token, rebound here to a primary/label mix so the glint stays visible in
   // both appearances while the resting glyphs stay the primary colour.
-  '.dsh-ct-term .dsh-ct-term-command-running{display:flex;flex:0 1 auto;width:auto;max-width:100%;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}',
-  '.dsh-ct-term .dsh-ct-term-command-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-  '.dsh-ct-term-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-ct-term .dsh-ct-term-title-running{display:flex;flex:1 1 0%;width:auto;max-width:none;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}',
+  '.dsh-ct-term .dsh-ct-term-title-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '.dsh-ct-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
   // Like the workspace add action, the overflow trigger reserves its slot but
   // paints only for the hovered, selected, focused, or open card.
@@ -227,7 +231,7 @@ export const TERMINAL_CSS = [
   '.dsh-ct-icon:hover{color:var(--dsw-alias-label-primary)}',
   // Inline rename edits in place: no field chrome, so only the caret and the
   // text reveal that the label became editable.
-  '.dsh-ct-rename{flex:1;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;line-height:20px;outline:0;caret-color:currentColor}',
+  '.dsh-ct-rename{flex:1 1 0%;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:20px;outline:0;caret-color:currentColor}',
   '@media (hover: none){.dsh-ct-ws-add,.dsh-ct-term-actions{opacity:.8;pointer-events:auto}}',
 
   // Common-commands dialog. The chrome (mask, card, header, footer) is the

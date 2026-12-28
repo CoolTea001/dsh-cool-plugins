@@ -31,7 +31,7 @@ export const fr = {
   'terminal.more': 'Plus d’actions',
   'terminal.input': 'Saisie du terminal',
   'terminal.activity.running': 'En cours',
-  'terminal.activity.last': 'Dernière',
+  'terminal.activity.last': 'Dernière exécution',
   'terminal.activity.never': 'Aucune commande',
   'terminal.ended': 'Terminé',
   'terminal.exitCode': 'Code de sortie {code}',
