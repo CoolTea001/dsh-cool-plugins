@@ -256,6 +256,18 @@ type UiKey =
   | 'diff.copied'
   | 'diff.expand'
   | 'diff.collapse'
+  /** The media preview beside a diff: its sides, states, and view toggle. */
+  | 'media.before'
+  | 'media.after'
+  | 'media.added'
+  | 'media.deleted'
+  | 'media.loading'
+  | 'media.failed'
+  | 'media.retry'
+  | 'media.imageOpen'
+  | 'media.imageClose'
+  | 'media.showDiff'
+  | 'media.showPreview'
   /** The operations this page cannot finish, and the merge the form can. */
   | 'operation.rebase'
   | 'operation.cherryPick'
@@ -519,6 +531,18 @@ export const en = {
   'diff.copied': 'Copied',
   'diff.expand': 'Expand this file\'s diff',
   'diff.collapse': 'Collapse this file\'s diff',
+
+  'media.before': 'Before',
+  'media.after': 'After',
+  'media.added': 'Added',
+  'media.deleted': 'Deleted',
+  'media.loading': 'Loading preview…',
+  'media.failed': 'Could not load this media',
+  'media.retry': 'Try again',
+  'media.imageOpen': 'Open the original image',
+  'media.imageClose': 'Close the image',
+  'media.showDiff': 'Show text diff',
+  'media.showPreview': 'Show media preview',
 
   'operation.rebase': 'Rebase',
   'operation.cherryPick': 'Cherry-pick',
@@ -851,6 +875,18 @@ export const zh: typeof en = {
   'diff.copied': '已复制',
   'diff.expand': '展开此文件的差异',
   'diff.collapse': '折叠此文件的差异',
+
+  'media.before': '修改前',
+  'media.after': '修改后',
+  'media.added': '新增',
+  'media.deleted': '删除',
+  'media.loading': '正在加载预览…',
+  'media.failed': '无法加载该媒体',
+  'media.retry': '重试',
+  'media.imageOpen': '查看原图',
+  'media.imageClose': '关闭图片',
+  'media.showDiff': '查看文本差异',
+  'media.showPreview': '查看媒体预览',
 
   'operation.rebase': '变基',
   'operation.cherryPick': '拣选',

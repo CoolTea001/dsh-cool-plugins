@@ -23,6 +23,7 @@ export declare const ROUTES: {
     readonly open: "/dsh-cool-terminal/api/open";
     readonly stream: "/dsh-cool-terminal/api/stream";
     readonly input: "/dsh-cool-terminal/api/input";
+    readonly resize: "/dsh-cool-terminal/api/resize";
     readonly signal: "/dsh-cool-terminal/api/signal";
     readonly close: "/dsh-cool-terminal/api/close";
 };

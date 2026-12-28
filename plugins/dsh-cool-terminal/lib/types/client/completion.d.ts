@@ -263,15 +263,31 @@ export declare function stepKey(session: CompletionSession, data: string, comman
  * The bytes that replace the current line with `body` — and the resulting
  * model. No newline: the filled command waits at the prompt for the user.
  *
- * Ctrl+E puts the caret at the line end (readline, zsh, and fish all bind
- * it), then one Backspace per modeled character erases the line. Extra
- * backspaces past the start of the editable buffer are no-ops in a line
- * editor — they cannot eat the prompt — so a model one keystroke ahead of an
- * in-flight echo still erases exactly the line rather than too much of it.
+ * End puts a mid-line caret at the line end across the shells' line editors,
+ * including PSReadLine's default Windows edit mode; Ctrl+E would be inserted
+ * literally there instead of moving the caret. At the end no key is needed,
+ * so the common fill sends no escape sequence. Then one Backspace per modeled
+ * character erases the line. Extra backspaces past the start of the editable
+ * buffer are no-ops in a line editor — they cannot eat the prompt — so a model
+ * one keystroke ahead of an in-flight echo still erases exactly the line
+ * rather than too much of it.
  *
- * Only ever called while the popup is open, i.e. while the model is trusted.
+ * Only ever called for a trusted line — an open popup or a managed history
+ * recall that has just been validated against the screen.
  */
 export declare function fillLine(line: LineModel, body: string): {
+    forward: string;
+    line: LineModel;
+};
+/**
+ * Replace a cmd.exe command line during managed history recall.
+ *
+ * cmd.exe can echo xterm's End sequence (`ESC[F`) literally instead of moving
+ * the caret. A caret already at the end is therefore restored using only
+ * Backspaces; from the middle, Ctrl+C abandons the line and the recalled text
+ * starts at the fresh prompt. No escape sequence is sent in either case.
+ */
+export declare function fillCmdLine(line: LineModel, body: string): {
     forward: string;
     line: LineModel;
 };

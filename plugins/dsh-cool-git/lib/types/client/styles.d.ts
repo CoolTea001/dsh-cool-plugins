@@ -34,6 +34,16 @@
 /** Class the Git View renders on its root; the stylesheet's only anchor. */
 export declare const GIT_ROOT_CLASS = "dsh-cg-root";
 /**
+ * The fixed row heights of the changed-path list.
+ *
+ * The list virtualises by arithmetic rather than by measuring, so these are the
+ * same numbers its window and this stylesheet both use.
+ */
+export declare const CHANGE_GROUP_HEIGHT = 24;
+export declare const CHANGE_FOLDER_HEIGHT = 24;
+export declare const CHANGE_FILE_HEIGHT = 26;
+export declare const CHANGE_GROUP_GAP = 4;
+/**
  * Insert the stylesheet once for the plugin lifetime.
  *
  * The tag carries the platform's style-ownership record — `data-plugin` with this

@@ -20,7 +20,7 @@
 import { IMAGE_MAX_BYTES, imageMediaTypeOf } from '../shared/kinds.js'
 import { ignoredNames } from './gitignore.js'
 import { isHiddenName, platformHiddenNames } from './hidden.js'
-import { absoluteOf, hasCode, messageOf, policyFor, readPath, resolveRoot, scopeOf } from './scope.js'
+import { absoluteOf, hasCode, messageOf, policyFor, readPath, resolveRoot, resolveWorkspace } from './scope.js'
 import { desktopFacts, writableWorkspace } from './changes.js'
 import type { FileEntry, ListPayload, ReadPayload, SavePayload, SearchMatch, SearchPayload, TextPayload } from '../shared/contract.js'
 
@@ -84,22 +84,29 @@ export async function listDirectory(ctx: any, sessionId: unknown, rawPath: unkno
   const path = readPath(rawPath)
   if (path === undefined) return { ok: false, error: 'The path must be a workspace-relative path' }
 
-  const root = await resolveRoot(ctx, sessionId)
-  if (root === undefined) return { ok: false, error: 'This session has no working directory to browse' }
-
   const files = ctx.get('workspaceFiles')
   if (files === undefined) return { ok: false, error: 'The workspace file service is not mounted' }
+  const access = await resolveWorkspace(ctx, sessionId)
+  if (access === undefined) return { ok: false, error: 'This session has no working directory to browse' }
 
-  const workspace = await workspaceName(ctx, root)
+  const workspace = await workspaceName(ctx, access.root)
 
   try {
-    const listing = await files.list(scopeOf(sessionId, root), path === '' ? '.' : path, undefined)
+    // DSH 0.4 expects an authorized { sessionId, roots } scope and an absolute
+    // location; the old (scope, relativePath) call fails inside scope.roots.
+    const listing = access.current
+      ? await files.list(
+        access.scope,
+        { path: absoluteOf(access.root, path) },
+        new AbortController().signal,
+      )
+      : await files.list(access.scope, path === '' ? '.' : path, undefined)
     const entries: any[] = Array.isArray(listing.entries) ? listing.entries : []
     // The platform's own hidden mark is not part of a listing, so it is asked
     // for once per level rather than once per child. The directory the answer
     // actually came from is the one to probe: a symlinked level resolves to its
     // target, and the names to judge are that target's children.
-    const absolute = typeof listing.path === 'string' ? absoluteOf(root, listing.path) : root
+    const absolute = typeof listing.path === 'string' ? absoluteOf(access.root, listing.path) : access.root
     const names = entries.map((entry: any): string => String(entry.name))
     // The two questions are independent — a hidden entry is not an ignored one —
     // and both answer for the whole level, so they are asked together rather than
@@ -112,7 +119,7 @@ export async function listDirectory(ctx: any, sessionId: unknown, rawPath: unkno
     return {
       ok: true,
       path: typeof listing.path === 'string' ? listing.path : path,
-      root,
+      root: access.root,
       ...(workspace === undefined ? {} : { workspace }),
       entries: entries.map((entry: any, index: number): FileEntry => {
         const name = names[index] ?? String(entry.name)
@@ -166,23 +173,22 @@ export async function searchWorkspace(
     return { ok: false, error: `The search query must be at most ${MAX_SEARCH_QUERY} characters` }
   }
 
-  const root = await resolveRoot(ctx, sessionId)
-  if (root === undefined) return { ok: false, error: 'This session has no working directory to browse' }
-
   const files = ctx.get('workspaceFiles')
   if (files === undefined) return { ok: false, error: 'The workspace file service is not mounted' }
+  const access = await resolveWorkspace(ctx, sessionId)
+  if (access === undefined) return { ok: false, error: 'This session has no working directory to browse' }
 
   try {
-    const result = await files.search(
-      scopeOf(sessionId, root),
-      {
-        query,
-        excludedPaths: [],
-        includeHidden: includeHidden === true,
-        respectGitignore: true,
-      },
-      new AbortController().signal,
-    )
+    const request = {
+      query,
+      excludedPaths: [],
+      includeHidden: includeHidden === true,
+      respectGitignore: true,
+    }
+    const signal = new AbortController().signal
+    const result = access.current
+      ? await files.search(access.scope, { path: access.root }, request, signal)
+      : await files.search(access.scope, request, signal)
     const matches: SearchMatch[] = Array.isArray(result?.matches)
       ? result.matches
         .filter((match: any): boolean => typeof match?.path === 'string' && match.path !== '')
@@ -214,14 +220,20 @@ export async function readFile(ctx: any, sessionId: unknown, rawPath: unknown): 
   const path = readPath(rawPath)
   if (path === undefined || path === '') return { ok: false, error: 'The path must name a workspace file' }
 
-  const root = await resolveRoot(ctx, sessionId)
-  if (root === undefined) return { ok: false, error: 'This session has no working directory to browse' }
-
   const files = ctx.get('workspaceFiles')
   if (files === undefined) return { ok: false, error: 'The workspace file service is not mounted' }
+  const access = await resolveWorkspace(ctx, sessionId)
+  if (access === undefined) return { ok: false, error: 'This session has no working directory to browse' }
 
   try {
-    const page = await files.read(scopeOf(sessionId, root), path, { limit: READ_LINES }, undefined)
+    const page = access.current
+      ? await files.read(
+        access.scope,
+        { path: absoluteOf(access.root, path) },
+        { limit: READ_LINES },
+        new AbortController().signal,
+      )
+      : await files.read(access.scope, path, { limit: READ_LINES }, undefined)
     return {
       ok: true,
       path,

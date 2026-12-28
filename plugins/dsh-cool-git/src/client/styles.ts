@@ -41,6 +41,17 @@ declare const __DSH_CG_PLUGIN_ID__: string
 /** Class the Git View renders on its root; the stylesheet's only anchor. */
 export const GIT_ROOT_CLASS = 'dsh-cg-root'
 
+/**
+ * The fixed row heights of the changed-path list.
+ *
+ * The list virtualises by arithmetic rather than by measuring, so these are the
+ * same numbers its window and this stylesheet both use.
+ */
+export const CHANGE_GROUP_HEIGHT = 24
+export const CHANGE_FOLDER_HEIGHT = 24
+export const CHANGE_FILE_HEIGHT = 26
+export const CHANGE_GROUP_GAP = 4
+
 /** CSS rules, one selector per line. */
 const GIT_CSS = [
   // 1. Shell integration.
@@ -121,6 +132,8 @@ const GIT_CSS = [
   '.dsh-cg-head{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px}',
   '.dsh-cg-head-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.02em}',
   '.dsh-cg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 8px 8px 8px}',
+  '.dsh-cg-virtual{position:relative}',
+  '.dsh-cg-slot{position:absolute;left:0;right:0}',
   // Every scrollport the tab owns — the sidebar's two panes here, the branch
   // dialog's list below, and the diff pane's own scrollers, which state the same
   // binding by sharing this selector — keeps the platform's bar out of the frame
@@ -737,10 +750,9 @@ const GIT_CSS = [
   // what keeps the pane from reading as two headings above two separate trees. A
   // half with no rows under it draws no root at all (`ChangeList`), because a
   // root without branches would be the heading the header is not.
-  '.dsh-cg-group{display:flex;flex-direction:column}',
-  '.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}',
+  `.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:${CHANGE_GROUP_HEIGHT}px;border-radius:var(--dsw-radius-sm,6px)}`,
   '.dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-  '.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+  `.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:${CHANGE_GROUP_HEIGHT}px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
   // The chevron is the folder rows' own: one 16px seat with a 12px mark, turned a
   // quarter once the group is open. The group sits at depth 0 (see `treeDepth`),
   // so its children's rows begin one indent step further in.
@@ -774,13 +786,13 @@ const GIT_CSS = [
   // drawn over the row's end rather than in a slot of its own, which is what lets
   // the selection button reach the row's own end and the hover bubble that hangs
   // from it start outside the row instead of on top of the control.
-  '.dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:26px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}',
+  `.dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:${CHANGE_FILE_HEIGHT}px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}`,
   '.dsh-cg-row-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}',
   '.dsh-cg-row-wrap[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}',
   // The trailing padding reserves the actions' width — one control, or two on an
   // unstaged row (the override below) — so a long name still elides short of
   // them and revealing them never moves the text.
-  '.dsh-cg-row{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;height:26px;padding:0 26px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+  `.dsh-cg-row{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;height:${CHANGE_FILE_HEIGHT}px;padding:0 26px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
   // The row's trailing actions: laid over the row's end rather than given a
   // flex slot each, so the selection button underneath owns the full width.
   // Hidden at rest, and they arrive for exactly three states: the pointer over
@@ -838,7 +850,7 @@ const GIT_CSS = [
   // siblings of the button, and the wrapper owns the hover fill so it covers
   // them too. The indent is drawn on the button, which inherits the level from
   // the wrapper.
-  '.dsh-cg-folder-wrap{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}',
+  `.dsh-cg-folder-wrap{position:relative;display:flex;align-items:center;height:${CHANGE_FOLDER_HEIGHT}px;border-radius:var(--dsw-radius-sm,6px)}`,
   '.dsh-cg-folder-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}',
   '.dsh-cg-folder-wrap .dsh-cg-row-action{height:24px}',
   '.dsh-cg-folder-wrap:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-folder-wrap .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}',
@@ -846,7 +858,7 @@ const GIT_CSS = [
   // staged folder, two on an unstaged one, so revealing them never moves the name.
   '.dsh-cg-folder-wrap[data-actions=stage] .dsh-cg-folder{padding-right:26px}',
   '.dsh-cg-folder-wrap[data-actions=both] .dsh-cg-folder{padding-right:46px}',
-  '.dsh-cg-folder{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+  `.dsh-cg-folder{display:flex;align-items:center;gap:2px;width:100%;height:${CHANGE_FOLDER_HEIGHT}px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
   // The chevron is the same disclosure mark the diff pane's file titles use,
   // turned a quarter once the folder is open. Its seat is the badge's own 16px,
   // so a folder's name and the name of a file under it start in the same column.
@@ -1126,7 +1138,33 @@ const GIT_CSS = [
 
   '.dsh-cg-conflict-choose{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}',
 
-  // 4. Wallpaper.
+  // 4. Media preview.
+  //
+  // One card per side so a new or deleted file still keeps the before/after
+  // question visible: the missing side says so in place of an empty element.
+  // The grid collapses to one column when the pane is too narrow for two
+  // pictures, which is how a split diff stays readable on a phone-width tab.
+  '.dsh-cg-media{display:flex;flex-direction:column;gap:10px;padding:12px}',
+  '.dsh-cg-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}',
+  '.dsh-cg-media-side{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}',
+  '.dsh-cg-media-label{color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}',
+  '.dsh-cg-media-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+  '.dsh-cg-media-open{display:flex;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}',
+  '.dsh-cg-media-img{display:block;max-width:100%;max-height:440px;height:auto;object-fit:contain}',
+  // The picture fades in as it decodes; the status line explains the blank card
+  // while a large file is still on its way from the Host.
+  '.dsh-cg-media-body[data-state=loading] .dsh-cg-media-img{opacity:0}',
+  '.dsh-cg-media-video{display:block;width:100%;max-height:440px;background:var(--dsw-alias-bg-layer-1)}',
+  '.dsh-cg-media-audio{display:block;width:100%;min-width:200px;padding:12px}',
+  '.dsh-cg-media-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;pointer-events:none}',
+  '.dsh-cg-media-failed{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px}',
+  '.dsh-cg-media-retry{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;text-decoration:underline;cursor:pointer}',
+  '.dsh-cg-media-missing{display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);color:var(--dsw-alias-label-tertiary);font-size:11.5px}',
+  '.dsh-cg-media-section{min-width:0}',
+  '.dsh-cg-media-head{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px}',
+  '.dsh-cg-media-section+.dsh-cg-media-section,.dsh-cg-file-head+.dsh-cg-media-section,.dsh-cg-file-body+.dsh-cg-media-section{border-top:.5px solid var(--dsw-alias-border-l3)}',
+
+  // 5. Wallpaper.
   //
   // `dsh-cool-theme` paints a fixed wallpaper layer behind the shell and marks
   // the document with `ct-bg-on` for as long as that layer is mounted; without

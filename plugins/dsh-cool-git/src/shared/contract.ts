@@ -1121,4 +1121,5 @@ export const ROUTES = {
   fetchUpstream: '/dsh-cool-git/api/fetch-upstream',
   pull: '/dsh-cool-git/api/pull',
   push: '/dsh-cool-git/api/push',
+  media: '/dsh-cool-git/api/media',
 } as const

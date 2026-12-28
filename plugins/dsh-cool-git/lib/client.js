@@ -203,6 +203,17 @@ window.__ModuleLoader__.load({
 			"diff.copied": "Copied",
 			"diff.expand": "Expand this file's diff",
 			"diff.collapse": "Collapse this file's diff",
+			"media.before": "Before",
+			"media.after": "After",
+			"media.added": "Added",
+			"media.deleted": "Deleted",
+			"media.loading": "Loading preview…",
+			"media.failed": "Could not load this media",
+			"media.retry": "Try again",
+			"media.imageOpen": "Open the original image",
+			"media.imageClose": "Close the image",
+			"media.showDiff": "Show text diff",
+			"media.showPreview": "Show media preview",
 			"operation.rebase": "Rebase",
 			"operation.cherryPick": "Cherry-pick",
 			"commit.finishMerge": "Finish merge",
@@ -478,6 +489,17 @@ window.__ModuleLoader__.load({
 			"diff.copied": "已复制",
 			"diff.expand": "展开此文件的差异",
 			"diff.collapse": "折叠此文件的差异",
+			"media.before": "修改前",
+			"media.after": "修改后",
+			"media.added": "新增",
+			"media.deleted": "删除",
+			"media.loading": "正在加载预览…",
+			"media.failed": "无法加载该媒体",
+			"media.retry": "重试",
+			"media.imageOpen": "查看原图",
+			"media.imageClose": "关闭图片",
+			"media.showDiff": "查看文本差异",
+			"media.showPreview": "查看媒体预览",
 			"operation.rebase": "变基",
 			"operation.cherryPick": "拣选",
 			"commit.finishMerge": "完成合并",
@@ -1756,7 +1778,8 @@ window.__ModuleLoader__.load({
 			fetch: "/dsh-cool-git/api/fetch",
 			fetchUpstream: "/dsh-cool-git/api/fetch-upstream",
 			pull: "/dsh-cool-git/api/pull",
-			push: "/dsh-cool-git/api/push"
+			push: "/dsh-cool-git/api/push",
+			media: "/dsh-cool-git/api/media"
 		};
 		// src/shared/error.ts
 		/**
@@ -2846,7 +2869,7 @@ window.__ModuleLoader__.load({
 		* @returns the section, ready for its paths, metadata, hunks, and counts.
 		*/
 		function newFile(header) {
-			return {
+			const file = {
 				header,
 				oldPath: "",
 				newPath: "",
@@ -2856,6 +2879,20 @@ window.__ModuleLoader__.load({
 				deletions: 0,
 				binary: false
 			};
+			if (header.startsWith("diff --git a/")) {
+				const body = header.slice(13);
+				const marker = " b/";
+				for (let at = body.indexOf(marker); at !== -1; at = body.indexOf(marker, at + 1)) {
+					const oldPath = body.slice(0, at);
+					const newPath = body.slice(at + 3);
+					if (oldPath === newPath) {
+						file.oldPath = oldPath;
+						file.newPath = newPath;
+						break;
+					}
+				}
+			}
+			return file;
 		}
 		/**
 		* Parse one unified diff into files, hunks, and line-numbered lines.
@@ -2898,10 +2935,25 @@ window.__ModuleLoader__.load({
 				}
 				if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) {
 					current.binary = true;
+					const named = /^Binary files (.*) and (.*) differ$/.exec(line);
+					if (named !== null) {
+						const oldPath = stripPrefix(named[1] ?? "");
+						const newPath = stripPrefix(named[2] ?? "");
+						if (current.oldPath === "" || current.newPath === "" || current.oldPath === current.newPath) {
+							current.oldPath = oldPath;
+							current.newPath = newPath;
+						}
+					}
 					continue;
 				}
 				if (hunk === null) {
-					if (line !== "") current.meta.push(line);
+					if (line !== "") {
+						current.meta.push(line);
+						const from = /^(?:rename|copy) from (.*)$/.exec(line);
+						if (from !== null) current.oldPath = from[1] ?? "";
+						const to = /^(?:rename|copy) to (.*)$/.exec(line);
+						if (to !== null) current.newPath = to[1] ?? "";
+					}
 					continue;
 				}
 				if (line.startsWith("\\")) {
@@ -3153,6 +3205,8 @@ window.__ModuleLoader__.load({
 			".dsh-cg-head{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px}",
 			".dsh-cg-head-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.02em}",
 			".dsh-cg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 8px 8px 8px}",
+			".dsh-cg-virtual{position:relative}",
+			".dsh-cg-slot{position:absolute;left:0;right:0}",
 			".dsh-cg-list,.dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}",
 			".dsh-cg-list:hover,.dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
 			".dsh-cg-commit-note:focus-visible{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
@@ -3298,10 +3352,9 @@ window.__ModuleLoader__.load({
 			".dsh-cg-commit-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 			".dsh-cg-commit-note{flex:none;margin:0;max-height:calc(5 * 1.45em);overflow-y:auto;overscroll-behavior:contain;padding-right:calc(var(--dsh-scrollbar-width,5px) + 4px);white-space:pre-line;overflow-wrap:anywhere;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:1.45}",
 			".dsh-cg-commit-note:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;border-radius:var(--dsw-radius-sm)}",
-			".dsh-cg-group{display:flex;flex-direction:column}",
-			".dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}",
+			`.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}`,
 			".dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}",
-			".dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
+			`.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
 			".dsh-cg-group-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}",
 			".dsh-cg-group-toggle[aria-expanded=true] .dsh-cg-group-chevron{transform:rotate(90deg)}",
 			".dsh-cg-group-chevron svg{width:14px;height:14px;display:block}",
@@ -3310,10 +3363,10 @@ window.__ModuleLoader__.load({
 			".dsh-cg-group-head[data-actions=both] .dsh-cg-group-toggle{padding-right:46px}",
 			".dsh-cg-group-head .dsh-cg-row-action{height:24px}",
 			".dsh-cg-group-head:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-group-head .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}",
-			".dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:26px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}",
+			`.dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:26px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}`,
 			".dsh-cg-row-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-cg-row-wrap[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}",
-			".dsh-cg-row{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;height:26px;padding:0 26px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
+			`.dsh-cg-row{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;height:26px;padding:0 26px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
 			".dsh-cg-row-actions{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:flex;align-items:center}",
 			".dsh-cg-row-wrap[data-actions=both] .dsh-cg-row{padding-right:46px}",
 			".dsh-cg-row-action{display:inline-flex;align-items:center;justify-content:center;width:22px;height:26px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);opacity:0;pointer-events:none;cursor:pointer;transition:opacity .1s ease,color .12s ease}",
@@ -3338,13 +3391,13 @@ window.__ModuleLoader__.load({
 			".dsh-cg-dot{flex:none;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cg-dir{color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cg-path .dsh-cg-dir{flex:0 100000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-			".dsh-cg-folder-wrap{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}",
+			`.dsh-cg-folder-wrap{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}`,
 			".dsh-cg-folder-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-cg-folder-wrap .dsh-cg-row-action{height:24px}",
 			".dsh-cg-folder-wrap:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-folder-wrap .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}",
 			".dsh-cg-folder-wrap[data-actions=stage] .dsh-cg-folder{padding-right:26px}",
 			".dsh-cg-folder-wrap[data-actions=both] .dsh-cg-folder{padding-right:46px}",
-			".dsh-cg-folder{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
+			`.dsh-cg-folder{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
 			".dsh-cg-folder-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}",
 			".dsh-cg-folder[aria-expanded=true] .dsh-cg-folder-chevron{transform:rotate(90deg)}",
 			".dsh-cg-folder-chevron svg{width:14px;height:14px;display:block}",
@@ -3423,6 +3476,23 @@ window.__ModuleLoader__.load({
 			".dsh-cg-conflict-fold-btn{flex:1 1 auto;display:block;padding:2px 12px 2px 50px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;text-align:left;cursor:pointer}",
 			".dsh-cg-conflict-fold-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
 			".dsh-cg-conflict-choose{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}",
+			".dsh-cg-media{display:flex;flex-direction:column;gap:10px;padding:12px}",
+			".dsh-cg-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}",
+			".dsh-cg-media-side{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}",
+			".dsh-cg-media-label{color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}",
+			".dsh-cg-media-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}",
+			".dsh-cg-media-open{display:flex;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}",
+			".dsh-cg-media-img{display:block;max-width:100%;max-height:440px;height:auto;object-fit:contain}",
+			".dsh-cg-media-body[data-state=loading] .dsh-cg-media-img{opacity:0}",
+			".dsh-cg-media-video{display:block;width:100%;max-height:440px;background:var(--dsw-alias-bg-layer-1)}",
+			".dsh-cg-media-audio{display:block;width:100%;min-width:200px;padding:12px}",
+			".dsh-cg-media-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;pointer-events:none}",
+			".dsh-cg-media-failed{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px}",
+			".dsh-cg-media-retry{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;text-decoration:underline;cursor:pointer}",
+			".dsh-cg-media-missing{display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);color:var(--dsw-alias-label-tertiary);font-size:11.5px}",
+			".dsh-cg-media-section{min-width:0}",
+			".dsh-cg-media-head{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px}",
+			".dsh-cg-media-section+.dsh-cg-media-section,.dsh-cg-file-head+.dsh-cg-media-section,.dsh-cg-file-body+.dsh-cg-media-section{border-top:.5px solid var(--dsw-alias-border-l3)}",
 			wallpaperCss(GIT_ROOT_CLASS)
 		].join("\n");
 		/**
@@ -3450,6 +3520,266 @@ window.__ModuleLoader__.load({
 		*/
 		function insertGitStyles() {
 			return insertPluginStyles("dsh-cool-git", GIT_CSS);
+		}
+		// src/shared/media.ts
+		/**
+		* Which changed paths the Git tab draws as media rather than as text.
+		*
+		* Both halves read this table: the page asks it which preview a row earns, and
+		* the Host's media route asks it which extensions its raw-bytes answer may
+		* serve. One list means a path the page previews and a path the server refuses
+		* cannot drift apart.
+		*
+		* A kind is decided by the path's extension alone — before a byte is requested —
+		* because the media type is also what the raw response declares. Formats the
+		* browser cannot decode (TIFF, for example) are deliberately absent: listing
+		* one would offer a reader a pane that can never fill, and would take away the
+		* source diff that is the only useful answer for it.
+		*/
+		const IMAGE_TYPES = {
+			apng: "image/apng",
+			avif: "image/avif",
+			bmp: "image/bmp",
+			gif: "image/gif",
+			ico: "image/x-icon",
+			jpe: "image/jpeg",
+			jpeg: "image/jpeg",
+			jpg: "image/jpeg",
+			png: "image/png",
+			svg: "image/svg+xml",
+			webp: "image/webp"
+		};
+		const VIDEO_TYPES = {
+			m4v: "video/mp4",
+			mov: "video/quicktime",
+			mp4: "video/mp4",
+			ogv: "video/ogg",
+			webm: "video/webm"
+		};
+		const AUDIO_TYPES = {
+			aac: "audio/aac",
+			flac: "audio/flac",
+			m4a: "audio/mp4",
+			mp3: "audio/mpeg",
+			oga: "audio/ogg",
+			ogg: "audio/ogg",
+			opus: "audio/ogg",
+			wav: "audio/wav",
+			weba: "audio/webm"
+		};
+		/**
+		* The extension of a repository path, lower-cased and without its dot.
+		*
+		* @param path - a `/`-joined repository path.
+		* @returns the final segment's extension, or '' when it has none.
+		*/
+		function extensionOf(path) {
+			const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+			const dot = name.lastIndexOf(".");
+			return dot <= 0 ? "" : name.slice(dot + 1);
+		}
+		/**
+		* The media type one path earns, when it is a media path at all.
+		*
+		* @param path - a `/`-joined repository path.
+		* @returns the kind and MIME type, or undefined for a non-media path.
+		*/
+		function mediaTypeOf(path) {
+			const extension = extensionOf(path);
+			const image = IMAGE_TYPES[extension];
+			if (image !== void 0) return {
+				kind: "image",
+				mime: image
+			};
+			const video = VIDEO_TYPES[extension];
+			if (video !== void 0) return {
+				kind: "video",
+				mime: video
+			};
+			const audio = AUDIO_TYPES[extension];
+			if (audio !== void 0) return {
+				kind: "audio",
+				mime: audio
+			};
+		}
+		/**
+		* The same-origin address of one media version.
+		*
+		* @param request - the path, side, version, and optional commit and revision.
+		* @param sessionId - the session whose repository holds the path, when known.
+		* @returns the address the media element should fetch.
+		*/
+		function mediaUrl(request, sessionId) {
+			const query = new URLSearchParams({
+				path: request.path,
+				side: request.side,
+				which: request.which
+			});
+			if (request.hash !== void 0) query.set("hash", request.hash);
+			if (request.rev !== void 0) query.set("rev", String(request.rev));
+			if (sessionId !== void 0 && sessionId !== "") query.set("sessionId", sessionId);
+			return `${ROUTES.media}?${query.toString()}`;
+		}
+		// src/client/media.tsx
+		/**
+		* The diff pane's media view: the before and after versions of one changed path.
+		*
+		* The bytes are not fetched through the JSON routes — the browser's own image,
+		* video, and audio elements own decoding, seeking, and playback — so this file
+		* only builds the two raw addresses and draws the state each element cannot
+		* tell the page itself: loading, and a decode that failed.
+		*
+		* A missing side is not an error. A new file has no before picture and a
+		* deleted one has no after picture, so the empty card says which of the two it
+		* is rather than showing a broken element.
+		*/
+		/**
+		* One media element, with the loading and failure states its own callbacks give.
+		*
+		* A failed element is replaced by the failure line rather than left in place:
+		* a broken `<img>` paints its alt text, which repeats the path under a caption
+		* that already carries it. Retrying changes the address because an element
+		* caches by URL, and the raw route ignores the extra `retry` parameter.
+		*
+		* @param props - the media kind, the raw address, its accessible name, and the page's copy.
+		* @returns the body of one before/after card.
+		*/
+		function MediaBody({ t, kind, src, alt }) {
+			const [state, setState] = (0, react.useState)("loading");
+			const [attempt, setAttempt] = (0, react.useState)(0);
+			const [open, setOpen] = (0, react.useState)(false);
+			const address = attempt === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}`;
+			const retry = () => {
+				setState("loading");
+				setAttempt((count) => count + 1);
+			};
+			let element;
+			if (kind === "image") element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: "dsh-cg-media-open",
+				title: t("media.imageOpen"),
+				"aria-label": t("media.imageOpen"),
+				onClick: () => setOpen(true),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("img", {
+					className: "dsh-cg-media-img",
+					src: address,
+					alt,
+					decoding: "async",
+					onLoad: () => setState("ready"),
+					onError: () => setState("failed")
+				})
+			});
+			else if (kind === "video") element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("video", {
+				className: "dsh-cg-media-video",
+				src: address,
+				controls: true,
+				preload: "metadata",
+				onLoadedMetadata: () => setState("ready"),
+				onError: () => setState("failed")
+			});
+			else element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("audio", {
+				className: "dsh-cg-media-audio",
+				src: address,
+				controls: true,
+				preload: "metadata",
+				onLoadedMetadata: () => setState("ready"),
+				onError: () => setState("failed")
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cg-media-body",
+				"data-state": state,
+				"data-kind": kind,
+				children: [state === "failed" ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-media-failed",
+					role: "alert",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("media.failed") }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "dsh-cg-media-retry",
+						onClick: retry,
+						children: t("media.retry")
+					})]
+				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [element, state === "loading" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cg-media-status",
+					role: "status",
+					children: t("media.loading")
+				}) : null] }), open ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.ImageLightbox, {
+					src: address,
+					alt,
+					labels: {
+						dialog: alt,
+						close: t("media.imageClose")
+					},
+					onClose: () => setOpen(false)
+				}) : null]
+			});
+		}
+		/**
+		* Draw the before and after versions of one changed media path.
+		*
+		* @param props - the kind, the addresses of the sides that exist, and the page's copy.
+		* @returns the comparison.
+		*/
+		function MediaComparison({ t, kind, path, oldSrc, newSrc }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cg-media",
+				"data-kind": kind,
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-media-grid",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("figure", {
+						className: "dsh-cg-media-side",
+						"data-side": "old",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("figcaption", {
+							className: "dsh-cg-media-label",
+							children: t("media.before")
+						}), oldSrc === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-media-missing",
+							children: t("media.added")
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaBody, {
+							t,
+							kind,
+							src: oldSrc,
+							alt: `${path} · ${t("media.before")}`
+						})]
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("figure", {
+						className: "dsh-cg-media-side",
+						"data-side": "new",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("figcaption", {
+							className: "dsh-cg-media-label",
+							children: t("media.after")
+						}), newSrc === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-media-missing",
+							children: t("media.deleted")
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaBody, {
+							t,
+							kind,
+							src: newSrc,
+							alt: `${path} · ${t("media.after")}`
+						})]
+					})]
+				})
+			});
+		}
+		/**
+		* One side's media address, for the pane that owns the selection.
+		*
+		* A small wrapper keeps the call sites from having to remember the key spelling
+		* of `side`/`which` and lets the session id be omitted when there is none.
+		*
+		* @param path - the repository-relative path of that version.
+		* @param side - the diff side or commit the preview belongs to.
+		* @param which - the before or after version.
+		* @param extra - the commit hash and cache-busting revision, when they apply.
+		* @param sessionId - the session whose repository holds the path, when known.
+		* @returns the raw address the element should fetch.
+		*/
+		function mediaAddress(path, side, which, extra, sessionId) {
+			return mediaUrl({
+				path,
+				side,
+				which,
+				...extra.hash === void 0 ? {} : { hash: extra.hash },
+				...extra.rev === void 0 ? {} : { rev: extra.rev }
+			}, sessionId);
 		}
 		// src/client/git.tsx
 		/**
@@ -3548,19 +3878,6 @@ window.__ModuleLoader__.load({
 		*/
 		const TOOLTIP_DELAY_MS = 750;
 		/**
-		* Fixed heights of the changed-path rows, matching `styles.ts`.
-		*
-		* The virtual scroller positions rows from these numbers before they mount, so
-		* the stylesheet and this list have to agree.
-		*/
-		const GROUP_ROW_HEIGHT = 24;
-		const FOLDER_ROW_HEIGHT = 24;
-		const CHANGE_ROW_HEIGHT = 26;
-		/** The space between two changed-path groups. */
-		const GROUP_ROW_GAP = 4;
-		/** Rows drawn beyond each edge of the changed-path viewport. */
-		const CHANGE_LIST_OVERSCAN = 12;
-		/**
 		* How fast a hovered decoration row walks itself to the right, in pixels per
 		* second.
 		*
@@ -3627,9 +3944,7 @@ window.__ModuleLoader__.load({
 		* @returns true when the path has that half.
 		*/
 		function inList(file, side) {
-			if (side === "conflict") return file.conflicted;
-			if (file.conflicted) return false;
-			return side === "staged" ? file.staged : file.unstaged || file.untracked;
+			return sidesOf(file).includes(side);
 		}
 		/**
 		* The identity one row's write is tracked under: its half, then its path.
@@ -3736,6 +4051,8 @@ window.__ModuleLoader__.load({
 			if (selection === null) return "";
 			return selection.kind === "file" ? `file:${selection.side}:${selection.file.path}` : `commit:${selection.commit.hash}`;
 		}
+		/** Sequence behind every answer's media cache-busting revision. */
+		let docRevision = 0;
 		/**
 		* Turn one route answer into the diff pane's state.
 		*
@@ -3754,10 +4071,12 @@ window.__ModuleLoader__.load({
 				loading: false,
 				error: reasonOf(t, result ?? {}, "fallback.unknown")
 			};
+			const patch = typeof result.patch === "string" ? result.patch : "";
 			const base = {
 				key,
 				loading: false,
-				doc: parsePatch(typeof result.patch === "string" ? result.patch : ""),
+				rev: ++docRevision,
+				doc: parsePatch(patch),
 				truncated: result.truncated === true
 			};
 			if (result.commit !== void 0) return {
@@ -3789,6 +4108,7 @@ window.__ModuleLoader__.load({
 			return {
 				key,
 				loading: false,
+				rev: ++docRevision,
 				conflict: result.conflict
 			};
 		}
@@ -3917,11 +4237,14 @@ window.__ModuleLoader__.load({
 		* second identical line above the first hunk would just be noise.
 		*
 		* @param doc - the parsed patch.
+		* @param multiple - whether a file header must be emitted; defaults to the
+		*   document having more than one file. A caller that shows some files as media
+		*   passes the original patch's count so the remaining text files keep their
+		*   titles.
 		* @returns one flat list, in render order.
 		*/
-		function flatten(doc) {
+		function flatten(doc, multiple = doc.files.length > 1) {
 			const rows = [];
-			const multiple = doc.files.length > 1;
 			for (const file of doc.files) {
 				if (multiple) rows.push({
 					type: "file",
@@ -4078,23 +4401,21 @@ window.__ModuleLoader__.load({
 		function finishFolder(folder) {
 			const folders = [...folder.folders.values()].map(finishFolder).sort((left, right) => compareTreeNames(left.segments[0], right.segments[0]));
 			const files = [...folder.files].sort((left, right) => compareTreeNames(splitPath(left.path).name, splitPath(right.path).name));
-			if (folder.path === "" || files.length > 0 || folders.length !== 1) {
-				let count = files.length;
-				let untracked = files.some((file) => file.untracked);
-				for (const child of folders) {
-					count += child.count;
-					untracked ||= child.untracked;
-				}
-				return {
-					name: folder.name,
-					segments: [folder.name],
-					path: folder.path,
-					folders,
-					files,
-					count,
-					untracked
-				};
+			let count = files.length;
+			let untracked = files.some((file) => file.untracked);
+			for (const child of folders) {
+				count += child.count;
+				untracked = untracked || child.untracked;
 			}
+			if (folder.path === "" || files.length > 0 || folders.length !== 1) return {
+				name: folder.name,
+				segments: [folder.name],
+				path: folder.path,
+				folders,
+				files,
+				count,
+				untracked
+			};
 			const only = folders[0];
 			return {
 				name: `${folder.name} / ${only.name}`,
@@ -4105,100 +4426,6 @@ window.__ModuleLoader__.load({
 				count: only.count,
 				untracked: only.untracked
 			};
-		}
-		/**
-		* The fixed height of a flattened tree row, plus any gap above it.
-		*
-		* @param item - one flattened row.
-		* @returns its height in pixels.
-		*/
-		function changeTreeItemHeight(item) {
-			if (item.kind === "group") return item.gapBefore + GROUP_ROW_HEIGHT;
-			return item.kind === "folder" ? FOLDER_ROW_HEIGHT : CHANGE_ROW_HEIGHT;
-		}
-		/**
-		* Append one folder row and, unless closed, every visible row below it.
-		*
-		* @param folder - the folder to flatten.
-		* @param side - the list the folder belongs to.
-		* @param depth - the folder's indentation level.
-		* @param collapsed - the folders the reader closed.
-		* @param out - the flat row list being built.
-		*/
-		function flattenFolder(folder, side, depth, collapsed, out) {
-			const key = rowKey(side, folder.path);
-			const open = !collapsed.has(key);
-			out.push({
-				kind: "folder",
-				key,
-				side,
-				folder,
-				depth,
-				open
-			});
-			if (!open) return;
-			for (const child of folder.folders) flattenFolder(child, side, depth + 1, collapsed, out);
-			for (const file of folder.files) out.push({
-				kind: "file",
-				key: rowKey(side, file.path),
-				side,
-				file,
-				depth: depth + 1
-			});
-		}
-		/**
-		* Flatten every open changed-path group and folder into the rows to draw.
-		*
-		* @param trees - the built directory tree for each non-empty half.
-		* @param closedSides - the whole halves the reader closed.
-		* @param collapsed - the folders the reader closed, keyed by `side:path`.
-		* @returns the visible rows in drawing order.
-		*/
-		function flattenChangeTree(trees, closedSides, collapsed) {
-			const items = [];
-			let groups = 0;
-			for (const side of SIDES) {
-				const tree = trees[side];
-				if (tree === void 0) continue;
-				items.push({
-					kind: "group",
-					key: `group:${side}`,
-					side,
-					count: tree.count,
-					untracked: tree.untracked,
-					gapBefore: groups === 0 ? 0 : GROUP_ROW_GAP
-				});
-				groups += 1;
-				if (closedSides.has(side)) continue;
-				for (const folder of tree.folders) flattenFolder(folder, side, 1, collapsed, items);
-				for (const file of tree.files) items.push({
-					kind: "file",
-					key: rowKey(side, file.path),
-					side,
-					file,
-					depth: 1
-				});
-			}
-			return items;
-		}
-		/**
-		* Find the row at a vertical offset in the flattened tree.
-		*
-		* @param offsets - cumulative row offsets, ending with the total height.
-		* @param y - a pixel offset from the top of the list.
-		* @returns the index of the row containing `y`, clamped to the list.
-		*/
-		function indexAtOffset(offsets, y) {
-			const last = offsets.length - 2;
-			if (last < 0) return 0;
-			let low = 0;
-			let high = last;
-			while (low < high) {
-				const middle = low + high + 1 >> 1;
-				if (offsets[middle] <= y) low = middle;
-				else high = middle - 1;
-			}
-			return low;
 		}
 		/**
 		* Order two names the way the tree lists them.
@@ -4882,6 +5109,14 @@ window.__ModuleLoader__.load({
 				scopeChosen.current = true;
 				setCommitScope(next);
 			}, []);
+			/** Select one changed file's half; stable so the list's rows can skip unchanged work. */
+			const handleSelect = (0, react.useCallback)((file, side) => {
+				setSelection({
+					kind: "file",
+					file,
+					side
+				});
+			}, []);
 			/**
 			* Adopt the answer one list write gave, or report its refusal.
 			*
@@ -5394,11 +5629,7 @@ window.__ModuleLoader__.load({
 									discarding,
 									marking: markingPath,
 									markingAll,
-									onSelect: (file, side) => setSelection({
-										kind: "file",
-										file,
-										side
-									}),
+									onSelect: handleSelect,
 									onToggleStage: handleStageToggle,
 									onDiscard: handleDiscard,
 									onMarkResolved: handleMarkResolvedRow,
@@ -5449,6 +5680,7 @@ window.__ModuleLoader__.load({
 						className: "dsh-cg-main",
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffPane, {
 							t,
+							sessionId,
 							status,
 							selection,
 							current,
@@ -7792,6 +8024,107 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
+		/** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
+		const CHANGE_OVERSCAN_ROWS = 8;
+		/**
+		* Flatten the open groups and folders into fixed-height rows.
+		*
+		* Only rows that are open are returned: a closed group stops after its header,
+		* and a closed folder stops before its children. The row order
+		* stays the tree's — staged above unstaged, folders before files at every level
+		* — so virtualising the list changes nothing about what is on screen.
+		*
+		* @param visible - the paths of each half, in the order Git listed them.
+		* @param trees - the built folder tree of each half.
+		* @param closedSides - the halves whose children are folded away.
+		* @param collapsed - the folders whose children are folded away.
+		* @returns the rows with their offsets, and the total height.
+		*/
+		function buildChangeLayout(visible, trees, closedSides, collapsed) {
+			const rows = [];
+			let offset = 0;
+			let groups = 0;
+			const pushFile = (side, file, depth) => {
+				rows.push({
+					key: `file:${rowKey(side, file.path)}`,
+					top: offset,
+					height: 26,
+					kind: "file",
+					side,
+					depth,
+					file
+				});
+				offset += 26;
+			};
+			const pushFolder = (side, folder, depth) => {
+				const key = rowKey(side, folder.path);
+				const open = !collapsed.has(key);
+				rows.push({
+					key: `folder:${key}`,
+					top: offset,
+					height: 24,
+					kind: "folder",
+					side,
+					depth,
+					open,
+					count: folder.count,
+					untracked: folder.untracked,
+					folder
+				});
+				offset += 24;
+				if (!open) return;
+				for (const child of folder.folders) pushFolder(side, child, depth + 1);
+				for (const file of folder.files) pushFile(side, file, depth + 1);
+			};
+			for (const side of SIDES) {
+				const files = visible[side];
+				if (files.length === 0) continue;
+				if (groups > 0) offset += 4;
+				groups += 1;
+				const open = !closedSides.has(side);
+				const tree = trees[side];
+				rows.push({
+					key: `group:${side}`,
+					top: offset,
+					height: 24,
+					kind: "group",
+					side,
+					open,
+					count: files.length,
+					untracked: tree.untracked
+				});
+				offset += 24;
+				if (!open) continue;
+				for (const folder of tree.folders) pushFolder(side, folder, 1);
+				for (const file of tree.files) pushFile(side, file, 1);
+			}
+			return {
+				rows,
+				height: offset
+			};
+		}
+		/**
+		* Find the first row whose bottom edge is below `y`.
+		*
+		* Rows are sorted and their bottoms strictly increase, so the window can be
+		* found with a binary search instead of walking a repository's whole file list
+		* on every scroll frame.
+		*
+		* @param rows - the flattened rows.
+		* @param y - an offset from the top of the list.
+		* @returns the index of the first row at or below that point.
+		*/
+		function firstRowBelow(rows, y) {
+			let low = 0;
+			let high = rows.length;
+			while (low < high) {
+				const mid = low + high >> 1;
+				const row = rows[mid];
+				if (row.top + row.height > y) high = mid;
+				else low = mid + 1;
+			}
+			return low;
+		}
 		/**
 		* The changed-path pane: both halves, stacked.
 		*
@@ -7806,7 +8139,7 @@ window.__ModuleLoader__.load({
 		* leaves the pane blank — the commit form is disabled at zero and the diff pane
 		* is back at its empty hint, so there is nothing left to explain.
 		*
-		* Each half is a disclosure of its own (`ChangeGroupRow`): folding one away is how
+		* Each half is a disclosure of its own (`GroupHeader`): folding one away is how
 		* the reader makes room for the other without the pane forgetting that it is
 		* there. Within a half the paths are grouped by directory rather than listed
 		* flat, so a run of files from one directory reads as one block and the
@@ -7822,9 +8155,10 @@ window.__ModuleLoader__.load({
 		* derived from the answer; one that disappears simply stops being drawn, and a
 		* new one arrives open.
 		*
-		* Only the rows around the viewport are mounted. A repository can change tens of
-		* thousands of paths, and drawing every row (each with its own tooltip) made the
-		* whole web client unresponsive, including the other plugin tabs.
+		* The open rows are laid out by height and only those in the scrollport (plus a
+		* small overscan) are mounted. A repository with tens of thousands of changed
+		* files therefore costs the same to paint and to scroll as one with a screenful:
+		* the list never creates the buttons and tooltips for every changed path at once.
 		*
 		* @param props.t - the page's translate seat.
 		* @param props.status - the current status answer.
@@ -7858,80 +8192,55 @@ window.__ModuleLoader__.load({
 			* tree must not close the other.
 			*/
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
-			const trees = (0, react.useMemo)(() => {
-				const buckets = {
-					conflict: [],
-					staged: [],
-					unstaged: []
-				};
-				for (const file of files) {
-					if (file.conflicted) {
-						buckets.conflict.push(file);
-						continue;
-					}
-					if (file.staged) buckets.staged.push(file);
-					if (file.unstaged || file.untracked) buckets.unstaged.push(file);
-				}
-				const built = {};
-				for (const side of SIDES) {
-					const sideFiles = buckets[side];
-					if (sideFiles.length > 0) built[side] = buildFileTree(sideFiles);
-				}
-				return built;
-			}, [files]);
-			const items = (0, react.useMemo)(() => flattenChangeTree(trees, closedSides, collapsed), [
+			const visible = (0, react.useMemo)(() => ({
+				conflict: files.filter((file) => inList(file, "conflict")),
+				staged: files.filter((file) => inList(file, "staged")),
+				unstaged: files.filter((file) => inList(file, "unstaged"))
+			}), [files]);
+			const trees = (0, react.useMemo)(() => ({
+				conflict: buildFileTree(visible.conflict),
+				staged: buildFileTree(visible.staged),
+				unstaged: buildFileTree(visible.unstaged)
+			}), [visible]);
+			const layout = (0, react.useMemo)(() => buildChangeLayout(visible, trees, closedSides, collapsed), [
+				visible,
 				trees,
 				closedSides,
 				collapsed
 			]);
-			const offsets = (0, react.useMemo)(() => {
-				const next = new Array(items.length + 1);
-				next[0] = 0;
-				for (let index = 0; index < items.length; index += 1) next[index + 1] = next[index] + changeTreeItemHeight(items[index]);
-				return next;
-			}, [items]);
-			const totalHeight = offsets[offsets.length - 1] ?? 0;
-			const listRef = (0, react.useRef)(null);
+			const scroller = (0, react.useRef)(null);
 			const [viewport, setViewport] = (0, react.useState)({
 				top: 0,
 				height: 0
 			});
-			(0, react.useLayoutEffect)(() => {
-				const list = listRef.current;
-				if (list === null) return;
-				let frame = 0;
-				const update = () => {
-					frame = 0;
-					const top = list.scrollTop;
-					const height = list.clientHeight;
-					setViewport((previous) => previous.top === top && previous.height === height ? previous : {
-						top,
-						height
-					});
+			const frame = (0, react.useRef)(null);
+			const measure = (0, react.useCallback)(() => {
+				const element = scroller.current;
+				if (element === null) return;
+				const next = {
+					top: element.scrollTop,
+					height: element.clientHeight
 				};
-				const schedule = () => {
-					if (frame === 0) frame = requestAnimationFrame(update);
-				};
-				const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
-				observer?.observe(list);
-				list.addEventListener("scroll", schedule, { passive: true });
-				update();
-				return () => {
-					if (frame !== 0) cancelAnimationFrame(frame);
-					observer?.disconnect();
-					list.removeEventListener("scroll", schedule);
-				};
+				setViewport((previous) => previous.top === next.top && previous.height === next.height ? previous : next);
 			}, []);
-			(0, react.useLayoutEffect)(() => {
-				const list = listRef.current;
-				if (list === null) return;
-				const top = list.scrollTop;
-				const height = list.clientHeight;
-				setViewport((previous) => previous.top === top && previous.height === height ? previous : {
-					top,
-					height
+			const scheduleMeasure = (0, react.useCallback)(() => {
+				if (frame.current !== null) return;
+				frame.current = requestAnimationFrame(() => {
+					frame.current = null;
+					measure();
 				});
-			}, [items]);
+			}, [measure]);
+			(0, react.useLayoutEffect)(() => {
+				measure();
+				const element = scroller.current;
+				if (element === null || typeof ResizeObserver === "undefined") return;
+				const observer = new ResizeObserver(measure);
+				observer.observe(element);
+				return () => observer.disconnect();
+			}, [measure]);
+			(0, react.useEffect)(() => () => {
+				if (frame.current !== null) cancelAnimationFrame(frame.current);
+			}, []);
 			const toggleSide = (0, react.useCallback)((side) => {
 				setClosedSides((previous) => {
 					const next = new Set(previous);
@@ -7948,84 +8257,70 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			const firstVisible = indexAtOffset(offsets, viewport.top);
-			const lastVisible = indexAtOffset(offsets, viewport.top + viewport.height);
-			const start = Math.max(0, firstVisible - CHANGE_LIST_OVERSCAN);
-			const end = Math.min(items.length, Math.max(start, lastVisible + CHANGE_LIST_OVERSCAN + 1));
-			const topSpacer = offsets[start] ?? 0;
-			const bottomSpacer = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
-			if (status !== null && status.ok !== true) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-				ref: listRef,
-				className: "dsh-cg-list",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t(status.reason === "no-repo" ? "list.notRepo" : "list.statusFailed") })
+			const rows = layout.rows;
+			const scrollTop = Math.min(Math.max(0, viewport.top), Math.max(0, layout.height - viewport.height));
+			const first = firstRowBelow(rows, scrollTop);
+			const last = firstRowBelow(rows, scrollTop + viewport.height);
+			const visibleRows = rows.slice(Math.max(0, first - CHANGE_OVERSCAN_ROWS), Math.min(rows.length, last + CHANGE_OVERSCAN_ROWS));
+			let body;
+			if (status !== null && status.ok !== true) body = /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t(status.reason === "no-repo" ? "list.notRepo" : "list.statusFailed") });
+			else if (!loaded && status === null) body = /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("list.loading") });
+			else body = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cg-virtual",
+				style: { height: layout.height },
+				children: visibleRows.map((row) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cg-slot",
+					style: {
+						top: row.top,
+						height: row.height
+					},
+					children: row.kind === "group" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GroupHeader, {
+						t,
+						side: row.side,
+						count: row.count,
+						untracked: row.untracked,
+						open: row.open,
+						onToggle: toggleSide,
+						staging,
+						discarding,
+						marking,
+						markingAll,
+						onMarkAllResolved,
+						onStageAll,
+						onDiscardAll
+					}) : row.kind === "folder" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
+						t,
+						side: row.side,
+						folder: row.folder,
+						depth: row.depth,
+						open: row.open,
+						onToggle: toggleFolder,
+						staging,
+						discarding,
+						marking,
+						onToggleFolderStage,
+						onDiscardFolder
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeRow, {
+						t,
+						file: row.file,
+						side: row.side,
+						depth: row.depth,
+						selection,
+						staging,
+						discarding,
+						marking,
+						onSelect,
+						onToggleStage,
+						onDiscard,
+						onMarkResolved
+					})
+				}, row.key))
 			});
-			if (!loaded && status === null) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-				ref: listRef,
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				ref: scroller,
 				className: "dsh-cg-list",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("list.loading") })
-			});
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				ref: listRef,
-				className: "dsh-cg-list",
-				"data-virtualized": items.length > 0 ? "true" : void 0,
-				children: [
-					topSpacer > 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-						"aria-hidden": "true",
-						style: { height: topSpacer }
-					}) : null,
-					items.slice(start, end).map((item) => {
-						if (item.kind === "group") {
-							const side = item.side;
-							return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeGroupRow, {
-								t,
-								side,
-								count: item.count,
-								untracked: item.untracked,
-								gapBefore: item.gapBefore,
-								open: !closedSides.has(item.side),
-								onToggle: () => toggleSide(item.side),
-								staging,
-								discarding,
-								marking,
-								markingAll,
-								onMarkAllResolved,
-								onStageAll: side === "conflict" ? void 0 : () => onStageAll(side),
-								onDiscardAll
-							}, item.key);
-						}
-						if (item.kind === "folder") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
-							t,
-							folder: item.folder,
-							side: item.side,
-							depth: item.depth,
-							open: item.open,
-							onToggle: toggleFolder,
-							staging,
-							discarding,
-							marking,
-							onToggleFolderStage,
-							onDiscardFolder
-						}, item.key);
-						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ChangeRow, {
-							t,
-							file: item.file,
-							side: item.side,
-							depth: item.depth,
-							selection,
-							staging,
-							discarding,
-							marking,
-							onSelect,
-							onToggleStage,
-							onDiscard,
-							onMarkResolved
-						}, item.key);
-					}),
-					bottomSpacer > 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-						"aria-hidden": "true",
-						style: { height: bottomSpacer }
-					}) : null
-				]
+				onScroll: scheduleMeasure,
+				children: body
 			});
 		}
 		/**
@@ -8065,63 +8360,92 @@ window.__ModuleLoader__.load({
 			});
 		}
 		/**
-		* One changed-path group header.
+		* The header is the tree's root, styled and behaving like a folder row: the same
+		* height, type, chevron, hover fill and trailing actions. Its children — the root
+		* folders and the files that sit at the repository root — start one indentation
+		* step in (`depth` 1), so the two groups and the trees under them read as one
+		* tree rather than as two headings above two separate trees.
 		*
-		* Its trailing actions cover the whole half, including rows folded out of the
-		* flattened list. The count and untracked flag are cached on the tree so drawing
-		* a group never walks its files.
+		* The header is a disclosure button across the whole width — the row is the
+		* target, not a chevron beside it — and it carries the half's count, so the
+		* header and the rows under it always describe the same thing. Its trailing
+		* actions are the row actions' own glyphs, standing for the whole half: the
+		* index's offers `−` (unstage), the worktree's offers discard and `+`, and the
+		* conflict list offers its rows' own check. They share the rows' reveal and are
+		* siblings of the disclosure button, never children of it: a button inside a
+		* button is invalid markup, and its clicks would bubble as a fold.
+		*
+		* A group action covers paths the reader cannot see as well as the ones on
+		* screen — a closed folder or a folded group is still part of what `+` and `−`
+		* mean. The Host re-reads the status inside its write queue, so the request
+		* names no paths at all and the counts here are context rather than a list. The
+		* conflict list's check is the exception that proves the rule: `git add` names
+		* the files it resolves, so that one is sent one path at a time.
+		*
+		* @param props.t - the page's translate seat.
+		* @param props.side - the half this group draws.
+		* @param props.count - how many paths the half holds.
+		* @param props.untracked - whether any path in the half is untracked.
+		* @param props.open - whether the group is unfolded.
+		* @param props.onToggle - asks the page to fold or unfold the group.
+		* @param props.staging - the row whose index write is in flight, as `side:path`.
+		* @param props.discarding - the row whose discard is in flight, as `side:path`.
+		* @param props.marking - the conflicted path whose resolution write is in flight.
+		* @param props.markingAll - whether every conflicted path is being marked at once.
+		* @param props.onMarkAllResolved - stages every conflicted path as resolved.
+		* @param props.onStageAll - moves the whole half in or out of the index.
+		* @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
+		* @returns the group header.
 		*/
-		function ChangeGroupRow(props) {
-			const { t, side, count, untracked, gapBefore, open, onToggle, staging, discarding, marking, markingAll, onMarkAllResolved, onDiscardAll, onStageAll } = props;
+		function GroupHeader(props) {
+			const { t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll, onMarkAllResolved, onStageAll, onDiscardAll } = props;
 			const actionsBusy = staging !== null || discarding !== null || marking !== null;
 			const stageBusy = staging === groupKey(side);
 			const discardBusy = discarding === groupKey("unstaged");
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("section", {
-				className: "dsh-cg-group",
-				style: gapBefore === 0 ? void 0 : { marginTop: gapBefore },
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-cg-group-head",
-					"data-actions": side === "unstaged" ? "both" : "stage",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-						type: "button",
-						className: "dsh-cg-group-toggle",
-						"aria-expanded": open,
-						onClick: onToggle,
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: "dsh-cg-group-chevron",
-							"aria-hidden": "true",
-							children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: "dsh-cg-group-label",
-							children: headText(t(GROUP_KEY[side]), count)
-						})]
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-						className: "dsh-cg-row-actions",
-						children: [
-							side === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-								label: t("stage.markAllResolved"),
-								busy: markingAll,
-								disabled: count === 0 || actionsBusy,
-								onClick: onMarkAllResolved,
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
-							}) : null,
-							side === "unstaged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-								label: t("stage.discardAll"),
-								busy: discardBusy,
-								disabled: count === 0 || actionsBusy,
-								onClick: () => onDiscardAll(count, untracked),
-								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
-							}) : null,
-							onStageAll === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-								label: t(side === "staged" ? "stage.unstageAll" : "stage.stageAll"),
-								busy: stageBusy,
-								disabled: count === 0 || actionsBusy,
-								onClick: onStageAll,
-								icon: side === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
-							})
-						]
+			const actions = side === "unstaged" ? "both" : "stage";
+			const stageable = side === "conflict" ? null : side;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cg-group-head",
+				"data-actions": actions,
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: "dsh-cg-group-toggle",
+					"aria-expanded": open,
+					onClick: () => onToggle(side),
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-group-chevron",
+						"aria-hidden": "true",
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-group-label",
+						children: headText(t(GROUP_KEY[side]), count)
 					})]
-				})
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+					className: "dsh-cg-row-actions",
+					children: [
+						side === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.markAllResolved"),
+							busy: markingAll,
+							disabled: count === 0 || actionsBusy,
+							onClick: onMarkAllResolved,
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
+						}) : null,
+						side === "unstaged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.discardAll"),
+							busy: discardBusy,
+							disabled: count === 0 || actionsBusy,
+							onClick: () => onDiscardAll(count, untracked),
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
+						}) : null,
+						stageable === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t(stageable === "staged" ? "stage.unstageAll" : "stage.stageAll"),
+							busy: stageBusy,
+							disabled: count === 0 || actionsBusy,
+							onClick: () => onStageAll(stageable),
+							icon: stageable === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
+						})
+					]
+				})]
 			});
 		}
 		/** The dictionary entry each list's heading is worded from. */
@@ -8131,10 +8455,36 @@ window.__ModuleLoader__.load({
 			conflict: "stage.conflict"
 		};
 		/**
-		* One folder row in the flattened changed-path tree.
+		* One folder row of the flattened tree.
 		*
-		* The whole row is the disclosure control. Its actions cover the whole subtree,
-		* using the count and untracked flag cached when the tree was built.
+		* The row itself is the disclosure control rather than a chevron it merely sits
+		* beside: the row is the target a reader aims at, and `aria-expanded` is the
+		* state a screen reader announces either way. Its own path is the tooltip, where
+		* a folded chain such as `types / client` is spelled in full. The row draws no
+		* count and its accessible name carries none either: the tree reads as paths,
+		* not as a column of totals.
+		*
+		* The folder row carries the same trailing actions as a file row, but they stand
+		* for every changed path under it, closed children included. The count and the
+		* untracked flag were folded into the tree once when it was built, so opening a
+		* folder costs no walk over its descendants. The page sends the directory alone;
+		* the Host re-reads the status inside its write queue, so a folder with thousands
+		* of files never has to be enumerated across a request.
+		*
+		* @param props.t - the page's translate seat.
+		* @param props.folder - the folder to draw, with its subtree totals.
+		* @param props.side - the list this folder is drawn under, which decides each
+		*   file's side.
+		* @param props.depth - the folder's level in the tree; a group's children start
+		*   at 1.
+		* @param props.open - whether the folder's children are shown.
+		* @param props.onToggle - asks the page to flip the folder keyed by `side:path`.
+		* @param props.staging - the row whose index write is in flight, as `side:path`.
+		* @param props.discarding - the row whose discard is in flight, as `side:path`.
+		* @param props.marking - the conflicted path whose resolution write is in flight.
+		* @param props.onToggleFolderStage - moves every path under this folder in or out of the index.
+		* @param props.onDiscardFolder - opens the confirmation for every worktree change under this folder.
+		* @returns the folder row.
 		*/
 		function FolderRow(props) {
 			const { t, folder, side, depth, open, onToggle, staging, discarding, marking, onToggleFolderStage, onDiscardFolder } = props;
@@ -8507,13 +8857,15 @@ window.__ModuleLoader__.load({
 		* @returns the pane.
 		*/
 		function DiffPane(props) {
-			const { t, status, selection, current, resolving, busy, onResolve } = props;
+			const { t, sessionId, status, selection, current, resolving, busy, onResolve } = props;
 			const answerKey = current?.key ?? "";
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const [seenKey, setSeenKey] = (0, react.useState)(answerKey);
+			const [showDiff, setShowDiff] = (0, react.useState)(false);
 			if (seenKey !== answerKey) {
 				setSeenKey(answerKey);
 				setCollapsed(/* @__PURE__ */ new Set());
+				setShowDiff(false);
 			}
 			const toggleFile = (0, react.useCallback)((id) => {
 				setCollapsed((previous) => {
@@ -8541,6 +8893,16 @@ window.__ModuleLoader__.load({
 				busy,
 				onResolve
 			});
+			const fileMedia = selection.kind === "file" ? mediaTypeOf(selection.file.path) : void 0;
+			const fileAnswer = current?.doc?.files[0];
+			const hasTextDiff = current?.doc?.files.some((file) => file.hunks.length > 0) === true;
+			const oldPath = fileAnswer?.oldPath !== void 0 && fileAnswer.oldPath !== "" ? fileAnswer.oldPath : selection.kind === "file" ? selection.file.origPath ?? selection.file.path : void 0;
+			const newPath = fileAnswer?.newPath !== void 0 && fileAnswer.newPath !== "" ? fileAnswer.newPath : selection.kind === "file" ? selection.file.path : void 0;
+			const oldPresent = selection.kind === "file" && selection.file.untracked !== true && oldPath !== void 0 && oldPath !== "/dev/null";
+			const newPresent = newPath !== void 0 && newPath !== "/dev/null";
+			const mediaOld = fileMedia !== void 0 && oldPresent && oldPath !== void 0 ? mediaAddress(oldPath, selection.kind === "file" ? selection.side : "unstaged", "old", { rev: current?.rev }, sessionId) : void 0;
+			const mediaNew = fileMedia !== void 0 && newPresent && newPath !== void 0 ? mediaAddress(newPath, selection.kind === "file" ? selection.side : "unstaged", "new", { rev: current?.rev }, sessionId) : void 0;
+			const showMedia = selection.kind === "file" && fileMedia !== void 0 && !loading && current?.error === void 0 && (current?.doc?.files.length ?? 0) > 0 && !showDiff;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("header", {
 				className: "dsh-cg-main-head",
 				children: [
@@ -8559,6 +8921,13 @@ window.__ModuleLoader__.load({
 							relativeTime(t, current.commit.date)
 						]
 					}),
+					selection.kind === "file" && fileMedia !== void 0 && hasTextDiff && !loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "dsh-cg-conflict-btn",
+						"data-variant": "ghost",
+						onClick: () => setShowDiff((current) => !current),
+						children: t(showDiff ? "media.showPreview" : "media.showDiff")
+					}) : null,
 					current?.doc === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffStats, {
 						additions: current.doc.additions,
 						deletions: current.doc.deletions
@@ -8570,13 +8939,21 @@ window.__ModuleLoader__.load({
 				]
 			}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: "dsh-cg-diff",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffBody, {
+				children: showMedia && fileMedia !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaComparison, {
+					t,
+					kind: fileMedia.kind,
+					path: selection.kind === "file" ? selection.file.path : "",
+					oldSrc: mediaOld,
+					newSrc: mediaNew
+				}, `${selectionKey(selection)}:${current?.rev ?? 0}`) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffBody, {
 					t,
 					loading,
 					current,
 					kind: selection.kind === "file" ? selection.file.kind : void 0,
 					collapsed,
-					onToggleFile: toggleFile
+					onToggleFile: toggleFile,
+					sessionId,
+					commitHash: selection.kind === "commit" ? selection.commit.hash : void 0
 				})
 			})] });
 		}
@@ -9179,7 +9556,7 @@ window.__ModuleLoader__.load({
 		* @returns the body element.
 		*/
 		function DiffBody(props) {
-			const { t, loading, current, kind, collapsed, onToggleFile } = props;
+			const { t, loading, current, kind, collapsed, onToggleFile, sessionId, commitHash } = props;
 			if (loading) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("diff.loading") });
 			if (current?.error !== void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("diff.failed") });
 			const doc = current?.doc;
@@ -9193,7 +9570,10 @@ window.__ModuleLoader__.load({
 				merge: current.merge === true,
 				truncated: current.truncated === true,
 				collapsed,
-				onToggleFile
+				onToggleFile,
+				sessionId,
+				commitHash,
+				rev: current.rev
 			});
 		}
 		/**
@@ -9208,17 +9588,29 @@ window.__ModuleLoader__.load({
 		* @returns the sections, and the notes that qualify them.
 		*/
 		function DiffFiles(props) {
-			const { t, doc, merge, truncated, collapsed, onToggleFile } = props;
-			const rows = flatten(doc);
+			const { t, doc, merge, truncated, collapsed, onToggleFile, sessionId, commitHash, rev } = props;
+			const mediaFiles = commitHash === void 0 ? [] : doc.files.filter((file) => mediaTypeOf(displayPath(file)) !== void 0);
+			const media = new Set(mediaFiles);
+			const rows = flatten(mediaFiles.length === 0 ? doc : {
+				...doc,
+				files: doc.files.filter((file) => !media.has(file) || file.hunks.length > 0)
+			}, doc.files.length > 1);
 			const shown = rows.length > MAX_DIFF_ROWS ? rows.slice(0, MAX_DIFF_ROWS) : rows;
 			const hidden = rows.length - shown.length;
 			const groups = groupFiles(shown);
-			const collapsible = groups.length > 1;
+			const collapsible = groups.length > 1 || mediaFiles.length > 0;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 				merge ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cg-note",
 					children: t("diff.mergeNote")
 				}) : null,
+				commitHash === void 0 ? null : mediaFiles.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitMediaSection, {
+					t,
+					file,
+					hash: commitHash,
+					sessionId,
+					rev
+				}, `${displayPath(file)}:${file.header}`)),
 				groups.map((group) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileSection, {
 					t,
 					group,
@@ -9235,6 +9627,54 @@ window.__ModuleLoader__.load({
 					children: t("diff.truncated")
 				}) : null
 			] });
+		}
+		/**
+		* One media file inside a commit, drawn as its before and after versions.
+		*
+		* The patch generator prints a binary file as a single line, so the preview is
+		* the only view of what actually changed. Its paths come from the parsed file
+		* section: the old one is the first parent's path and the new one is the
+		* commit's, which is also what makes a rename preview the right two images.
+		*
+		* @param props.t - the page's translate seat.
+		* @param props.file - the parsed file section from the commit's patch.
+		* @param props.hash - the commit the two versions belong to.
+		* @param props.sessionId - the session whose repository holds the commit.
+		* @param props.rev - the answer's cache-busting revision.
+		* @returns the media section.
+		*/
+		function CommitMediaSection(props) {
+			const { t, file, hash, sessionId, rev } = props;
+			const path = displayPath(file);
+			const media = mediaTypeOf(path);
+			const oldPath = file.oldPath === "" ? path : file.oldPath;
+			const newPath = file.newPath === "" ? path : file.newPath;
+			const oldSrc = oldPath === "/dev/null" || media === void 0 ? void 0 : mediaAddress(oldPath, "commit", "old", {
+				hash,
+				rev
+			}, sessionId);
+			const newSrc = newPath === "/dev/null" || media === void 0 ? void 0 : mediaAddress(newPath, "commit", "new", {
+				hash,
+				rev
+			}, sessionId);
+			if (media === void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, {});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: "dsh-cg-media-section",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cg-media-head",
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-file-path",
+						title: path,
+						children: path
+					})
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaComparison, {
+					t,
+					kind: media.kind,
+					path,
+					oldSrc,
+					newSrc
+				}, `${path}:${hash}:${rev ?? 0}`)]
+			});
 		}
 		/**
 		* One file of the patch: its title, its disclosure control, and the scroller its

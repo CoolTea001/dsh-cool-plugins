@@ -39,6 +39,16 @@ export const LOCAL_SESSION = 'local'
 export async function resolveRoot(ctx: any, sessionId: unknown): Promise<string | undefined> {
   if (typeof sessionId === 'string' && sessionId !== '') {
     const sessions = ctx.get('sessions')
+    const workingDirectory = ctx.get('workingDirectory')
+    try {
+      const session = sessions?.get(sessionId)
+      const cwd = session !== undefined && typeof workingDirectory?.get === 'function'
+        ? workingDirectory.get(session)
+        : undefined
+      if (typeof cwd === 'string' && cwd !== '') return cwd
+    } catch {
+      /* an unreadable live directory falls through to the immutable header */
+    }
     try {
       const cwd = sessions?.get(sessionId)?.header?.cwd
       if (typeof cwd === 'string' && cwd !== '') return cwd
@@ -79,6 +89,68 @@ export function scopeOf(sessionId: unknown, root: string): { sessionId: string; 
   return {
     sessionId: typeof sessionId === 'string' && sessionId !== '' ? sessionId : LOCAL_SESSION,
     workspaceRoot: root,
+  }
+}
+
+/** One workspaceFiles call context, in the shape the running DSH service expects. */
+export interface WorkspaceAccess {
+  /** The composed workspace file service. */
+  readonly files: any
+  /** The authorized scope for the session, or the older shape on DSH before 0.4. */
+  readonly scope: any
+  /** The absolute local root the page browses. */
+  readonly root: string
+  /** Whether the service uses the DSH 0.4 `(scope, location, signal)` signatures. */
+  readonly current: boolean
+}
+
+/**
+ * Resolve the scope and local root one workspace read runs against.
+ *
+ * DSH 0.4 resolves a session to an authorized scope whose `roots` bindings
+ * carry the execution host and absolute root. Older releases expect a
+ * `workspaceRoot` scope and relative paths, so both are kept behind
+ * {@link WorkspaceAccess.current}.
+ *
+ * @param ctx - the Host plugin context.
+ * @param sessionId - the session the page belongs to, when it named one.
+ * @returns the access context, or undefined when no root or file service exists.
+ */
+export async function resolveWorkspace(ctx: any, sessionId: unknown): Promise<WorkspaceAccess | undefined> {
+  const files = ctx.get('workspaceFiles')
+  if (files === undefined) return undefined
+  const id = typeof sessionId === 'string' && sessionId !== '' ? sessionId : undefined
+  const current = typeof files.scopeOf === 'function'
+  if (current && id !== undefined) {
+    try {
+      const scope = await files.scopeOf(id)
+      const roots = Array.isArray(scope?.roots) ? scope.roots : []
+      const local = roots.find(
+        (binding: any) => binding?.host?.kind === 'local'
+          && typeof binding?.rootDir === 'string'
+          && binding.rootDir !== '',
+      )
+      if (scope !== undefined && local !== undefined) {
+        return { files, scope, root: local.rootDir, current: true }
+      }
+      if (scope !== undefined) return undefined
+    } catch {
+      /* fall through to the session-store root */
+    }
+  }
+  const root = await resolveRoot(ctx, sessionId)
+  if (root === undefined) return undefined
+  if (!current) {
+    return { files, scope: scopeOf(sessionId, root), root, current: false }
+  }
+  return {
+    files,
+    scope: {
+      sessionId: id ?? LOCAL_SESSION,
+      roots: [{ host: { kind: 'local' }, rootDir: root }],
+    },
+    root,
+    current: true,
   }
 }
 

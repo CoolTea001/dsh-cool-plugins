@@ -81,7 +81,34 @@ const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
  * @returns the section, ready for its paths, metadata, hunks, and counts.
  */
 function newFile(header: string): MutableFile {
-  return { header, oldPath: '', newPath: '', meta: [], hunks: [], additions: 0, deletions: 0, binary: false }
+  const file: MutableFile = {
+    header,
+    oldPath: '',
+    newPath: '',
+    meta: [],
+    hunks: [],
+    additions: 0,
+    deletions: 0,
+    binary: false,
+  }
+  // A binary patch has no `---`/`+++` pair, and a 100% rename has no hunk, so
+  // the header is the one place both of their paths can be recovered from.
+  // The symmetric form (`a/name b/name`) is tried here; renames name their two
+  // paths in the metadata lines and override this when the loop reaches them.
+  if (header.startsWith('diff --git a/')) {
+    const body = header.slice('diff --git a/'.length)
+    const marker = ' b/'
+    for (let at = body.indexOf(marker); at !== -1; at = body.indexOf(marker, at + 1)) {
+      const oldPath = body.slice(0, at)
+      const newPath = body.slice(at + marker.length)
+      if (oldPath === newPath) {
+        file.oldPath = oldPath
+        file.newPath = newPath
+        break
+      }
+    }
+  }
+  return file
 }
 
 /**
@@ -129,11 +156,29 @@ export function parsePatch(patch: string): DiffDoc {
 
     if (line.startsWith('Binary files ') || line.startsWith('GIT binary patch')) {
       current.binary = true
+      const named = /^Binary files (.*) and (.*) differ$/.exec(line)
+      if (named !== null) {
+        const oldPath = stripPrefix(named[1] ?? '')
+        const newPath = stripPrefix(named[2] ?? '')
+        // A rename's metadata already names its two different paths; a same-path
+        // header cannot tell an added or deleted file's `/dev/null` side apart,
+        // so the binary line wins there.
+        if (current.oldPath === '' || current.newPath === '' || current.oldPath === current.newPath) {
+          current.oldPath = oldPath
+          current.newPath = newPath
+        }
+      }
       continue
     }
 
     if (hunk === null) {
-      if (line !== '') current.meta.push(line)
+      if (line !== '') {
+        current.meta.push(line)
+        const from = /^(?:rename|copy) from (.*)$/.exec(line)
+        if (from !== null) current.oldPath = from[1] ?? ''
+        const to = /^(?:rename|copy) to (.*)$/.exec(line)
+        if (to !== null) current.newPath = to[1] ?? ''
+      }
       continue
     }
 
