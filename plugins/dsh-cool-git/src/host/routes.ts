@@ -40,6 +40,7 @@ import {
   readConflict,
   readDiff,
   readLog,
+  readMedia,
   readRepositoryRoot,
   readStatus,
   resolveConflict,
@@ -54,6 +55,7 @@ import {
   DEFAULT_LOG_LIMIT,
   MAX_BRANCHES,
   type GitTarget,
+  type MediaRead,
 } from './git.js'
 import {
   MAX_MODEL_ID_LENGTH,
@@ -66,6 +68,7 @@ import {
   type SaveSettingsPayload,
 } from '../shared/contract.js'
 import { errorMessage } from '../shared/error.js'
+import type { MediaSide } from '../shared/media.js'
 import { DEFAULT_MESSAGE_PROMPT } from '../shared/prompt.js'
 import { generateCommitMessage } from './message.js'
 import { defaultSelection, readModelEfforts, readModelGroups } from './model.js'
@@ -609,6 +612,166 @@ function readMessage(body: Record<string, unknown>): string | undefined {
   return trimmed
 }
 
+/** One media request's side, as the query string spelled it. */
+function readMediaSide(value: string | null): MediaSide | undefined {
+  if (value === 'staged' || value === 'unstaged' || value === 'conflict' || value === 'commit') {
+    return value
+  }
+  return undefined
+}
+
+/**
+ * Answer a media failure as plain text rather than JSON.
+ *
+ * The caller is an `<img>`, `<video>`, or `<audio>` element, which only ever
+ * sees whether the response succeeded; the status remains the useful signal
+ * for a person reading the network tab and a short diagnostic still helps
+ * anyone opening the address directly.
+ */
+function sendMediaFailure(res: any, status: number, message: string): void {
+  res.writeHead(status, {
+    'content-type': 'text/plain; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  res.end(message)
+}
+
+/**
+ * Parse one single-range `Range` header against a known byte length.
+ *
+ * Media elements use byte ranges for seeking, and Safari refuses to play a
+ * video from an answer that offers no `Accept-Ranges`. Multiple ranges are
+ * deliberately answered with the whole body: this route exists for one preview
+ * at a time, and a multipart response would buy nothing.
+ *
+ * @param header - the request's `Range` header, when it sent one.
+ * @param size - the complete response's byte length.
+ * @returns the range to serve, `invalid` for an unsatisfiable one, or undefined
+ *   when the whole body should be served.
+ */
+function readByteRange(
+  header: unknown,
+  size: number,
+): { readonly start: number; readonly end: number } | 'invalid' | undefined {
+  if (typeof header !== 'string' || header.trim() === '') return undefined
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (match === null) return undefined
+  const [, from = '', to = ''] = match
+  if (from === '' && to === '') return 'invalid'
+
+  if (from === '') {
+    const suffix = Number(to)
+    if (!Number.isFinite(suffix) || suffix <= 0 || size === 0) return 'invalid'
+    return { start: Math.max(0, size - suffix), end: size - 1 }
+  }
+
+  const start = Number(from)
+  const end = to === '' ? size - 1 : Math.min(Number(to), size - 1)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) return 'invalid'
+  return { start, end }
+}
+
+/**
+ * Answer one raw media request for an old or new version of a changed path.
+ *
+ * This is the one route on this plugin that answers bytes instead of JSON,
+ * because its caller is the browser's own media element and cannot read
+ * either. Every fact that decides which bytes to read stays on the Host: the
+ * session's directory comes from the session header, the revision from the
+ * named side, and the repository path is fenced to a regular file inside the
+ * root (or to a Git object that can only live in the repository).
+ *
+ * @param ctx - the Host plugin context.
+ * @param req - the incoming request.
+ * @param res - the response to write.
+ */
+async function handleMedia(ctx: any, req: any, res: any): Promise<void> {
+  if (!methodAllowed(req, res, ['GET', 'HEAD'])) return
+
+  const query = new URL(typeof req.url === 'string' ? req.url : '/', 'http://localhost').searchParams
+  const path = query.get('path') ?? ''
+  const side = readMediaSide(query.get('side'))
+  const which = query.get('which')
+  const hash = query.get('hash') ?? undefined
+
+  if (path === '' || path.includes('\0')) {
+    sendMediaFailure(res, 400, 'missing path')
+    return
+  }
+  if (side === undefined) {
+    sendMediaFailure(res, 400, 'unknown side')
+    return
+  }
+  if (which !== 'old' && which !== 'new') {
+    sendMediaFailure(res, 400, 'unknown version')
+    return
+  }
+  if (side === 'commit' && (hash === undefined || !OBJECT_NAME.test(hash))) {
+    sendMediaFailure(res, 400, 'missing commit')
+    return
+  }
+
+  const resolved = await resolveWorkdir(ctx, query.get('sessionId') ?? undefined, 'read')
+  if (!('workdir' in resolved)) {
+    sendMediaFailure(
+      res,
+      404,
+      'failure' in resolved ? resolved.failure.code : resolved.error,
+    )
+    return
+  }
+  const capability = resolveSubprocess(ctx)
+  if (!('subprocess' in capability)) {
+    sendMediaFailure(res, 503, 'failure' in capability ? capability.failure.code : capability.error)
+    return
+  }
+
+  let answer: MediaRead
+  try {
+    answer = await readMedia(
+      { subprocess: capability.subprocess, workdir: resolved.workdir },
+      { path, side, which, ...(hash === undefined ? {} : { hash }) },
+    )
+  } catch (error) {
+    sendMediaFailure(res, 500, errorMessage(error))
+    return
+  }
+  if (answer.ok !== true) {
+    const status = answer.reason === 'too-large' ? 413 : answer.reason === 'error' ? 500 : 404
+    sendMediaFailure(res, status, answer.error)
+    return
+  }
+
+  const data = Buffer.from(answer.data)
+  const range = readByteRange(req.headers?.range, data.length)
+  if (range === 'invalid') {
+    res.writeHead(416, {
+      'content-range': `bytes */${data.length}`,
+      'cache-control': 'no-store',
+    })
+    res.end()
+    return
+  }
+
+  const start = range?.start ?? 0
+  const end = range?.end ?? data.length - 1
+  const body = range === undefined ? data : data.subarray(start, end + 1)
+  const headers: Record<string, string> = {
+    'content-type': answer.mediaType,
+    'content-length': String(body.length),
+    'cache-control': 'no-store',
+    'accept-ranges': 'bytes',
+    // An SVG served from this origin could otherwise carry script into the
+    // page; this header makes the browser treat every answer as passive media.
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    'x-content-type-options': 'nosniff',
+  }
+  if (range !== undefined) headers['content-range'] = `bytes ${start}-${end}/${data.length}`
+  res.writeHead(range === undefined ? 200 : 206, headers)
+  res.end(req.method === 'HEAD' ? undefined : body)
+}
+
 /**
  * Serve every Git route for one plugin instance.
  *
@@ -649,6 +812,11 @@ export function registerRoutes(ctx: any): () => void {
         side: readSide(body),
         untracked: body.untracked === true,
       })))),
+
+    // The media preview's bytes are not JSON: the browser's own media elements
+    // fetch this address directly, so it sits beside the diff route it explains
+    // rather than going through `handle`.
+    route(ROUTES.media, (req, res) => handleMedia(ctx, req, res)),
 
     route(ROUTES.commit, (req, res) => handle(ctx, req, res, 'read', (body, target) => {
       const hash = readHash(body)

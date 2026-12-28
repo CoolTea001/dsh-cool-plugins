@@ -173,6 +173,8 @@ import {
   type ResolveChoice,
   type StatusPayload,
 } from '../shared/contract.js'
+import { mediaTypeOf, type MediaKind } from '../shared/media.js'
+import { MediaComparison, mediaAddress } from './media.js'
 
 /** How many commits the history pane asks for. */
 const LOG_LIMIT = 60
@@ -385,6 +387,14 @@ interface DocState {
   /** Identity of the selection this answer belongs to. */
   readonly key: string
   readonly loading: boolean
+  /**
+   * How many times this page has built an answer.
+   *
+   * Media addresses carry it so a refresh that rebuilds the same selection's
+   * answer makes the browser fetch a different URL, since the bytes behind the
+   * old one may have changed while its path did not.
+   */
+  readonly rev?: number
   readonly error?: string
   readonly doc?: DiffDoc
   readonly truncated?: boolean
@@ -580,6 +590,9 @@ function selectionKey(selection: Selection | null): string {
     : `commit:${selection.commit.hash}`
 }
 
+/** Sequence behind every answer's media cache-busting revision. */
+let docRevision = 0
+
 /**
  * Turn one route answer into the diff pane's state.
  *
@@ -601,6 +614,7 @@ function buildDoc(t: Translate, key: string, result: RouteAnswer | null | undefi
   const base: DocState = {
     key,
     loading: false,
+    rev: ++docRevision,
     doc: parsePatch(patch),
     truncated: result.truncated === true,
   }
@@ -631,7 +645,7 @@ function buildConflictDoc(
   if (result?.ok !== true || result.conflict === undefined) {
     return { key, loading: false, error: reasonOf(t, result ?? {}, 'fallback.unknown') }
   }
-  return { key, loading: false, conflict: result.conflict }
+  return { key, loading: false, rev: ++docRevision, conflict: result.conflict }
 }
 
 /**
@@ -775,11 +789,14 @@ function deletionLines(t: Translate, payload: DeleteBranchesPayload | undefined)
  * second identical line above the first hunk would just be noise.
  *
  * @param doc - the parsed patch.
+ * @param multiple - whether a file header must be emitted; defaults to the
+ *   document having more than one file. A caller that shows some files as media
+ *   passes the original patch's count so the remaining text files keep their
+ *   titles.
  * @returns one flat list, in render order.
  */
-function flatten(doc: DiffDoc): FlatRow[] {
+function flatten(doc: DiffDoc, multiple = doc.files.length > 1): FlatRow[] {
   const rows: FlatRow[] = []
-  const multiple = doc.files.length > 1
   for (const file of doc.files) {
     if (multiple) rows.push({ type: 'file', file })
     for (const hunk of file.hunks) {
@@ -2428,6 +2445,7 @@ export function GitView(props: {
       <main className="dsh-cg-main">
         <DiffPane
           t={t}
+          sessionId={sessionId}
           status={status}
           selection={selection}
           current={current}
@@ -6111,6 +6129,7 @@ function EmptyPane(props: {
  */
 function DiffPane(props: {
   readonly t: Translate
+  readonly sessionId: string | undefined
   readonly status: StatusPayload | null
   readonly selection: Selection | null
   readonly current: DocState | null
@@ -6118,7 +6137,7 @@ function DiffPane(props: {
   readonly busy: boolean
   readonly onResolve: (choice: ResolveChoice, keys: readonly string[] | undefined) => void
 }): ReactElement {
-  const { t, status, selection, current, resolving, busy, onResolve } = props
+  const { t, sessionId, status, selection, current, resolving, busy, onResolve } = props
 
   // Which files are closed lives here, above the body's loading line, rather than
   // in the sections themselves. A re-read of the answer on screen — the refresh
@@ -6133,9 +6152,11 @@ function DiffPane(props: {
   const answerKey = current?.key ?? ''
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
   const [seenKey, setSeenKey] = useState(answerKey)
+  const [showDiff, setShowDiff] = useState(false)
   if (seenKey !== answerKey) {
     setSeenKey(answerKey)
     setCollapsed(new Set())
+    setShowDiff(false)
   }
 
   const toggleFile = useCallback((id: string): void => {
@@ -6180,6 +6201,33 @@ function DiffPane(props: {
     )
   }
 
+  const fileMedia = selection.kind === 'file' ? mediaTypeOf(selection.file.path) : undefined
+  const fileAnswer = current?.doc?.files[0]
+  const hasTextDiff = current?.doc?.files.some(file => file.hunks.length > 0) === true
+  const oldPath = fileAnswer?.oldPath !== undefined && fileAnswer.oldPath !== ''
+    ? fileAnswer.oldPath
+    : selection.kind === 'file' ? selection.file.origPath ?? selection.file.path : undefined
+  const newPath = fileAnswer?.newPath !== undefined && fileAnswer.newPath !== ''
+    ? fileAnswer.newPath
+    : selection.kind === 'file' ? selection.file.path : undefined
+  const oldPresent = selection.kind === 'file'
+    && selection.file.untracked !== true
+    && oldPath !== undefined
+    && oldPath !== '/dev/null'
+  const newPresent = newPath !== undefined && newPath !== '/dev/null'
+  const mediaOld = fileMedia !== undefined && oldPresent && oldPath !== undefined
+    ? mediaAddress(oldPath, selection.kind === 'file' ? selection.side : 'unstaged', 'old', { rev: current?.rev }, sessionId)
+    : undefined
+  const mediaNew = fileMedia !== undefined && newPresent && newPath !== undefined
+    ? mediaAddress(newPath, selection.kind === 'file' ? selection.side : 'unstaged', 'new', { rev: current?.rev }, sessionId)
+    : undefined
+  const showMedia = selection.kind === 'file'
+    && fileMedia !== undefined
+    && !loading
+    && current?.error === undefined
+    && (current?.doc?.files.length ?? 0) > 0
+    && !showDiff
+
   return (
     <>
       <header className="dsh-cg-main-head">
@@ -6193,6 +6241,16 @@ function DiffPane(props: {
             {current.commit.short} · {current.commit.author} · {relativeTime(t, current.commit.date)}
           </span>
         )}
+        {selection.kind === 'file' && fileMedia !== undefined && hasTextDiff && !loading ? (
+          <button
+            type="button"
+            className="dsh-cg-conflict-btn"
+            data-variant="ghost"
+            onClick={() => setShowDiff(current => !current)}
+          >
+            {t(showDiff ? 'media.showPreview' : 'media.showDiff')}
+          </button>
+        ) : null}
         {current?.doc === undefined ? null : (
           <DiffStats additions={current.doc.additions} deletions={current.doc.deletions} />
         )}
@@ -6201,14 +6259,27 @@ function DiffPane(props: {
         )}
       </header>
       <div className="dsh-cg-diff">
-        <DiffBody
-          t={t}
-          loading={loading}
-          current={current}
-          kind={selection.kind === 'file' ? selection.file.kind : undefined}
-          collapsed={collapsed}
-          onToggleFile={toggleFile}
-        />
+        {showMedia && fileMedia !== undefined ? (
+          <MediaComparison
+            key={`${selectionKey(selection)}:${current?.rev ?? 0}`}
+            t={t}
+            kind={fileMedia.kind}
+            path={selection.kind === 'file' ? selection.file.path : ''}
+            oldSrc={mediaOld}
+            newSrc={mediaNew}
+          />
+        ) : (
+          <DiffBody
+            t={t}
+            loading={loading}
+            current={current}
+            kind={selection.kind === 'file' ? selection.file.kind : undefined}
+            collapsed={collapsed}
+            onToggleFile={toggleFile}
+            sessionId={sessionId}
+            commitHash={selection.kind === 'commit' ? selection.commit.hash : undefined}
+          />
+        )}
       </div>
     </>
   )
@@ -6955,8 +7026,10 @@ function DiffBody(props: {
   readonly kind: ChangeKind | undefined
   readonly collapsed: ReadonlySet<string>
   readonly onToggleFile: (id: string) => void
+  readonly sessionId?: string
+  readonly commitHash?: string
 }): ReactElement {
-  const { t, loading, current, kind, collapsed, onToggleFile } = props
+  const { t, loading, current, kind, collapsed, onToggleFile, sessionId, commitHash } = props
 
   if (loading) return <Note text={t('diff.loading')} />
   if (current?.error !== undefined) return <Note text={t('diff.failed')} />
@@ -6979,6 +7052,9 @@ function DiffBody(props: {
       truncated={current.truncated === true}
       collapsed={collapsed}
       onToggleFile={onToggleFile}
+      sessionId={sessionId}
+      commitHash={commitHash}
+      rev={current.rev}
     />
   )
 }
@@ -7001,10 +7077,22 @@ function DiffFiles(props: {
   readonly truncated: boolean
   readonly collapsed: ReadonlySet<string>
   readonly onToggleFile: (id: string) => void
+  readonly sessionId?: string
+  readonly commitHash?: string
+  readonly rev?: number
 }): ReactElement {
-  const { t, doc, merge, truncated, collapsed, onToggleFile } = props
+  const { t, doc, merge, truncated, collapsed, onToggleFile, sessionId, commitHash, rev } = props
 
-  const rows = flatten(doc)
+  const mediaFiles = commitHash === undefined
+    ? []
+    : doc.files.filter(file => mediaTypeOf(displayPath(file)) !== undefined)
+  const media = new Set(mediaFiles)
+  // A media file whose patch still has text (SVG) keeps both views in a commit;
+  // a binary file has no text rows worth drawing beside its preview.
+  const textDoc = mediaFiles.length === 0
+    ? doc
+    : { ...doc, files: doc.files.filter(file => !media.has(file) || file.hunks.length > 0) }
+  const rows = flatten(textDoc, doc.files.length > 1)
   const shown = rows.length > MAX_DIFF_ROWS ? rows.slice(0, MAX_DIFF_ROWS) : rows
   const hidden = rows.length - shown.length
   const groups = groupFiles(shown)
@@ -7012,13 +7100,23 @@ function DiffFiles(props: {
   // single changed path the pane's own header already names it, and a second
   // identical line above the first hunk would just be noise. The same count is
   // what decides whether there is anything to tell apart, and so to collapse.
-  const collapsible = groups.length > 1
+  const collapsible = groups.length > 1 || mediaFiles.length > 0
 
   return (
     <>
       {merge ? (
         <div className="dsh-cg-note">{t('diff.mergeNote')}</div>
       ) : null}
+      {commitHash === undefined ? null : mediaFiles.map(file => (
+        <CommitMediaSection
+          key={`${displayPath(file)}:${file.header}`}
+          t={t}
+          file={file}
+          hash={commitHash}
+          sessionId={sessionId}
+          rev={rev}
+        />
+      ))}
       {groups.map(group => (
         <FileSection
           t={t}
@@ -7032,6 +7130,58 @@ function DiffFiles(props: {
       {hidden > 0 ? <div className="dsh-cg-note">{t('diff.hiddenRows', { count: hidden })}</div> : null}
       {truncated ? <div className="dsh-cg-note">{t('diff.truncated')}</div> : null}
     </>
+  )
+}
+
+/**
+ * One media file inside a commit, drawn as its before and after versions.
+ *
+ * The patch generator prints a binary file as a single line, so the preview is
+ * the only view of what actually changed. Its paths come from the parsed file
+ * section: the old one is the first parent's path and the new one is the
+ * commit's, which is also what makes a rename preview the right two images.
+ *
+ * @param props.t - the page's translate seat.
+ * @param props.file - the parsed file section from the commit's patch.
+ * @param props.hash - the commit the two versions belong to.
+ * @param props.sessionId - the session whose repository holds the commit.
+ * @param props.rev - the answer's cache-busting revision.
+ * @returns the media section.
+ */
+function CommitMediaSection(props: {
+  readonly t: Translate
+  readonly file: DiffFile
+  readonly hash: string
+  readonly sessionId?: string
+  readonly rev?: number
+}): ReactElement {
+  const { t, file, hash, sessionId, rev } = props
+  const path = displayPath(file)
+  const media = mediaTypeOf(path)
+  const oldPath = file.oldPath === '' ? path : file.oldPath
+  const newPath = file.newPath === '' ? path : file.newPath
+  const oldSrc = oldPath === '/dev/null' || media === undefined
+    ? undefined
+    : mediaAddress(oldPath, 'commit', 'old', { hash, rev }, sessionId)
+  const newSrc = newPath === '/dev/null' || media === undefined
+    ? undefined
+    : mediaAddress(newPath, 'commit', 'new', { hash, rev }, sessionId)
+
+  if (media === undefined) return <></>
+  return (
+    <section className="dsh-cg-media-section">
+      <div className="dsh-cg-media-head">
+        <span className="dsh-cg-file-path" title={path}>{path}</span>
+      </div>
+      <MediaComparison
+        key={`${path}:${hash}:${rev ?? 0}`}
+        t={t}
+        kind={media.kind}
+        path={path}
+        oldSrc={oldSrc}
+        newSrc={newSrc}
+      />
+    </section>
   )
 }
 

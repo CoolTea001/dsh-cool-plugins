@@ -43,6 +43,7 @@
  */
 import { type BranchDeleteTarget, type BranchReportPayload, type BranchesPayload, type ChangedFile, type CheckoutPayload, type CommitAllPayload, type CommitPayload, type CommitScope, type ConflictPayload, type CreateBranchPayload, type DeleteBranchesPayload, type DiffPayload, type DiffSide, type FetchPayload, type FetchUpstreamPayload, type IndexPayload, type LogPayload, type MergePayload, type OperationPayload, type ResolveChoice, type ResolveDonePayload, type ResolvePayload, type StatusPayload, type SyncPayload, type UndoCommitPayload } from '../shared/contract.js';
 import { type Refusal } from './refusal.js';
+import { type MediaSide, type MediaVersion } from '../shared/media.js';
 /** Commits returned when the caller names no limit. */
 export declare const DEFAULT_LOG_LIMIT = 60;
 /**
@@ -147,6 +148,40 @@ export declare function readDiff(target: GitTarget, file: {
     readonly side: DiffSide;
     readonly untracked: boolean;
 }): Promise<DiffPayload>;
+/** One request for a changed path's old or new media bytes. */
+export interface MediaRequest {
+    /** Repository-relative path of the version to read. */
+    readonly path: string;
+    readonly side: MediaSide;
+    /** The before side (`old`) or the after side (`new`). */
+    readonly which: MediaVersion;
+    /** The commit to read, required only for `side: 'commit'`. */
+    readonly hash?: string;
+}
+/** The bytes one media request produced, or why no preview can be drawn. */
+export type MediaRead = {
+    readonly ok: true;
+    readonly mediaType: string;
+    readonly data: Uint8Array;
+} | {
+    readonly ok: false;
+    readonly error: string;
+    readonly reason: 'no-repo' | 'error' | 'missing' | 'too-large' | 'not-media';
+};
+/**
+ * Read the before or after bytes of one changed media path.
+ *
+ * The side decides which revision the two versions come from: a staged row is
+ * HEAD against the index, an unstaged row is the index against the worktree,
+ * and a commit is its first parent against the commit itself. An untracked
+ * path is simply the worktree version, so it is requested as an unstaged new
+ * side; the Host never has to trust a `untracked` flag from the page.
+ *
+ * @param target - the process substrate and the session's directory.
+ * @param request - the path, the side, and which version to read.
+ * @returns the bytes and media type, or the reason no preview can be drawn.
+ */
+export declare function readMedia(target: GitTarget, request: MediaRequest): Promise<MediaRead>;
 /** One recent commit message, as the prompt's style evidence. */
 export interface StyleSample {
     /** The message as it was committed: its subject, and its body when it has one. */

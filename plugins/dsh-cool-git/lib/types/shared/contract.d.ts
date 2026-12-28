@@ -955,5 +955,6 @@ export declare const ROUTES: {
     readonly fetchUpstream: "/dsh-cool-git/api/fetch-upstream";
     readonly pull: "/dsh-cool-git/api/pull";
     readonly push: "/dsh-cool-git/api/push";
+    readonly media: "/dsh-cool-git/api/media";
 };
 //# sourceMappingURL=contract.d.ts.map

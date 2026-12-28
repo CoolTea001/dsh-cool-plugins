@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { lstat, mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 /** Porcelain `XY` pairs Git uses for an unmerged path. */
 const CONFLICT_PAIRS = /* @__PURE__ */ new Set([
@@ -90,7 +90,8 @@ const ROUTES = {
 	fetch: "/dsh-cool-git/api/fetch",
 	fetchUpstream: "/dsh-cool-git/api/fetch-upstream",
 	pull: "/dsh-cool-git/api/pull",
-	push: "/dsh-cool-git/api/push"
+	push: "/dsh-cool-git/api/push",
+	media: "/dsh-cool-git/api/media"
 };
 // src/shared/error.ts
 /**
@@ -512,6 +513,82 @@ function coded(code, params) {
 		params
 	} };
 }
+// src/shared/media.ts
+/**
+* Largest media file the preview will serve, in bytes.
+*
+* The Host refuses to send more of a Git object or worktree file than this, and
+* the page words a failure from the browser's own element; one generous bound
+* keeps a screenshot or a short clip previewable without letting a binary blob
+* take the Host process down.
+*/
+const MAX_MEDIA_BYTES = 25165824;
+const IMAGE_TYPES = {
+	apng: "image/apng",
+	avif: "image/avif",
+	bmp: "image/bmp",
+	gif: "image/gif",
+	ico: "image/x-icon",
+	jpe: "image/jpeg",
+	jpeg: "image/jpeg",
+	jpg: "image/jpeg",
+	png: "image/png",
+	svg: "image/svg+xml",
+	webp: "image/webp"
+};
+const VIDEO_TYPES = {
+	m4v: "video/mp4",
+	mov: "video/quicktime",
+	mp4: "video/mp4",
+	ogv: "video/ogg",
+	webm: "video/webm"
+};
+const AUDIO_TYPES = {
+	aac: "audio/aac",
+	flac: "audio/flac",
+	m4a: "audio/mp4",
+	mp3: "audio/mpeg",
+	oga: "audio/ogg",
+	ogg: "audio/ogg",
+	opus: "audio/ogg",
+	wav: "audio/wav",
+	weba: "audio/webm"
+};
+/**
+* The extension of a repository path, lower-cased and without its dot.
+*
+* @param path - a `/`-joined repository path.
+* @returns the final segment's extension, or '' when it has none.
+*/
+function extensionOf(path) {
+	const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+	const dot = name.lastIndexOf(".");
+	return dot <= 0 ? "" : name.slice(dot + 1);
+}
+/**
+* The media type one path earns, when it is a media path at all.
+*
+* @param path - a `/`-joined repository path.
+* @returns the kind and MIME type, or undefined for a non-media path.
+*/
+function mediaTypeOf(path) {
+	const extension = extensionOf(path);
+	const image = IMAGE_TYPES[extension];
+	if (image !== void 0) return {
+		kind: "image",
+		mime: image
+	};
+	const video = VIDEO_TYPES[extension];
+	if (video !== void 0) return {
+		kind: "video",
+		mime: video
+	};
+	const audio = AUDIO_TYPES[extension];
+	if (audio !== void 0) return {
+		kind: "audio",
+		mime: audio
+	};
+}
 // src/host/git.ts
 /**
 * The Host half's Git reader, and its writers.
@@ -558,6 +635,8 @@ function coded(code, params) {
 */
 /** Wall-clock bound per Git invocation; a hung command is killed, not waited on. */
 const GIT_TIMEOUT_MS = 2e4;
+/** Object names Git accepts, and all a commit media request may pass on. */
+const OBJECT_NAME$1 = /^[0-9a-f]{4,40}$/i;
 /**
 * The exit code Git uses for its own fatal refusals.
 *
@@ -930,6 +1009,144 @@ function failureRun(error) {
 		truncated: false,
 		failure: error
 	};
+}
+/**
+* Run one Git command and collect its standard output as bytes.
+*
+* The text runner decodes the collected stream as UTF-8, which is exactly what
+* a diff wants and exactly what a PNG cannot survive. The raw stream is
+* therefore consumed here directly, bounded by the caller's media cap: once
+* the answer has outgrown what a preview can carry the process is terminated
+* rather than drained, so a huge blob never reaches memory in full.
+*
+* @param target - the substrate and the directory.
+* @param args - subcommand and arguments.
+* @param maxBytes - most standard-output bytes this call will carry.
+* @returns the invocation's outcome; never rejects.
+*/
+async function runGitBytes(target, args, maxBytes) {
+	const subprocess = target.subprocess;
+	if (subprocess === void 0 || typeof subprocess.spawn !== "function") return {
+		code: null,
+		stdout: Buffer.alloc(0),
+		stderr: "",
+		truncated: false,
+		failure: "the subprocess service is unavailable, so Git cannot run"
+	};
+	let handle;
+	try {
+		handle = subprocess.spawn({
+			argv: [
+				"git",
+				"--no-pager",
+				"-c",
+				"core.quotePath=false",
+				...args
+			],
+			cwd: target.workdir,
+			stdio: {
+				stdin: "ignore",
+				stdout: "pipe",
+				stderr: {
+					maxBytes: MAX_STDERR_BYTES,
+					spill: { maxBytes: MAX_SPILL_BYTES }
+				}
+			},
+			graceMs: GRACE_MS,
+			env: GIT_ENV
+		});
+	} catch (error) {
+		return {
+			code: null,
+			stdout: Buffer.alloc(0),
+			stderr: "",
+			truncated: false,
+			failure: errorMessage(error)
+		};
+	}
+	const stream = handle?.stdout;
+	const readers = handle?.collected;
+	if (typeof handle?.done?.then !== "function" || typeof stream?.on !== "function") {
+		try {
+			handle?.terminate?.();
+		} catch {}
+		return {
+			code: null,
+			stdout: Buffer.alloc(0),
+			stderr: "",
+			truncated: false,
+			failure: "the subprocess service returned no readable pipe"
+		};
+	}
+	const chunks = [];
+	let size = 0;
+	let truncated = false;
+	const receive = (value) => {
+		if (truncated) return;
+		const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
+		const room = maxBytes - size;
+		if (chunk.length > room) {
+			if (room > 0) {
+				chunks.push(chunk.subarray(0, room));
+				size = maxBytes;
+			}
+			truncated = true;
+			try {
+				handle.terminate();
+			} catch {}
+			return;
+		}
+		chunks.push(chunk);
+		size += chunk.length;
+	};
+	stream.on("data", receive);
+	let timedOut = false;
+	const timer = setTimeout(() => {
+		timedOut = true;
+		try {
+			handle.terminate();
+		} catch {}
+	}, GIT_TIMEOUT_MS);
+	const closed = new Promise((resolveClosed) => {
+		if (stream.readableEnded === true || stream.destroyed === true) {
+			resolveClosed();
+			return;
+		}
+		const finish = () => resolveClosed();
+		stream.once("end", finish);
+		stream.once("close", finish);
+		stream.once("error", finish);
+	});
+	let failed;
+	try {
+		const outcome = await Promise.resolve(handle.done).then((value) => value, (error) => {
+			failed = error;
+		});
+		await closed;
+		const stderr = collectedText(readers?.stderr).text;
+		if (failed !== void 0) return {
+			code: null,
+			stdout: Buffer.concat(chunks),
+			stderr,
+			truncated,
+			failure: errorMessage(failed)
+		};
+		if (timedOut) return {
+			code: null,
+			stdout: Buffer.concat(chunks),
+			stderr,
+			truncated,
+			failure: "the Git command timed out"
+		};
+		return {
+			code: typeof outcome?.exitCode === "number" ? outcome.exitCode : null,
+			stdout: Buffer.concat(chunks),
+			stderr,
+			truncated
+		};
+	} finally {
+		clearTimeout(timer);
+	}
 }
 /**
 * Git's own diagnosis of a failed command, as one block of text.
@@ -1508,6 +1725,216 @@ async function readDiff(target, file) {
 		patch,
 		truncated: diff.truncated,
 		binary: /^(?:Binary files .* differ|GIT binary patch)$/m.test(patch)
+	};
+}
+/** The first line of a Git diagnosis, or the refusal's own code. */
+function refusalLine(run) {
+	const text = diagnosticText(run);
+	return text === "" ? "the Git command could not read this version" : text.split("\n")[0] ?? text;
+}
+/**
+* The file-system path of one repository-relative path, when it is safe to read.
+*
+* The request path arrives from the page and is about to be joined onto the
+* repository root, so it is treated as untrusted: an absolute path, a `..`
+* segment, or anything inside `.git` names something this route must never
+* serve. The containment check below is the second fence for platforms where
+* the separator rules are not POSIX's.
+*
+* @param root - the repository root Git named.
+* @param path - the repository-relative path from the request.
+* @returns the absolute file path, or undefined when it is not safe to read.
+*/
+function mediaFilePath(root, path) {
+	if (path === "" || path.includes("\0") || path.includes("\\")) return void 0;
+	if (path.startsWith("/") || /^[a-zA-Z]:/.test(path)) return void 0;
+	const segments = path.split("/");
+	if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return void 0;
+	if (segments[0] === ".git") return void 0;
+	const full = resolve(root, path);
+	const fromRoot = relative(root, full);
+	if (fromRoot === "" || fromRoot.startsWith("..") || isAbsolute(fromRoot)) return void 0;
+	return full;
+}
+/**
+* Read one worktree media file, bounded and fenced inside the repository.
+*
+* @param root - the resolved repository root.
+* @param path - the repository-relative path from the request.
+* @param media - the MIME type its extension earned.
+* @returns the bytes, or the reason there is no preview.
+*/
+async function readWorktreeMedia(root, path, media) {
+	const full = mediaFilePath(root, path);
+	if (full === void 0) return {
+		ok: false,
+		error: "This path cannot be previewed",
+		reason: "missing"
+	};
+	try {
+		const info = await lstat(full);
+		if (!info.isFile()) return {
+			ok: false,
+			error: "This path is not a regular file",
+			reason: "missing"
+		};
+		if (info.size > 25165824) return {
+			ok: false,
+			error: `This media file is larger than ${MAX_MEDIA_BYTES} bytes`,
+			reason: "too-large"
+		};
+		const [realRoot, realFile] = await Promise.all([realpath(root), realpath(full)]);
+		if (realFile !== realRoot && !realFile.startsWith(realRoot + sep)) return {
+			ok: false,
+			error: "This path leaves the repository",
+			reason: "missing"
+		};
+		const data = await readFile(full);
+		if (data.length > 25165824) return {
+			ok: false,
+			error: `This media file is larger than ${MAX_MEDIA_BYTES} bytes`,
+			reason: "too-large"
+		};
+		return {
+			ok: true,
+			mediaType: media.mime,
+			data
+		};
+	} catch (error) {
+		const code = error.code;
+		if (code === "ENOENT" || code === "ENOTDIR") return {
+			ok: false,
+			error: "This file no longer exists",
+			reason: "missing"
+		};
+		return {
+			ok: false,
+			error: errorMessage(error),
+			reason: "error"
+		};
+	}
+}
+/**
+* Read one Git object's bytes, after asking Git how large it is.
+*
+* The size question is a separate, tiny invocation because it lets an
+* oversized blob be refused before its bytes are collected; the byte read
+* then still carries its own cap so a racing writer cannot outgrow the buffer.
+*
+* @param root - the process substrate aimed at the repository root.
+* @param objectName - a revision-qualified path Git can resolve, e.g. `HEAD:a.png`.
+* @param media - the MIME type its extension earned.
+* @returns the bytes, or the reason Git could not provide them.
+*/
+async function readGitMedia(root, objectName, media) {
+	const sized = await runGit(root, [
+		"cat-file",
+		"-s",
+		objectName
+	]);
+	if (sized.failure !== void 0) return {
+		ok: false,
+		error: sized.failure,
+		reason: "error"
+	};
+	if (sized.code !== 0) return {
+		ok: false,
+		error: refusalLine(sized),
+		reason: "missing"
+	};
+	const size = Number(sized.stdout.trim());
+	if (!Number.isFinite(size) || size < 0) return {
+		ok: false,
+		error: "Git did not report a usable object size",
+		reason: "error"
+	};
+	if (size > 25165824) return {
+		ok: false,
+		error: `This media file is larger than ${MAX_MEDIA_BYTES} bytes`,
+		reason: "too-large"
+	};
+	const run = await runGitBytes(root, [
+		"cat-file",
+		"blob",
+		objectName
+	], MAX_MEDIA_BYTES);
+	if (run.failure !== void 0) return {
+		ok: false,
+		error: run.failure,
+		reason: "error"
+	};
+	if (run.truncated) return {
+		ok: false,
+		error: `This media file is larger than ${MAX_MEDIA_BYTES} bytes`,
+		reason: "too-large"
+	};
+	if (run.code !== 0) {
+		const text = run.stderr.trim();
+		return {
+			ok: false,
+			error: text === "" ? "Git could not read this version" : text.split("\n")[0] ?? text,
+			reason: "missing"
+		};
+	}
+	return {
+		ok: true,
+		mediaType: media.mime,
+		data: run.stdout
+	};
+}
+/**
+* Read the before or after bytes of one changed media path.
+*
+* The side decides which revision the two versions come from: a staged row is
+* HEAD against the index, an unstaged row is the index against the worktree,
+* and a commit is its first parent against the commit itself. An untracked
+* path is simply the worktree version, so it is requested as an unstaged new
+* side; the Host never has to trust a `untracked` flag from the page.
+*
+* @param target - the process substrate and the session's directory.
+* @param request - the path, the side, and which version to read.
+* @returns the bytes and media type, or the reason no preview can be drawn.
+*/
+async function readMedia(target, request) {
+	const media = mediaTypeOf(request.path);
+	if (media === void 0) return {
+		ok: false,
+		error: "This file is not a media file",
+		reason: "not-media"
+	};
+	const repo = await resolveRepo(target);
+	if ("refusal" in repo) return {
+		ok: false,
+		error: "failure" in repo.refusal ? repo.refusal.failure.code : repo.refusal.error,
+		reason: repo.reason
+	};
+	const root = inDir(target, repo.root);
+	if (request.side === "commit") {
+		if (request.hash === void 0 || !OBJECT_NAME$1.test(request.hash)) return {
+			ok: false,
+			error: "This request does not name a commit",
+			reason: "error"
+		};
+		return readGitMedia(root, `${request.which === "old" ? `${request.hash}^` : request.hash}:${request.path}`, media);
+	}
+	if (request.side === "staged") {
+		if (request.which === "new") return readGitMedia(root, `:0:${request.path}`, media);
+		if (!repo.hasHead) return {
+			ok: false,
+			error: "There is no previous commit",
+			reason: "missing"
+		};
+		return readGitMedia(root, `HEAD:${request.path}`, media);
+	}
+	if (request.side === "unstaged") {
+		if (request.which === "new") return readWorktreeMedia(repo.root, request.path, media);
+		return readGitMedia(root, `:0:${request.path}`, media);
+	}
+	if (request.which === "new") return readWorktreeMedia(repo.root, request.path, media);
+	return {
+		ok: false,
+		error: "This conflicted path has no previous side",
+		reason: "missing"
 	};
 }
 /**
@@ -5542,6 +5969,152 @@ function readMessage(body) {
 	if (trimmed === "" || trimmed.length > MAX_MESSAGE_LENGTH) return void 0;
 	return trimmed;
 }
+/** One media request's side, as the query string spelled it. */
+function readMediaSide(value) {
+	if (value === "staged" || value === "unstaged" || value === "conflict" || value === "commit") return value;
+}
+/**
+* Answer a media failure as plain text rather than JSON.
+*
+* The caller is an `<img>`, `<video>`, or `<audio>` element, which only ever
+* sees whether the response succeeded; the status remains the useful signal
+* for a person reading the network tab and a short diagnostic still helps
+* anyone opening the address directly.
+*/
+function sendMediaFailure(res, status, message) {
+	res.writeHead(status, {
+		"content-type": "text/plain; charset=utf-8",
+		"cache-control": "no-store",
+		"x-content-type-options": "nosniff"
+	});
+	res.end(message);
+}
+/**
+* Parse one single-range `Range` header against a known byte length.
+*
+* Media elements use byte ranges for seeking, and Safari refuses to play a
+* video from an answer that offers no `Accept-Ranges`. Multiple ranges are
+* deliberately answered with the whole body: this route exists for one preview
+* at a time, and a multipart response would buy nothing.
+*
+* @param header - the request's `Range` header, when it sent one.
+* @param size - the complete response's byte length.
+* @returns the range to serve, `invalid` for an unsatisfiable one, or undefined
+*   when the whole body should be served.
+*/
+function readByteRange(header, size) {
+	if (typeof header !== "string" || header.trim() === "") return void 0;
+	const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+	if (match === null) return void 0;
+	const [, from = "", to = ""] = match;
+	if (from === "" && to === "") return "invalid";
+	if (from === "") {
+		const suffix = Number(to);
+		if (!Number.isFinite(suffix) || suffix <= 0 || size === 0) return "invalid";
+		return {
+			start: Math.max(0, size - suffix),
+			end: size - 1
+		};
+	}
+	const start = Number(from);
+	const end = to === "" ? size - 1 : Math.min(Number(to), size - 1);
+	if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) return "invalid";
+	return {
+		start,
+		end
+	};
+}
+/**
+* Answer one raw media request for an old or new version of a changed path.
+*
+* This is the one route on this plugin that answers bytes instead of JSON,
+* because its caller is the browser's own media element and cannot read
+* either. Every fact that decides which bytes to read stays on the Host: the
+* session's directory comes from the session header, the revision from the
+* named side, and the repository path is fenced to a regular file inside the
+* root (or to a Git object that can only live in the repository).
+*
+* @param ctx - the Host plugin context.
+* @param req - the incoming request.
+* @param res - the response to write.
+*/
+async function handleMedia(ctx, req, res) {
+	if (!methodAllowed(req, res, ["GET", "HEAD"])) return;
+	const query = new URL(typeof req.url === "string" ? req.url : "/", "http://localhost").searchParams;
+	const path = query.get("path") ?? "";
+	const side = readMediaSide(query.get("side"));
+	const which = query.get("which");
+	const hash = query.get("hash") ?? void 0;
+	if (path === "" || path.includes("\0")) {
+		sendMediaFailure(res, 400, "missing path");
+		return;
+	}
+	if (side === void 0) {
+		sendMediaFailure(res, 400, "unknown side");
+		return;
+	}
+	if (which !== "old" && which !== "new") {
+		sendMediaFailure(res, 400, "unknown version");
+		return;
+	}
+	if (side === "commit" && (hash === void 0 || !OBJECT_NAME.test(hash))) {
+		sendMediaFailure(res, 400, "missing commit");
+		return;
+	}
+	const resolved = await resolveWorkdir(ctx, query.get("sessionId") ?? void 0, "read");
+	if (!("workdir" in resolved)) {
+		sendMediaFailure(res, 404, "failure" in resolved ? resolved.failure.code : resolved.error);
+		return;
+	}
+	const capability = resolveSubprocess(ctx);
+	if (!("subprocess" in capability)) {
+		sendMediaFailure(res, 503, "failure" in capability ? capability.failure.code : capability.error);
+		return;
+	}
+	let answer;
+	try {
+		answer = await readMedia({
+			subprocess: capability.subprocess,
+			workdir: resolved.workdir
+		}, {
+			path,
+			side,
+			which,
+			...hash === void 0 ? {} : { hash }
+		});
+	} catch (error) {
+		sendMediaFailure(res, 500, errorMessage(error));
+		return;
+	}
+	if (answer.ok !== true) {
+		sendMediaFailure(res, answer.reason === "too-large" ? 413 : answer.reason === "error" ? 500 : 404, answer.error);
+		return;
+	}
+	const data = Buffer.from(answer.data);
+	const range = readByteRange(req.headers?.range, data.length);
+	if (range === "invalid") {
+		res.writeHead(416, {
+			"content-range": `bytes */${data.length}`,
+			"cache-control": "no-store"
+		});
+		res.end();
+		return;
+	}
+	const start = range?.start ?? 0;
+	const end = range?.end ?? data.length - 1;
+	const body = range === void 0 ? data : data.subarray(start, end + 1);
+	const headers = {
+		"content-type": answer.mediaType,
+		"content-length": String(body.length),
+		"cache-control": "no-store",
+		"accept-ranges": "bytes",
+		"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+		"x-content-type-options": "nosniff"
+	};
+	if (range !== void 0) headers["content-range"] = `bytes ${start}-${end}/${data.length}`;
+	res.writeHead(range === void 0 ? 200 : 206, headers);
+	res.end(req.method === "HEAD" ? void 0 : body);
+}
 /**
 * Serve every Git route for one plugin instance.
 *
@@ -5580,6 +6153,7 @@ function registerRoutes(ctx) {
 			side: readSide(body),
 			untracked: body.untracked === true
 		})))),
+		route(ROUTES.media, (req, res) => handleMedia(ctx, req, res)),
 		route(ROUTES.commit, (req, res) => handle(ctx, req, res, "read", (body, target) => {
 			const hash = readHash(body);
 			if (hash === void 0) return {

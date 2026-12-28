@@ -1126,7 +1126,33 @@ const GIT_CSS = [
 
   '.dsh-cg-conflict-choose{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}',
 
-  // 4. Wallpaper.
+  // 4. Media preview.
+  //
+  // One card per side so a new or deleted file still keeps the before/after
+  // question visible: the missing side says so in place of an empty element.
+  // The grid collapses to one column when the pane is too narrow for two
+  // pictures, which is how a split diff stays readable on a phone-width tab.
+  '.dsh-cg-media{display:flex;flex-direction:column;gap:10px;padding:12px}',
+  '.dsh-cg-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}',
+  '.dsh-cg-media-side{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}',
+  '.dsh-cg-media-label{color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}',
+  '.dsh-cg-media-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+  '.dsh-cg-media-open{display:flex;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}',
+  '.dsh-cg-media-img{display:block;max-width:100%;max-height:440px;height:auto;object-fit:contain}',
+  // The picture fades in as it decodes; the status line explains the blank card
+  // while a large file is still on its way from the Host.
+  '.dsh-cg-media-body[data-state=loading] .dsh-cg-media-img{opacity:0}',
+  '.dsh-cg-media-video{display:block;width:100%;max-height:440px;background:#000}',
+  '.dsh-cg-media-audio{display:block;width:100%;min-width:200px;padding:12px}',
+  '.dsh-cg-media-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;pointer-events:none}',
+  '.dsh-cg-media-failed{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px}',
+  '.dsh-cg-media-retry{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;text-decoration:underline;cursor:pointer}',
+  '.dsh-cg-media-missing{display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);color:var(--dsw-alias-label-tertiary);font-size:11.5px}',
+  '.dsh-cg-media-section{min-width:0}',
+  '.dsh-cg-media-head{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px}',
+  '.dsh-cg-media-section+.dsh-cg-media-section,.dsh-cg-file-head+.dsh-cg-media-section,.dsh-cg-file-body+.dsh-cg-media-section{border-top:.5px solid var(--dsw-alias-border-l3)}',
+
+  // 5. Wallpaper.
   //
   // `dsh-cool-theme` paints a fixed wallpaper layer behind the shell and marks
   // the document with `ct-bg-on` for as long as that layer is mounted; without

@@ -203,6 +203,17 @@ window.__ModuleLoader__.load({
 			"diff.copied": "Copied",
 			"diff.expand": "Expand this file's diff",
 			"diff.collapse": "Collapse this file's diff",
+			"media.before": "Before",
+			"media.after": "After",
+			"media.added": "Added",
+			"media.deleted": "Deleted",
+			"media.loading": "Loading preview…",
+			"media.failed": "Could not load this media",
+			"media.retry": "Try again",
+			"media.imageOpen": "Open the original image",
+			"media.imageClose": "Close the image",
+			"media.showDiff": "Show text diff",
+			"media.showPreview": "Show media preview",
 			"operation.rebase": "Rebase",
 			"operation.cherryPick": "Cherry-pick",
 			"commit.finishMerge": "Finish merge",
@@ -478,6 +489,17 @@ window.__ModuleLoader__.load({
 			"diff.copied": "已复制",
 			"diff.expand": "展开此文件的差异",
 			"diff.collapse": "折叠此文件的差异",
+			"media.before": "修改前",
+			"media.after": "修改后",
+			"media.added": "新增",
+			"media.deleted": "删除",
+			"media.loading": "正在加载预览…",
+			"media.failed": "无法加载该媒体",
+			"media.retry": "重试",
+			"media.imageOpen": "查看原图",
+			"media.imageClose": "关闭图片",
+			"media.showDiff": "查看文本差异",
+			"media.showPreview": "查看媒体预览",
 			"operation.rebase": "变基",
 			"operation.cherryPick": "拣选",
 			"commit.finishMerge": "完成合并",
@@ -1756,7 +1778,8 @@ window.__ModuleLoader__.load({
 			fetch: "/dsh-cool-git/api/fetch",
 			fetchUpstream: "/dsh-cool-git/api/fetch-upstream",
 			pull: "/dsh-cool-git/api/pull",
-			push: "/dsh-cool-git/api/push"
+			push: "/dsh-cool-git/api/push",
+			media: "/dsh-cool-git/api/media"
 		};
 		// src/shared/error.ts
 		/**
@@ -2846,7 +2869,7 @@ window.__ModuleLoader__.load({
 		* @returns the section, ready for its paths, metadata, hunks, and counts.
 		*/
 		function newFile(header) {
-			return {
+			const file = {
 				header,
 				oldPath: "",
 				newPath: "",
@@ -2856,6 +2879,20 @@ window.__ModuleLoader__.load({
 				deletions: 0,
 				binary: false
 			};
+			if (header.startsWith("diff --git a/")) {
+				const body = header.slice(13);
+				const marker = " b/";
+				for (let at = body.indexOf(marker); at !== -1; at = body.indexOf(marker, at + 1)) {
+					const oldPath = body.slice(0, at);
+					const newPath = body.slice(at + 3);
+					if (oldPath === newPath) {
+						file.oldPath = oldPath;
+						file.newPath = newPath;
+						break;
+					}
+				}
+			}
+			return file;
 		}
 		/**
 		* Parse one unified diff into files, hunks, and line-numbered lines.
@@ -2898,10 +2935,25 @@ window.__ModuleLoader__.load({
 				}
 				if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) {
 					current.binary = true;
+					const named = /^Binary files (.*) and (.*) differ$/.exec(line);
+					if (named !== null) {
+						const oldPath = stripPrefix(named[1] ?? "");
+						const newPath = stripPrefix(named[2] ?? "");
+						if (current.oldPath === "" || current.newPath === "" || current.oldPath === current.newPath) {
+							current.oldPath = oldPath;
+							current.newPath = newPath;
+						}
+					}
 					continue;
 				}
 				if (hunk === null) {
-					if (line !== "") current.meta.push(line);
+					if (line !== "") {
+						current.meta.push(line);
+						const from = /^(?:rename|copy) from (.*)$/.exec(line);
+						if (from !== null) current.oldPath = from[1] ?? "";
+						const to = /^(?:rename|copy) to (.*)$/.exec(line);
+						if (to !== null) current.newPath = to[1] ?? "";
+					}
 					continue;
 				}
 				if (line.startsWith("\\")) {
@@ -3423,6 +3475,23 @@ window.__ModuleLoader__.load({
 			".dsh-cg-conflict-fold-btn{flex:1 1 auto;display:block;padding:2px 12px 2px 50px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;text-align:left;cursor:pointer}",
 			".dsh-cg-conflict-fold-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
 			".dsh-cg-conflict-choose{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}",
+			".dsh-cg-media{display:flex;flex-direction:column;gap:10px;padding:12px}",
+			".dsh-cg-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}",
+			".dsh-cg-media-side{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}",
+			".dsh-cg-media-label{color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}",
+			".dsh-cg-media-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}",
+			".dsh-cg-media-open{display:flex;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}",
+			".dsh-cg-media-img{display:block;max-width:100%;max-height:440px;height:auto;object-fit:contain}",
+			".dsh-cg-media-body[data-state=loading] .dsh-cg-media-img{opacity:0}",
+			".dsh-cg-media-video{display:block;width:100%;max-height:440px;background:#000}",
+			".dsh-cg-media-audio{display:block;width:100%;min-width:200px;padding:12px}",
+			".dsh-cg-media-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;pointer-events:none}",
+			".dsh-cg-media-failed{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px}",
+			".dsh-cg-media-retry{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;text-decoration:underline;cursor:pointer}",
+			".dsh-cg-media-missing{display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);color:var(--dsw-alias-label-tertiary);font-size:11.5px}",
+			".dsh-cg-media-section{min-width:0}",
+			".dsh-cg-media-head{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px}",
+			".dsh-cg-media-section+.dsh-cg-media-section,.dsh-cg-file-head+.dsh-cg-media-section,.dsh-cg-file-body+.dsh-cg-media-section{border-top:.5px solid var(--dsw-alias-border-l3)}",
 			wallpaperCss(GIT_ROOT_CLASS)
 		].join("\n");
 		/**
@@ -3450,6 +3519,266 @@ window.__ModuleLoader__.load({
 		*/
 		function insertGitStyles() {
 			return insertPluginStyles("dsh-cool-git", GIT_CSS);
+		}
+		// src/shared/media.ts
+		/**
+		* Which changed paths the Git tab draws as media rather than as text.
+		*
+		* Both halves read this table: the page asks it which preview a row earns, and
+		* the Host's media route asks it which extensions its raw-bytes answer may
+		* serve. One list means a path the page previews and a path the server refuses
+		* cannot drift apart.
+		*
+		* A kind is decided by the path's extension alone — before a byte is requested —
+		* because the media type is also what the raw response declares. Formats the
+		* browser cannot decode (TIFF, for example) are deliberately absent: listing
+		* one would offer a reader a pane that can never fill, and would take away the
+		* source diff that is the only useful answer for it.
+		*/
+		const IMAGE_TYPES = {
+			apng: "image/apng",
+			avif: "image/avif",
+			bmp: "image/bmp",
+			gif: "image/gif",
+			ico: "image/x-icon",
+			jpe: "image/jpeg",
+			jpeg: "image/jpeg",
+			jpg: "image/jpeg",
+			png: "image/png",
+			svg: "image/svg+xml",
+			webp: "image/webp"
+		};
+		const VIDEO_TYPES = {
+			m4v: "video/mp4",
+			mov: "video/quicktime",
+			mp4: "video/mp4",
+			ogv: "video/ogg",
+			webm: "video/webm"
+		};
+		const AUDIO_TYPES = {
+			aac: "audio/aac",
+			flac: "audio/flac",
+			m4a: "audio/mp4",
+			mp3: "audio/mpeg",
+			oga: "audio/ogg",
+			ogg: "audio/ogg",
+			opus: "audio/ogg",
+			wav: "audio/wav",
+			weba: "audio/webm"
+		};
+		/**
+		* The extension of a repository path, lower-cased and without its dot.
+		*
+		* @param path - a `/`-joined repository path.
+		* @returns the final segment's extension, or '' when it has none.
+		*/
+		function extensionOf(path) {
+			const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+			const dot = name.lastIndexOf(".");
+			return dot <= 0 ? "" : name.slice(dot + 1);
+		}
+		/**
+		* The media type one path earns, when it is a media path at all.
+		*
+		* @param path - a `/`-joined repository path.
+		* @returns the kind and MIME type, or undefined for a non-media path.
+		*/
+		function mediaTypeOf(path) {
+			const extension = extensionOf(path);
+			const image = IMAGE_TYPES[extension];
+			if (image !== void 0) return {
+				kind: "image",
+				mime: image
+			};
+			const video = VIDEO_TYPES[extension];
+			if (video !== void 0) return {
+				kind: "video",
+				mime: video
+			};
+			const audio = AUDIO_TYPES[extension];
+			if (audio !== void 0) return {
+				kind: "audio",
+				mime: audio
+			};
+		}
+		/**
+		* The same-origin address of one media version.
+		*
+		* @param request - the path, side, version, and optional commit and revision.
+		* @param sessionId - the session whose repository holds the path, when known.
+		* @returns the address the media element should fetch.
+		*/
+		function mediaUrl(request, sessionId) {
+			const query = new URLSearchParams({
+				path: request.path,
+				side: request.side,
+				which: request.which
+			});
+			if (request.hash !== void 0) query.set("hash", request.hash);
+			if (request.rev !== void 0) query.set("rev", String(request.rev));
+			if (sessionId !== void 0 && sessionId !== "") query.set("sessionId", sessionId);
+			return `${ROUTES.media}?${query.toString()}`;
+		}
+		// src/client/media.tsx
+		/**
+		* The diff pane's media view: the before and after versions of one changed path.
+		*
+		* The bytes are not fetched through the JSON routes — the browser's own image,
+		* video, and audio elements own decoding, seeking, and playback — so this file
+		* only builds the two raw addresses and draws the state each element cannot
+		* tell the page itself: loading, and a decode that failed.
+		*
+		* A missing side is not an error. A new file has no before picture and a
+		* deleted one has no after picture, so the empty card says which of the two it
+		* is rather than showing a broken element.
+		*/
+		/**
+		* One media element, with the loading and failure states its own callbacks give.
+		*
+		* A failed element is replaced by the failure line rather than left in place:
+		* a broken `<img>` paints its alt text, which repeats the path under a caption
+		* that already carries it. Retrying changes the address because an element
+		* caches by URL, and the raw route ignores the extra `retry` parameter.
+		*
+		* @param props - the media kind, the raw address, its accessible name, and the page's copy.
+		* @returns the body of one before/after card.
+		*/
+		function MediaBody({ t, kind, src, alt }) {
+			const [state, setState] = (0, react.useState)("loading");
+			const [attempt, setAttempt] = (0, react.useState)(0);
+			const [open, setOpen] = (0, react.useState)(false);
+			const address = attempt === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}`;
+			const retry = () => {
+				setState("loading");
+				setAttempt((count) => count + 1);
+			};
+			let element;
+			if (kind === "image") element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: "dsh-cg-media-open",
+				title: t("media.imageOpen"),
+				"aria-label": t("media.imageOpen"),
+				onClick: () => setOpen(true),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("img", {
+					className: "dsh-cg-media-img",
+					src: address,
+					alt,
+					decoding: "async",
+					onLoad: () => setState("ready"),
+					onError: () => setState("failed")
+				})
+			});
+			else if (kind === "video") element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("video", {
+				className: "dsh-cg-media-video",
+				src: address,
+				controls: true,
+				preload: "metadata",
+				onLoadedMetadata: () => setState("ready"),
+				onError: () => setState("failed")
+			});
+			else element = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("audio", {
+				className: "dsh-cg-media-audio",
+				src: address,
+				controls: true,
+				preload: "metadata",
+				onLoadedMetadata: () => setState("ready"),
+				onError: () => setState("failed")
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cg-media-body",
+				"data-state": state,
+				"data-kind": kind,
+				children: [state === "failed" ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-media-failed",
+					role: "alert",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("media.failed") }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "dsh-cg-media-retry",
+						onClick: retry,
+						children: t("media.retry")
+					})]
+				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [element, state === "loading" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cg-media-status",
+					role: "status",
+					children: t("media.loading")
+				}) : null] }), open ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.ImageLightbox, {
+					src: address,
+					alt,
+					labels: {
+						dialog: alt,
+						close: t("media.imageClose")
+					},
+					onClose: () => setOpen(false)
+				}) : null]
+			});
+		}
+		/**
+		* Draw the before and after versions of one changed media path.
+		*
+		* @param props - the kind, the addresses of the sides that exist, and the page's copy.
+		* @returns the comparison.
+		*/
+		function MediaComparison({ t, kind, path, oldSrc, newSrc }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				className: "dsh-cg-media",
+				"data-kind": kind,
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-media-grid",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("figure", {
+						className: "dsh-cg-media-side",
+						"data-side": "old",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("figcaption", {
+							className: "dsh-cg-media-label",
+							children: t("media.before")
+						}), oldSrc === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-media-missing",
+							children: t("media.added")
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaBody, {
+							t,
+							kind,
+							src: oldSrc,
+							alt: `${path} · ${t("media.before")}`
+						})]
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("figure", {
+						className: "dsh-cg-media-side",
+						"data-side": "new",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("figcaption", {
+							className: "dsh-cg-media-label",
+							children: t("media.after")
+						}), newSrc === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-media-missing",
+							children: t("media.deleted")
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaBody, {
+							t,
+							kind,
+							src: newSrc,
+							alt: `${path} · ${t("media.after")}`
+						})]
+					})]
+				})
+			});
+		}
+		/**
+		* One side's media address, for the pane that owns the selection.
+		*
+		* A small wrapper keeps the call sites from having to remember the key spelling
+		* of `side`/`which` and lets the session id be omitted when there is none.
+		*
+		* @param path - the repository-relative path of that version.
+		* @param side - the diff side or commit the preview belongs to.
+		* @param which - the before or after version.
+		* @param extra - the commit hash and cache-busting revision, when they apply.
+		* @param sessionId - the session whose repository holds the path, when known.
+		* @returns the raw address the element should fetch.
+		*/
+		function mediaAddress(path, side, which, extra, sessionId) {
+			return mediaUrl({
+				path,
+				side,
+				which,
+				...extra.hash === void 0 ? {} : { hash: extra.hash },
+				...extra.rev === void 0 ? {} : { rev: extra.rev }
+			}, sessionId);
 		}
 		// src/client/git.tsx
 		/**
@@ -3736,6 +4065,8 @@ window.__ModuleLoader__.load({
 			if (selection === null) return "";
 			return selection.kind === "file" ? `file:${selection.side}:${selection.file.path}` : `commit:${selection.commit.hash}`;
 		}
+		/** Sequence behind every answer's media cache-busting revision. */
+		let docRevision = 0;
 		/**
 		* Turn one route answer into the diff pane's state.
 		*
@@ -3754,10 +4085,12 @@ window.__ModuleLoader__.load({
 				loading: false,
 				error: reasonOf(t, result ?? {}, "fallback.unknown")
 			};
+			const patch = typeof result.patch === "string" ? result.patch : "";
 			const base = {
 				key,
 				loading: false,
-				doc: parsePatch(typeof result.patch === "string" ? result.patch : ""),
+				rev: ++docRevision,
+				doc: parsePatch(patch),
 				truncated: result.truncated === true
 			};
 			if (result.commit !== void 0) return {
@@ -3789,6 +4122,7 @@ window.__ModuleLoader__.load({
 			return {
 				key,
 				loading: false,
+				rev: ++docRevision,
 				conflict: result.conflict
 			};
 		}
@@ -3917,11 +4251,14 @@ window.__ModuleLoader__.load({
 		* second identical line above the first hunk would just be noise.
 		*
 		* @param doc - the parsed patch.
+		* @param multiple - whether a file header must be emitted; defaults to the
+		*   document having more than one file. A caller that shows some files as media
+		*   passes the original patch's count so the remaining text files keep their
+		*   titles.
 		* @returns one flat list, in render order.
 		*/
-		function flatten(doc) {
+		function flatten(doc, multiple = doc.files.length > 1) {
 			const rows = [];
-			const multiple = doc.files.length > 1;
 			for (const file of doc.files) {
 				if (multiple) rows.push({
 					type: "file",
@@ -5449,6 +5786,7 @@ window.__ModuleLoader__.load({
 						className: "dsh-cg-main",
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffPane, {
 							t,
+							sessionId,
 							status,
 							selection,
 							current,
@@ -8507,13 +8845,15 @@ window.__ModuleLoader__.load({
 		* @returns the pane.
 		*/
 		function DiffPane(props) {
-			const { t, status, selection, current, resolving, busy, onResolve } = props;
+			const { t, sessionId, status, selection, current, resolving, busy, onResolve } = props;
 			const answerKey = current?.key ?? "";
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const [seenKey, setSeenKey] = (0, react.useState)(answerKey);
+			const [showDiff, setShowDiff] = (0, react.useState)(false);
 			if (seenKey !== answerKey) {
 				setSeenKey(answerKey);
 				setCollapsed(/* @__PURE__ */ new Set());
+				setShowDiff(false);
 			}
 			const toggleFile = (0, react.useCallback)((id) => {
 				setCollapsed((previous) => {
@@ -8541,6 +8881,16 @@ window.__ModuleLoader__.load({
 				busy,
 				onResolve
 			});
+			const fileMedia = selection.kind === "file" ? mediaTypeOf(selection.file.path) : void 0;
+			const fileAnswer = current?.doc?.files[0];
+			const hasTextDiff = current?.doc?.files.some((file) => file.hunks.length > 0) === true;
+			const oldPath = fileAnswer?.oldPath !== void 0 && fileAnswer.oldPath !== "" ? fileAnswer.oldPath : selection.kind === "file" ? selection.file.origPath ?? selection.file.path : void 0;
+			const newPath = fileAnswer?.newPath !== void 0 && fileAnswer.newPath !== "" ? fileAnswer.newPath : selection.kind === "file" ? selection.file.path : void 0;
+			const oldPresent = selection.kind === "file" && selection.file.untracked !== true && oldPath !== void 0 && oldPath !== "/dev/null";
+			const newPresent = newPath !== void 0 && newPath !== "/dev/null";
+			const mediaOld = fileMedia !== void 0 && oldPresent && oldPath !== void 0 ? mediaAddress(oldPath, selection.kind === "file" ? selection.side : "unstaged", "old", { rev: current?.rev }, sessionId) : void 0;
+			const mediaNew = fileMedia !== void 0 && newPresent && newPath !== void 0 ? mediaAddress(newPath, selection.kind === "file" ? selection.side : "unstaged", "new", { rev: current?.rev }, sessionId) : void 0;
+			const showMedia = selection.kind === "file" && fileMedia !== void 0 && !loading && current?.error === void 0 && (current?.doc?.files.length ?? 0) > 0 && !showDiff;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("header", {
 				className: "dsh-cg-main-head",
 				children: [
@@ -8559,6 +8909,13 @@ window.__ModuleLoader__.load({
 							relativeTime(t, current.commit.date)
 						]
 					}),
+					selection.kind === "file" && fileMedia !== void 0 && hasTextDiff && !loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "dsh-cg-conflict-btn",
+						"data-variant": "ghost",
+						onClick: () => setShowDiff((current) => !current),
+						children: t(showDiff ? "media.showPreview" : "media.showDiff")
+					}) : null,
 					current?.doc === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffStats, {
 						additions: current.doc.additions,
 						deletions: current.doc.deletions
@@ -8570,13 +8927,21 @@ window.__ModuleLoader__.load({
 				]
 			}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: "dsh-cg-diff",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffBody, {
+				children: showMedia && fileMedia !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaComparison, {
+					t,
+					kind: fileMedia.kind,
+					path: selection.kind === "file" ? selection.file.path : "",
+					oldSrc: mediaOld,
+					newSrc: mediaNew
+				}, `${selectionKey(selection)}:${current?.rev ?? 0}`) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffBody, {
 					t,
 					loading,
 					current,
 					kind: selection.kind === "file" ? selection.file.kind : void 0,
 					collapsed,
-					onToggleFile: toggleFile
+					onToggleFile: toggleFile,
+					sessionId,
+					commitHash: selection.kind === "commit" ? selection.commit.hash : void 0
 				})
 			})] });
 		}
@@ -9179,7 +9544,7 @@ window.__ModuleLoader__.load({
 		* @returns the body element.
 		*/
 		function DiffBody(props) {
-			const { t, loading, current, kind, collapsed, onToggleFile } = props;
+			const { t, loading, current, kind, collapsed, onToggleFile, sessionId, commitHash } = props;
 			if (loading) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("diff.loading") });
 			if (current?.error !== void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Note, { text: t("diff.failed") });
 			const doc = current?.doc;
@@ -9193,7 +9558,10 @@ window.__ModuleLoader__.load({
 				merge: current.merge === true,
 				truncated: current.truncated === true,
 				collapsed,
-				onToggleFile
+				onToggleFile,
+				sessionId,
+				commitHash,
+				rev: current.rev
 			});
 		}
 		/**
@@ -9208,17 +9576,29 @@ window.__ModuleLoader__.load({
 		* @returns the sections, and the notes that qualify them.
 		*/
 		function DiffFiles(props) {
-			const { t, doc, merge, truncated, collapsed, onToggleFile } = props;
-			const rows = flatten(doc);
+			const { t, doc, merge, truncated, collapsed, onToggleFile, sessionId, commitHash, rev } = props;
+			const mediaFiles = commitHash === void 0 ? [] : doc.files.filter((file) => mediaTypeOf(displayPath(file)) !== void 0);
+			const media = new Set(mediaFiles);
+			const rows = flatten(mediaFiles.length === 0 ? doc : {
+				...doc,
+				files: doc.files.filter((file) => !media.has(file) || file.hunks.length > 0)
+			}, doc.files.length > 1);
 			const shown = rows.length > MAX_DIFF_ROWS ? rows.slice(0, MAX_DIFF_ROWS) : rows;
 			const hidden = rows.length - shown.length;
 			const groups = groupFiles(shown);
-			const collapsible = groups.length > 1;
+			const collapsible = groups.length > 1 || mediaFiles.length > 0;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 				merge ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: "dsh-cg-note",
 					children: t("diff.mergeNote")
 				}) : null,
+				commitHash === void 0 ? null : mediaFiles.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitMediaSection, {
+					t,
+					file,
+					hash: commitHash,
+					sessionId,
+					rev
+				}, `${displayPath(file)}:${file.header}`)),
 				groups.map((group) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileSection, {
 					t,
 					group,
@@ -9235,6 +9615,54 @@ window.__ModuleLoader__.load({
 					children: t("diff.truncated")
 				}) : null
 			] });
+		}
+		/**
+		* One media file inside a commit, drawn as its before and after versions.
+		*
+		* The patch generator prints a binary file as a single line, so the preview is
+		* the only view of what actually changed. Its paths come from the parsed file
+		* section: the old one is the first parent's path and the new one is the
+		* commit's, which is also what makes a rename preview the right two images.
+		*
+		* @param props.t - the page's translate seat.
+		* @param props.file - the parsed file section from the commit's patch.
+		* @param props.hash - the commit the two versions belong to.
+		* @param props.sessionId - the session whose repository holds the commit.
+		* @param props.rev - the answer's cache-busting revision.
+		* @returns the media section.
+		*/
+		function CommitMediaSection(props) {
+			const { t, file, hash, sessionId, rev } = props;
+			const path = displayPath(file);
+			const media = mediaTypeOf(path);
+			const oldPath = file.oldPath === "" ? path : file.oldPath;
+			const newPath = file.newPath === "" ? path : file.newPath;
+			const oldSrc = oldPath === "/dev/null" || media === void 0 ? void 0 : mediaAddress(oldPath, "commit", "old", {
+				hash,
+				rev
+			}, sessionId);
+			const newSrc = newPath === "/dev/null" || media === void 0 ? void 0 : mediaAddress(newPath, "commit", "new", {
+				hash,
+				rev
+			}, sessionId);
+			if (media === void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, {});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: "dsh-cg-media-section",
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: "dsh-cg-media-head",
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-file-path",
+						title: path,
+						children: path
+					})
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(MediaComparison, {
+					t,
+					kind: media.kind,
+					path,
+					oldSrc,
+					newSrc
+				}, `${path}:${hash}:${rev ?? 0}`)]
+			});
 		}
 		/**
 		* One file of the patch: its title, its disclosure control, and the scroller its

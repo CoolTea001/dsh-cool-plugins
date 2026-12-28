@@ -103,6 +103,8 @@ type UiKey =
  | 'commit.noMessage' | 'commit.merge'
 /** The diff pane. */
  | 'diff.pane' | 'diff.notRepo' | 'diff.repoFailed' | 'diff.emptyHint' | 'diff.loading' | 'diff.failed' | 'diff.noTextTitle' | 'diff.noTextUntracked' | 'diff.noTextOther' | 'diff.mergeNote' | 'diff.hiddenRows' | 'diff.truncated' | 'diff.copy' | 'diff.copied' | 'diff.expand' | 'diff.collapse'
+/** The media preview beside a diff: its sides, states, and view toggle. */
+ | 'media.before' | 'media.after' | 'media.added' | 'media.deleted' | 'media.loading' | 'media.failed' | 'media.retry' | 'media.imageOpen' | 'media.imageClose' | 'media.showDiff' | 'media.showPreview'
 /** The operations this page cannot finish, and the merge the form can. */
  | 'operation.rebase' | 'operation.cherryPick' | 'commit.finishMerge' | 'commit.operationBlocked'
 /** The conflict pane: its header, its per-block choices, and its states. */
@@ -308,6 +310,17 @@ export declare const en: {
     'diff.copied': string;
     'diff.expand': string;
     'diff.collapse': string;
+    'media.before': string;
+    'media.after': string;
+    'media.added': string;
+    'media.deleted': string;
+    'media.loading': string;
+    'media.failed': string;
+    'media.retry': string;
+    'media.imageOpen': string;
+    'media.imageClose': string;
+    'media.showDiff': string;
+    'media.showPreview': string;
     'operation.rebase': string;
     'operation.cherryPick': string;
     'commit.finishMerge': string;
