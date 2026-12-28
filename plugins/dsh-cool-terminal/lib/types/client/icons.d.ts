@@ -15,8 +15,6 @@ export interface DshCtIconProps {
     /** Accessible name; omitted for the decorative default. */
     title?: string;
 }
-/** Sidebar group disclosure arrow; rotated by the stylesheet when collapsed. */
-export declare const IconChevronDown: (props: DshCtIconProps) => React.ReactElement;
 /** Row overflow trigger glyph. */
 export declare const IconMore: (props: DshCtIconProps) => React.ReactElement;
 /** Add a console. */

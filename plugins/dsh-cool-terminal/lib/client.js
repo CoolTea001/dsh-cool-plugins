@@ -14223,21 +14223,6 @@ window.__ModuleLoader__.load({
 				children: [title === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("title", { children: title }), children]
 			});
 		}
-		// ../../packages/icons/src/chevron-down.tsx
-		function IconChevronDown$1(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					d: "m6 9l6 6l6-6"
-				})
-			});
-		}
 		// ../../packages/icons/src/copy.tsx
 		function IconCopy$1(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -14410,8 +14395,6 @@ window.__ModuleLoader__.load({
 				});
 			};
 		}
-		/** Sidebar group disclosure arrow; rotated by the stylesheet when collapsed. */
-		const IconChevronDown = seat(IconChevronDown$1);
 		/** Row overflow trigger glyph. */
 		const IconMore = seat(IconMoreHorizontal);
 		/** Add a console. */
@@ -15949,8 +15932,6 @@ window.__ModuleLoader__.load({
 		* they need.
 		*/
 		const STORAGE_KEY = "dsh-cool-terminal.terminals.v3";
-		/** Expanded group keys, in the sidebar's order of expansion. */
-		const EXPANDED_KEY = "dsh-cool-terminal.expanded.v1";
 		/** The console the page last showed; both seats share it, being the same page. */
 		const SELECTION_KEY = "dsh-cool-terminal.selection.v1";
 		/** Monotone counter; combined with the clock so ids stay unique across resets. */
@@ -16176,33 +16157,6 @@ window.__ModuleLoader__.load({
 		function saveAccount(account) {
 			try {
 				window.localStorage.setItem(STORAGE_KEY, JSON.stringify(account));
-			} catch {}
-		}
-		/**
-		* Read the persisted expanded group keys.
-		*
-		* Only expansion is stored: a group missing from the list is collapsed, which
-		* makes "collapsed" the state every group starts in.
-		* @returns the validated keys, or an empty list.
-		*/
-		function loadExpanded() {
-			try {
-				const raw = window.localStorage.getItem(EXPANDED_KEY);
-				if (raw === null) return [];
-				const parsed = JSON.parse(raw);
-				if (!Array.isArray(parsed)) return [];
-				return parsed.filter((key) => typeof key === "string" && key !== "");
-			} catch {
-				return [];
-			}
-		}
-		/**
-		* Persist the expanded group keys.
-		* @param keys - group keys currently expanded.
-		*/
-		function saveExpanded(keys) {
-			try {
-				window.localStorage.setItem(EXPANDED_KEY, JSON.stringify([...keys]));
 			} catch {}
 		}
 		/**
@@ -17002,8 +16956,6 @@ window.__ModuleLoader__.load({
 				/** The insertion slot the drag currently hovers, inside `drag.key`'s
 				*  group; null once the pointer leaves that group's list. */
 				const [slot, setSlot] = react.useState(null);
-				/** Groups the user expanded; anything absent is collapsed. */
-				const [expanded, setExpanded] = react.useState(() => loadExpanded());
 				/** Which workspaces the title bar's menu asks the list to show. */
 				/** Whether the column lists every workspace, or only the ones with a console. */
 				const [showAll, setShowAll] = react.useState(() => readShowAll());
@@ -17136,9 +17088,6 @@ window.__ModuleLoader__.load({
 					writeShowAll(showAll);
 				}, [showAll]);
 				react.useEffect(() => {
-					saveExpanded(expanded);
-				}, [expanded]);
-				react.useEffect(() => {
 					saveSelection(selection);
 				}, [selection]);
 				react.useEffect(() => {
@@ -17237,16 +17186,12 @@ window.__ModuleLoader__.load({
 				const activeGroup = selection === null ? void 0 : rows.find((row) => row.key === selection.key);
 				const activeList = activeGroup === void 0 ? [] : terminalsFor(account, activeGroup.key);
 				const active = selection === null ? void 0 : activeList.find((terminal) => terminal.id === selection.terminalId);
+				const activeGroupKey = activeGroup?.key;
 				react.useEffect(() => {
 					if (active === void 0 || openIds.includes(active.id)) return;
 					openIds.push(active.id);
 					bump();
 				}, [active, bump]);
-				const activeGroupKey = activeGroup?.key;
-				react.useEffect(() => {
-					if (activeGroupKey === void 0) return;
-					setExpanded((current) => current.includes(activeGroupKey) ? current : [...current, activeGroupKey]);
-				}, [activeGroupKey]);
 				react.useEffect(() => {
 					const inputLabel = t("terminal.input");
 					import_xterm.Terminal.strings.promptLabel = inputLabel;
@@ -17373,7 +17318,6 @@ window.__ModuleLoader__.load({
 					const list = addTerminal(terminalsFor(account, key), key);
 					const created = list[list.length - 1];
 					setAccount(withTerminalList(account, key, list));
-					setExpanded((current) => current.includes(key) ? current : [...current, key]);
 					if (created !== void 0) select(key, created.id);
 				};
 				const removeConsole = (key, id) => {
@@ -17407,10 +17351,6 @@ window.__ModuleLoader__.load({
 					const { key, id } = startupEdit;
 					setAccount((current) => withTerminalList(current, key, setTerminalStartup(terminalsFor(current, key), id, command, autoRun)));
 					setStartupEdit(null);
-				};
-				const toggleExpanded = (key) => {
-					setMenuId(null);
-					setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
 				};
 				const toggleRename = (terminal) => {
 					skipBlurCommit.current = false;
@@ -17625,12 +17565,10 @@ window.__ModuleLoader__.load({
 				}) : null);
 				const renderGroup = (row) => {
 					const list = terminalsFor(account, row.key);
-					const isCollapsed = !expanded.includes(row.key);
 					const children = [h("div", {
 						key: "head",
 						className: "dsh-ct-ws-head",
-						title: row.path,
-						onClick: () => toggleExpanded(row.key)
+						title: row.path
 					}, h("span", {
 						key: "title",
 						className: "dsh-ct-ws-title"
@@ -17639,16 +17577,9 @@ window.__ModuleLoader__.load({
 						type: "button",
 						className: "dsh-ct-icon dsh-ct-ws-add",
 						title: t("sidebar.new"),
-						onClick: (event) => {
-							event.stopPropagation();
-							addConsole(row.key);
-						}
-					}, h(IconPlus)), h("span", {
-						key: "chevron",
-						className: `dsh-ct-chevron${isCollapsed ? "" : " dsh-ct-chevron-open"}`,
-						"aria-hidden": true
-					}, h(IconChevronDown)))];
-					if (!isCollapsed && list.length > 0) children.push(renderDragContainer(row, list, "dsh-ct-terms-tree", list.map((terminal) => renderConsole(row, terminal))));
+						onClick: () => addConsole(row.key)
+					}, h(IconPlus)))];
+					if (list.length > 0) children.push(renderDragContainer(row, list, "dsh-ct-terms-tree", list.map((terminal) => renderConsole(row, terminal))));
 					return h("div", {
 						key: row.key,
 						className: "dsh-ct-ws"
@@ -17952,14 +17883,12 @@ window.__ModuleLoader__.load({
 			".dsh-ct-ghost-btn:active{background:var(--dsw-alias-interactive-bg-active)}",
 			".dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}",
 			".dsh-ct-ws{margin-bottom:8px}",
-			".dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;cursor:pointer;user-select:none}",
+			".dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;user-select:none}",
 			".dsh-ct-ws-head:hover{color:var(--dsw-alias-label-secondary)}",
 			".dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}",
 			".dsh-ct-ws-add{opacity:0;pointer-events:none;transition:opacity .1s ease}",
 			".dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:.9;pointer-events:auto}",
 			".dsh-ct-icon.dsh-ct-ws-add{width:24px;height:24px}",
-			".dsh-ct-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:24px;color:var(--dsw-alias-label-tertiary);transform:rotate(-90deg);transition:transform .15s ease}",
-			".dsh-ct-chevron-open{transform:none}",
 			".dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}",
 			".dsh-ct-terms-tree{padding:0 0 6px}",
 			".dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;height:37px;padding:8px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}",

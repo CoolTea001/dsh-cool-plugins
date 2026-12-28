@@ -32,7 +32,6 @@ import {
 } from '@dsh-cool/ui'
 import {
   IconAutostart,
-  IconChevronDown,
   IconEdit,
   IconList,
   IconMore,
@@ -96,13 +95,11 @@ import {
   SESSION_KEY,
   addTerminal,
   loadAccount,
-  loadExpanded,
   loadSelection,
   moveTerminal,
   removeTerminal,
   renameTerminal,
   saveAccount,
-  saveExpanded,
   saveSelection,
   setTerminalStartup,
   startupCommand,
@@ -1091,8 +1088,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     /** The insertion slot the drag currently hovers, inside `drag.key`'s
      *  group; null once the pointer leaves that group's list. */
     const [slot, setSlot] = React.useState<number | null>(null)
-    /** Groups the user expanded; anything absent is collapsed. */
-    const [expanded, setExpanded] = React.useState<readonly string[]>(() => loadExpanded())
     /** Which workspaces the title bar's menu asks the list to show. */
     /** Whether the column lists every workspace, or only the ones with a console. */
     const [showAll, setShowAll] = React.useState<boolean>(() => readShowAll())
@@ -1235,10 +1230,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       writeShowAll(showAll)
     }, [showAll])
 
-    React.useEffect(() => {
-      saveExpanded(expanded)
-    }, [expanded])
-
     // Remember the active console: the next page load reopens this one rather
     // than the first console of the first group.
     React.useEffect(() => {
@@ -1367,6 +1358,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     const active = selection === null
       ? undefined
       : activeList.find((terminal) => terminal.id === selection.terminalId)
+    const activeGroupKey = activeGroup?.key
 
     // Mark a console as opened the first time it becomes active. Its screen
     // then stays mounted even after the user switches away.
@@ -1375,17 +1367,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       openIds.push(active.id)
       bump()
     }, [active, bump])
-
-    // An active console must be visible, so reveal its group whenever the
-    // active group changes — including the one restored on load. Keyed on the
-    // group key rather than the row object so an unrelated workspace update
-    // does not reopen a group the user has just collapsed; collapsing the
-    // active group stays possible because this runs only on change.
-    const activeGroupKey = activeGroup?.key
-    React.useEffect(() => {
-      if (activeGroupKey === undefined) return
-      setExpanded((current) => current.includes(activeGroupKey) ? current : [...current, activeGroupKey])
-    }, [activeGroupKey])
 
     // Create each opened console's xterm exactly once, and re-home it when the
     // View mounts again after the conversation shell swapped it out.
@@ -1543,9 +1524,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       const list = addTerminal(terminalsFor(account, key), key)
       const created = list[list.length - 1]
       setAccount(withTerminalList(account, key, list))
-      // The ＋ sits on the header, so it is reachable while collapsed: adding
-      // must reveal what it created.
-      setExpanded((current) => current.includes(key) ? current : [...current, key])
       if (created !== undefined) select(key, created.id)
     }
 
@@ -1589,11 +1567,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         setTerminalStartup(terminalsFor(current, key), id, command, autoRun),
       ))
       setStartupEdit(null)
-    }
-
-    const toggleExpanded = (key: string): void => {
-      setMenuId(null)
-      setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])
     }
 
     const toggleRename = (terminal: TerminalDef): void => {
@@ -1860,12 +1833,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     const renderGroup = (row: GroupRow): React.ReactElement => {
       const list = terminalsFor(account, row.key)
-      const isCollapsed = !expanded.includes(row.key)
       const head = h('div', {
         key: 'head',
         className: 'dsh-ct-ws-head',
         title: row.path,
-        onClick: () => toggleExpanded(row.key),
       },
       h('span', { key: 'title', className: 'dsh-ct-ws-title' }, row.title),
       h('button', {
@@ -1873,19 +1844,11 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         type: 'button',
         className: 'dsh-ct-icon dsh-ct-ws-add',
         title: t('sidebar.new'),
-        onClick: (event: React.MouseEvent) => {
-          event.stopPropagation()
-          addConsole(row.key)
-        },
+        onClick: () => addConsole(row.key),
       }, h(IconPlus)),
-      h('span', {
-        key: 'chevron',
-        className: `dsh-ct-chevron${isCollapsed ? '' : ' dsh-ct-chevron-open'}`,
-        'aria-hidden': true,
-      }, h(IconChevronDown)),
       )
       const children: React.ReactNode[] = [head]
-      if (!isCollapsed && list.length > 0) {
+      if (list.length > 0) {
         // The tree's own inset class supplies the indentation the header gives
         // it; the drag protocol itself is shared with the flat list.
         children.push(renderDragContainer(

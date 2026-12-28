@@ -8,7 +8,6 @@
 
 import * as React from 'react'
 import {
-  IconChevronDown as BaseChevronDown,
   IconCopy as BaseCopy,
   IconEdit as BaseEdit,
   IconList as BaseList,
@@ -34,9 +33,6 @@ function seat(Icon: (props: DshCtIconProps) => React.ReactElement): (props: DshC
     return <Icon {...props} className={props.className ?? 'dsh-ct-svg'} />
   }
 }
-
-/** Sidebar group disclosure arrow; rotated by the stylesheet when collapsed. */
-export const IconChevronDown = seat(BaseChevronDown)
 
 /** Row overflow trigger glyph. */
 export const IconMore = seat(BaseMore)

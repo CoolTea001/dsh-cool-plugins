@@ -176,16 +176,14 @@ export const TERMINAL_CSS = [
   '.dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
 
   '.dsh-ct-ws{margin-bottom:8px}',
-  '.dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;cursor:pointer;user-select:none}',
+  '.dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;user-select:none}',
   '.dsh-ct-ws-head:hover{color:var(--dsw-alias-label-secondary)}',
   '.dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}',
   // The add action keeps its place without painting a third column of icons;
-  // hover, focus, and touch reveal it without shifting the chevron.
+  // hover, focus, and touch reveal it without shifting the title.
   '.dsh-ct-ws-add{opacity:0;pointer-events:none;transition:opacity .1s ease}',
   '.dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:.9;pointer-events:auto}',
   '.dsh-ct-icon.dsh-ct-ws-add{width:24px;height:24px}',
-  '.dsh-ct-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:24px;color:var(--dsw-alias-label-tertiary);transform:rotate(-90deg);transition:transform .15s ease}',
-  '.dsh-ct-chevron-open{transform:none}',
   // The container owns the positioning context and the 6px card gap assumed
   // by terminal.tsx's CARD_PITCH slot arithmetic.
   '.dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}',
