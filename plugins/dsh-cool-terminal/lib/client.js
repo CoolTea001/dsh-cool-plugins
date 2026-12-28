@@ -14563,6 +14563,14 @@ window.__ModuleLoader__.load({
 				data
 			});
 		}
+		/** Resize a live terminal's PTY to the browser's current fitted grid. */
+		function resizeTerminal(terminalId, cols, rows) {
+			return postJson("/resize", {
+				terminalId,
+				cols,
+				rows
+			});
+		}
 		/** Terminate a console's whole process session. */
 		function closeTerminal(terminalId) {
 			return postJson("/close", { terminalId });
@@ -14952,6 +14960,54 @@ window.__ModuleLoader__.load({
 				holdMs: COPIED_MS,
 				onDone: () => setToast(null)
 			}));
+		}
+		// src/client/clipboard.ts
+		/**
+		* Copy shortcuts for the terminal's xterm.js selection.
+		*
+		* xterm.js maps Ctrl+C straight to the PTY's interrupt byte, so selected text
+		* has to be claimed before xterm sees the key. Windows consoles copy on plain
+		* Ctrl+C when text is selected; elsewhere plain Ctrl+C must keep interrupting,
+		* while Ctrl+Shift+C is the copy gesture. Keying on `code` keeps the physical
+		* shortcut working on non-Latin layouts.
+		*/
+		function copiesSelection(event, windows) {
+			if (event.type !== "keydown" || event.code !== "KeyC") return false;
+			if (!event.ctrlKey || event.altKey || event.metaKey) return false;
+			return event.shiftKey || windows;
+		}
+		/**
+		* Whether Ctrl+V should reach the browser's native paste event instead of
+		* xterm's quoted-insert byte. Windows consoles bind plain Ctrl+V to paste;
+		* elsewhere it stays the terminal's literal-next key. Ctrl+Shift+V is left
+		* alone everywhere because xterm does not consume it, so the browser's paste
+		* event already reaches the terminal.
+		*/
+		function pastesWithCtrlV(event, windows) {
+			return windows && event.type === "keydown" && event.code === "KeyV" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey;
+		}
+		/**
+		* Route terminal clipboard gestures before xterm turns them into PTY bytes.
+		*
+		* Copying claims the selection-copy gesture; a successful write clears the
+		* selection so the next Ctrl+C reaches the shell again, while a failed write
+		* keeps it for another try. Pasting on Windows stops xterm from consuming
+		* Ctrl+V without preventing the browser's default action: xterm's own paste
+		* listener then reads the clipboard from the resulting paste event.
+		*/
+		function attachClipboardShortcuts(term, windows, copy) {
+			term.attachCustomKeyEventHandler((event) => {
+				if (pastesWithCtrlV(event, windows)) return false;
+				if (!copiesSelection(event, windows) || !term.hasSelection()) return true;
+				const text = term.getSelection();
+				if (text === "") return true;
+				event.preventDefault();
+				event.stopPropagation();
+				copy(text).then((ok) => {
+					if (ok) term.clearSelection();
+				});
+				return false;
+			});
 		}
 		// src/client/startup-dialog.tsx
 		/**
@@ -15444,6 +15500,11 @@ window.__ModuleLoader__.load({
 		function byte(value) {
 			return String.fromCharCode(value);
 		}
+		/**
+		* End key as xterm sends it in normal cursor mode. PSReadLine's default
+		* Windows edit mode binds this key to end-of-line, but not Ctrl+E.
+		*/
+		const END_KEY = byte(27) + "[F";
 		/** The single-byte keys the model decodes, keyed by their raw byte. */
 		const SINGLE_KEYS = {
 			[byte(13)]: { kind: "submit" },
@@ -15479,7 +15540,7 @@ window.__ModuleLoader__.load({
 			[byte(27) + "[H"]: { kind: "home" },
 			[byte(27) + "[1~"]: { kind: "home" },
 			[byte(27) + "OH"]: { kind: "home" },
-			[byte(27) + "[F"]: { kind: "end" },
+			[END_KEY]: { kind: "end" },
 			[byte(27) + "[4~"]: { kind: "end" },
 			[byte(27) + "OF"]: { kind: "end" },
 			[byte(27) + "[3~"]: { kind: "delete" },
@@ -15727,17 +15788,40 @@ window.__ModuleLoader__.load({
 		* The bytes that replace the current line with `body` — and the resulting
 		* model. No newline: the filled command waits at the prompt for the user.
 		*
-		* Ctrl+E puts the caret at the line end (readline, zsh, and fish all bind
-		* it), then one Backspace per modeled character erases the line. Extra
-		* backspaces past the start of the editable buffer are no-ops in a line
-		* editor — they cannot eat the prompt — so a model one keystroke ahead of an
-		* in-flight echo still erases exactly the line rather than too much of it.
+		* End puts a mid-line caret at the line end across the shells' line editors,
+		* including PSReadLine's default Windows edit mode; Ctrl+E would be inserted
+		* literally there instead of moving the caret. At the end no key is needed,
+		* so the common fill sends no escape sequence. Then one Backspace per modeled
+		* character erases the line. Extra backspaces past the start of the editable
+		* buffer are no-ops in a line editor — they cannot eat the prompt — so a model
+		* one keystroke ahead of an in-flight echo still erases exactly the line
+		* rather than too much of it.
 		*
-		* Only ever called while the popup is open, i.e. while the model is trusted.
+		* Only ever called for a trusted line — an open popup or a managed history
+		* recall that has just been validated against the screen.
 		*/
 		function fillLine(line, body) {
 			return {
-				forward: byte(5) + byte(127).repeat(line.text.length) + body,
+				forward: (line.cursor === line.text.length ? "" : END_KEY) + byte(127).repeat(line.text.length) + body,
+				line: {
+					...line,
+					text: body,
+					cursor: body.length,
+					trusted: true
+				}
+			};
+		}
+		/**
+		* Replace a cmd.exe command line during managed history recall.
+		*
+		* cmd.exe can echo xterm's End sequence (`ESC[F`) literally instead of moving
+		* the caret. A caret already at the end is therefore restored using only
+		* Backspaces; from the middle, Ctrl+C abandons the line and the recalled text
+		* starts at the fresh prompt. No escape sequence is sent in either case.
+		*/
+		function fillCmdLine(line, body) {
+			return {
+				forward: line.cursor === line.text.length ? byte(127).repeat(line.text.length) + body : byte(3) + body,
 				line: {
 					...line,
 					text: body,
@@ -15778,6 +15862,99 @@ window.__ModuleLoader__.load({
 			if (a.items.length !== b.items.length) return false;
 			for (let index = 0; index < a.items.length; index += 1) if (a.items[index].id !== b.items[index].id) return false;
 			return true;
+		}
+		const HISTORY_KEY = "dsh-cool-terminal.history.v1:";
+		/** True for the Windows shell whose history has to be kept by the client. */
+		function usesClientHistory(windows, shell) {
+			return windows && /^cmd(?:\.exe)?$/i.test(shell);
+		}
+		/** A history positioned at the live draft, with nothing recalled yet. */
+		function createHistory(entries = []) {
+			return {
+				entries: entries.slice(-500),
+				index: Math.min(entries.length, 500),
+				draft: ""
+			};
+		}
+		/**
+		* Up recalls older commands. An edited recalled line becomes the draft that
+		* Down restores, matching the line editors' history behaviour. Null when there
+		* is nothing to recall, so the caller can let the shell handle the key.
+		*/
+		function historyUp(state, currentText) {
+			const { entries } = state;
+			if (entries.length === 0) return null;
+			let { index, draft } = state;
+			if (index < entries.length && entries[index] !== currentText) {
+				draft = currentText;
+				index = entries.length;
+			}
+			if (index === entries.length) {
+				draft = currentText;
+				index = entries.length - 1;
+			} else if (index > 0) index -= 1;
+			return {
+				state: {
+					entries,
+					index,
+					draft
+				},
+				text: entries[index]
+			};
+		}
+		/**
+		* Down moves towards the live draft and finally restores it. Null while
+		* already on the draft, where the shell may handle Down itself.
+		*/
+		function historyDown(state, currentText) {
+			const { entries, index } = state;
+			if (index >= entries.length) return null;
+			const draft = entries[index] === currentText ? state.draft : currentText;
+			const next = index + 1;
+			const text = next === entries.length ? draft : entries[next];
+			return {
+				state: {
+					entries,
+					index: next,
+					draft
+				},
+				text
+			};
+		}
+		/** Record a submitted command and leave any history traversal. */
+		function rememberCommand(state, text) {
+			const command = text.trim();
+			if (command === "") return resetHistory(state);
+			const entries = state.entries[state.entries.length - 1] === command ? state.entries : [...state.entries, command].slice(-500);
+			return {
+				entries,
+				index: entries.length,
+				draft: ""
+			};
+		}
+		/** Stop browsing old entries and point at an empty live draft. */
+		function resetHistory(state) {
+			return {
+				entries: state.entries,
+				index: state.entries.length,
+				draft: ""
+			};
+		}
+		/** Read one console's persisted entries, tolerating absent or damaged storage. */
+		function loadConsoleHistory(consoleId) {
+			try {
+				const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY + consoleId) ?? "[]");
+				if (!Array.isArray(parsed)) return [];
+				return parsed.filter((entry) => typeof entry === "string" && entry.trim() !== "").slice(-500);
+			} catch {
+				return [];
+			}
+		}
+		/** Persist one console's entries; storage failures degrade to session memory. */
+		function saveConsoleHistory(consoleId, entries) {
+			try {
+				localStorage.setItem(HISTORY_KEY + consoleId, JSON.stringify(entries.slice(-500)));
+			} catch {}
 		}
 		// src/client/terminals.ts
 		/** Group key of the pseudo console bound to the session's own workdir. */
@@ -16156,8 +16333,12 @@ window.__ModuleLoader__.load({
 		*/
 		/** Keep the scrollback bounded; this is a convenience view, not a log store. */
 		const SCROLLBACK = 5e3;
+		/** The Windows platform whose console convention claims Ctrl+C for copying. */
+		const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigator.platform);
 		/** Stop retrying a severed stream after this many consecutive failures. */
 		const MAX_STREAM_ERRORS = 3;
+		/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
+		const RESIZE_SETTLE_MS = 80;
 		/**
 		* A payload bound for the PTY that submits a line.
 		*
@@ -16503,6 +16684,38 @@ window.__ModuleLoader__.load({
 			function bumpView() {
 				viewContext?.bump();
 			}
+			/** Send the runtime's current fitted grid to the Host after resizing settles. */
+			function scheduleResize(runtime) {
+				if (runtime.resizeTimer !== void 0) window.clearTimeout(runtime.resizeTimer);
+				runtime.resizeTimer = window.setTimeout(() => {
+					runtime.resizeTimer = void 0;
+					const terminalId = runtime.terminalId;
+					if (terminalId === void 0) return;
+					resizeTerminal(terminalId, runtime.term.cols, runtime.term.rows);
+				}, RESIZE_SETTLE_MS);
+			}
+			/** Refit one visible screen after its pane changed size. */
+			function fitRuntime(runtime) {
+				const element = runtime.element;
+				if (element === void 0 || element.clientWidth === 0 || element.clientHeight === 0) return;
+				const cols = runtime.term.cols;
+				const rows = runtime.term.rows;
+				try {
+					runtime.fit.fit();
+				} catch {
+					return;
+				}
+				if (runtime.term.cols === cols && runtime.term.rows === rows) return;
+				writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows);
+				if (runtime.terminalId !== void 0) scheduleResize(runtime);
+			}
+			/** Watch whichever screen element currently hosts this runtime's xterm. */
+			function observeScreen(runtime, element) {
+				if (typeof ResizeObserver === "undefined") return;
+				if (runtime.resizeObserver === void 0) runtime.resizeObserver = new ResizeObserver(() => fitRuntime(runtime));
+				runtime.resizeObserver.disconnect();
+				runtime.resizeObserver.observe(element);
+			}
 			/**
 			* Dismiss one console's completion popup and repaint it away.
 			*
@@ -16550,6 +16763,7 @@ window.__ModuleLoader__.load({
 					macOptionIsMeta: true,
 					theme: readTheme()
 				});
+				attachClipboardShortcuts(term, IS_WINDOWS, _deepseek_ai_dsh_client_ui_primitives.writeClipboard);
 				const fit = new import_addon_fit.FitAddon();
 				term.loadAddon(fit);
 				const runtime = {
@@ -16563,8 +16777,12 @@ window.__ModuleLoader__.load({
 					detail: "",
 					opening: false,
 					writes: Promise.resolve(),
+					resizeObserver: void 0,
+					resizeTimer: void 0,
 					errors: 0,
 					completion: emptySession(),
+					shell: "",
+					history: createHistory(loadConsoleHistory(id)),
 					foreground: null,
 					foregroundKnown: false
 				};
@@ -16573,13 +16791,45 @@ window.__ModuleLoader__.load({
 					let out = data;
 					const context = viewContext;
 					const commands = context === void 0 ? [] : context.commands();
-					if (context !== void 0 && commands.length > 0 && runtime.foreground !== false) {
+					const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell);
+					if (context !== void 0 && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
 						const screen = readScreen(term);
 						if (screen !== null) {
+							const line = validateLine(runtime.completion.line, screen);
+							const key = classify(data);
+							if (clientHistory && runtime.completion.popup === null && line.trusted && (key.kind === "up" || key.kind === "down")) {
+								const move = key.kind === "up" ? historyUp(runtime.history, line.text) : historyDown(runtime.history, line.text);
+								if (move !== null) {
+									runtime.history = move.state;
+									if (move.text === line.text) {
+										runtime.completion = {
+											line,
+											popup: null
+										};
+										context.publish(completionView(id, runtime.completion, screen));
+										return;
+									}
+									const filled = fillCmdLine(line, move.text);
+									runtime.completion = {
+										line: filled.line,
+										popup: null
+									};
+									context.publish(completionView(id, runtime.completion, screen));
+									queueInput(runtime, filled.forward);
+									return;
+								}
+							}
+							const before = line.text;
 							const stepped = stepKey({
-								line: validateLine(runtime.completion.line, screen),
+								line,
 								popup: runtime.completion.popup
 							}, data, commands);
+							if (clientHistory) {
+								if (key.kind === "submit" && stepped.forward === data && line.trusted) {
+									runtime.history = rememberCommand(runtime.history, before);
+									saveConsoleHistory(id, runtime.history.entries);
+								} else if (key.kind === "interrupt") runtime.history = resetHistory(runtime.history);
+							}
 							runtime.completion = stepped.session;
 							context.publish(completionView(id, stepped.session, screen));
 							if (stepped.forward === null) return;
@@ -16601,6 +16851,10 @@ window.__ModuleLoader__.load({
 			/** Close the PTY and dispose the xterm instance behind one console. */
 			function disposeRuntime(runtime) {
 				if (runtime.terminalId !== void 0) closeTerminal(runtime.terminalId);
+				if (runtime.resizeTimer !== void 0) window.clearTimeout(runtime.resizeTimer);
+				runtime.resizeTimer = void 0;
+				runtime.resizeObserver?.disconnect();
+				runtime.resizeObserver = void 0;
 				detachStream(runtime);
 				runtime.term.dispose();
 			}
@@ -16690,8 +16944,10 @@ window.__ModuleLoader__.load({
 					try {
 						runtime.fit.fit();
 					} catch {}
-					writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows);
-					const result = await openTerminal(sessionId, group.kind === "workspace" ? group.key : void 0, runtime.term.cols, runtime.term.rows, runtime.id, startup);
+					const cols = runtime.term.cols;
+					const rows = runtime.term.rows;
+					writeGeometry(runtime.id, cols, rows);
+					const result = await openTerminal(sessionId, group.kind === "workspace" ? group.key : void 0, cols, rows, runtime.id, startup);
 					if (result.terminalId === void 0 || result.terminalId === "") {
 						const detail = result.error ?? t("terminal.unknown");
 						setStatus(runtime, "failed", detail);
@@ -16700,6 +16956,8 @@ window.__ModuleLoader__.load({
 						return;
 					}
 					runtime.terminalId = result.terminalId;
+					if (typeof result.shell === "string") runtime.shell = result.shell;
+					if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime);
 					setStatus(runtime, "live");
 					attachStream(runtime);
 					bumpView();
@@ -16933,6 +17191,7 @@ window.__ModuleLoader__.load({
 							created.term.open(element);
 							created.element = element;
 							runtimes.set(id, created);
+							observeScreen(created, element);
 							continue;
 						}
 						if (runtime.term.textarea !== void 0) runtime.term.textarea.setAttribute("aria-label", inputLabel);
@@ -16941,6 +17200,7 @@ window.__ModuleLoader__.load({
 						if (own !== void 0 && own !== null) element.appendChild(own);
 						runtime.element = element;
 						runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1));
+						observeScreen(runtime, element);
 					}
 				});
 				const activeId = active?.id;
@@ -16998,7 +17258,7 @@ window.__ModuleLoader__.load({
 				};
 				/**
 				* Fill one popup row into its console — exactly what `Enter` would send
-				* through the keystroke path (completion.ts `fillLine`): Ctrl+E, one
+				* through the keystroke path (completion.ts `fillLine`): End, one
 				* backspace per modeled character, then the body. No newline, so the
 				* filled command waits at the prompt for review.
 				* @returns false when the console is gone or has no PTY.

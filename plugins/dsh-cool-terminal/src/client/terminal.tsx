@@ -26,6 +26,7 @@ import {
   Menu,
   Modal,
   PanelScroll,
+  writeClipboard,
   type MenuEntry,
 } from '@dsh-cool/ui'
 import {
@@ -42,10 +43,12 @@ import {
   closeTerminal,
   fetchContext,
   openTerminal,
+  resizeTerminal,
   sendInput,
   streamUrl,
 } from './api.js'
 import { CommandsDialog } from './commands-dialog.js'
+import { attachClipboardShortcuts } from './clipboard.js'
 import { StartupDialog } from './startup-dialog.js'
 import { loadCommands, saveCommands, type CommandDef } from './commands.js'
 import { writeGeometry } from './geometry.js'
@@ -55,7 +58,9 @@ import { SidebarHeader } from './sidebar-header.js'
 import { readShowAll, writeShowAll } from './sidebar-prefs.js'
 import {
   anchorOf,
+  classify,
   emptySession,
+  fillCmdLine,
   fillLine,
   POPUP_MAX_PX,
   POPUP_MAX_W,
@@ -66,6 +71,17 @@ import {
   type CompletionView,
   type ScreenState,
 } from './completion.js'
+import {
+  createHistory,
+  historyDown,
+  historyUp,
+  loadConsoleHistory,
+  rememberCommand,
+  resetHistory,
+  saveConsoleHistory,
+  usesClientHistory,
+  type HistoryState,
+} from './history.js'
 import {
   SESSION_KEY,
   addTerminal,
@@ -132,10 +148,18 @@ interface Runtime {
   opening: boolean
   /** Serializes keystrokes so they reach the PTY in the order they were typed. */
   writes: Promise<void>
+  /** Watches the mounted pane and refits xterm when its box changes. */
+  resizeObserver: ResizeObserver | undefined
+  /** Pending debounce that sends the fitted grid to the Host. */
+  resizeTimer: number | undefined
   /** Consecutive SSE failures; a reconnecting EventSource resets it. */
   errors: number
   /** Shadow input line plus any open completion popup (see completion.ts). */
   completion: CompletionSession
+  /** Basename of the shell the Host started; empty until `/open` answers. */
+  shell: string
+  /** Persisted Up/Down history for Windows cmd.exe (see history.ts). */
+  history: HistoryState
   /**
    * Whether the shell itself owns the terminal's foreground: true while a
    * command line is being typed, false while a program the shell started (a
@@ -181,8 +205,14 @@ interface ViewContext {
 /** Keep the scrollback bounded; this is a convenience view, not a log store. */
 const SCROLLBACK = 5000
 
+/** The Windows platform whose console convention claims Ctrl+C for copying. */
+const IS_WINDOWS = /Windows/i.test(navigator.userAgent) || /^Win/i.test(navigator.platform)
+
 /** Stop retrying a severed stream after this many consecutive failures. */
 const MAX_STREAM_ERRORS = 3
+
+/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
+const RESIZE_SETTLE_MS = 80
 
 /**
  * A payload bound for the PTY that submits a line.
@@ -608,6 +638,43 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     viewContext?.bump()
   }
 
+  /** Send the runtime's current fitted grid to the Host after resizing settles. */
+  function scheduleResize(runtime: Runtime): void {
+    if (runtime.resizeTimer !== undefined) window.clearTimeout(runtime.resizeTimer)
+    runtime.resizeTimer = window.setTimeout(() => {
+      runtime.resizeTimer = undefined
+      const terminalId = runtime.terminalId
+      if (terminalId === undefined) return
+      void resizeTerminal(terminalId, runtime.term.cols, runtime.term.rows)
+    }, RESIZE_SETTLE_MS)
+  }
+
+  /** Refit one visible screen after its pane changed size. */
+  function fitRuntime(runtime: Runtime): void {
+    const element = runtime.element
+    if (element === undefined || element.clientWidth === 0 || element.clientHeight === 0) return
+    const cols = runtime.term.cols
+    const rows = runtime.term.rows
+    try {
+      runtime.fit.fit()
+    } catch {
+      return
+    }
+    if (runtime.term.cols === cols && runtime.term.rows === rows) return
+    writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows)
+    if (runtime.terminalId !== undefined) scheduleResize(runtime)
+  }
+
+  /** Watch whichever screen element currently hosts this runtime's xterm. */
+  function observeScreen(runtime: Runtime, element: HTMLDivElement): void {
+    if (typeof ResizeObserver === 'undefined') return
+    if (runtime.resizeObserver === undefined) {
+      runtime.resizeObserver = new ResizeObserver(() => fitRuntime(runtime))
+    }
+    runtime.resizeObserver.disconnect()
+    runtime.resizeObserver.observe(element)
+  }
+
   /**
    * Dismiss one console's completion popup and repaint it away.
    *
@@ -667,6 +734,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       macOptionIsMeta: true,
       theme: readTheme(),
     })
+    attachClipboardShortcuts(term, IS_WINDOWS, writeClipboard)
     const fit = new FitAddon()
     term.loadAddon(fit)
     const runtime: Runtime = {
@@ -680,23 +748,29 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       detail: '',
       opening: false,
       writes: Promise.resolve(),
+      resizeObserver: undefined,
+      resizeTimer: undefined,
       errors: 0,
       completion: emptySession(),
+      shell: '',
+      history: createHistory(loadConsoleHistory(id)),
       foreground: null,
       foregroundKnown: false,
     }
     // Every keystroke, including control characters such as Ctrl+C, goes to the
     // PTY verbatim; the shell echoes it, which is what puts the cursor inline
-    // after the prompt instead of in a separate input row. The one exception is
-    // an open completion popup, which claims `↑`/`↓`/`Escape`/`Enter` first —
-    // see completion.ts.
+    // after the prompt instead of in a separate input row. The exceptions are
+    // copying a selection (see the custom key handler above), completion's
+    // popup which claims `↑`/`↓`/`Escape`/`Enter` first (completion.ts), and
+    // Windows cmd's history traversal below.
     term.onData((data: string) => {
       const terminalId = runtime.terminalId
       if (terminalId === undefined) return
       let out = data
-      // Completion only runs while there is something to suggest from: with
-      // an empty command list the keystroke path stays exactly as it was —
-      // no buffer reads, no validation, nothing to publish.
+      // Completion only runs while there is something to suggest from, and
+      // cmd history only for that shell on Windows: with neither active the
+      // keystroke path stays exactly as it was — no buffer reads, no
+      // validation, nothing to publish.
       //
       // The context is read here, on every keystroke, instead of captured
       // when the runtime is created: the tab this xterm belongs to unmounts
@@ -713,17 +787,51 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // cannot tell, completion behaves exactly as it always has.
       const context = viewContext
       const commands = context === undefined ? [] : context.commands()
-      if (context !== undefined && commands.length > 0 && runtime.foreground !== false) {
+      const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell)
+      if (context !== undefined && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
         const screen = readScreen(term)
         if (screen !== null) {
+          const line = validateLine(runtime.completion.line, screen)
+          const key = classify(data)
+          // cmd.exe keeps history only in one process's memory. With the
+          // suggestion popup closed, Up/Down recall this console's persisted
+          // entries instead; an empty history still falls through to cmd.
+          if (clientHistory && runtime.completion.popup === null && line.trusted
+            && (key.kind === 'up' || key.kind === 'down')) {
+            const move = key.kind === 'up'
+              ? historyUp(runtime.history, line.text)
+              : historyDown(runtime.history, line.text)
+            if (move !== null) {
+              runtime.history = move.state
+              if (move.text === line.text) {
+                runtime.completion = { line, popup: null }
+                context.publish(completionView(id, runtime.completion, screen))
+                return
+              }
+              const filled = fillCmdLine(line, move.text)
+              runtime.completion = { line: filled.line, popup: null }
+              context.publish(completionView(id, runtime.completion, screen))
+              queueInput(runtime, filled.forward)
+              return
+            }
+          }
           // Re-verify what was typed so far against the screen (completion.ts
           // `validateLine`), then let an open popup claim `↑`/`↓`/`Escape`/
           // `Enter` (`stepKey`). A consumed keystroke never reaches the PTY.
+          const before = line.text
           const stepped = stepKey(
-            { line: validateLine(runtime.completion.line, screen), popup: runtime.completion.popup },
+            { line, popup: runtime.completion.popup },
             data,
             commands,
           )
+          if (clientHistory) {
+            if (key.kind === 'submit' && stepped.forward === data && line.trusted) {
+              runtime.history = rememberCommand(runtime.history, before)
+              saveConsoleHistory(id, runtime.history.entries)
+            } else if (key.kind === 'interrupt') {
+              runtime.history = resetHistory(runtime.history)
+            }
+          }
           runtime.completion = stepped.session
           context.publish(completionView(id, stepped.session, screen))
           if (stepped.forward === null) return
@@ -749,6 +857,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
   /** Close the PTY and dispose the xterm instance behind one console. */
   function disposeRuntime(runtime: Runtime): void {
     if (runtime.terminalId !== undefined) void closeTerminal(runtime.terminalId)
+    if (runtime.resizeTimer !== undefined) window.clearTimeout(runtime.resizeTimer)
+    runtime.resizeTimer = undefined
+    runtime.resizeObserver?.disconnect()
+    runtime.resizeObserver = undefined
     detachStream(runtime)
     runtime.term.dispose()
   }
@@ -879,15 +991,17 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       } catch {
         /* measurement is best-effort */
       }
-      writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows)
+      const cols = runtime.term.cols
+      const rows = runtime.term.rows
+      writeGeometry(runtime.id, cols, rows)
       const workspaceId = group.kind === 'workspace' ? group.key : undefined
       // `runtime.id` is the console id; the Host uses it to hand back a shell
       // this console already owns, which is what survives a page reload.
       const result = await openTerminal(
         sessionId,
         workspaceId,
-        runtime.term.cols,
-        runtime.term.rows,
+        cols,
+        rows,
         runtime.id,
         startup,
       )
@@ -899,6 +1013,8 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         return
       }
       runtime.terminalId = result.terminalId
+      if (typeof result.shell === 'string') runtime.shell = result.shell
+      if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime)
       setStatus(runtime, 'live')
       attachStream(runtime)
       bumpView()
@@ -1176,6 +1292,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           created.term.open(element)
           created.element = element
           runtimes.set(id, created)
+          observeScreen(created, element)
           continue
         }
         if (runtime.term.textarea !== undefined) runtime.term.textarea.setAttribute('aria-label', inputLabel)
@@ -1184,6 +1301,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         if (own !== undefined && own !== null) element.appendChild(own)
         runtime.element = element
         runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1))
+        observeScreen(runtime, element)
       }
     })
 
@@ -1265,7 +1383,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     /**
      * Fill one popup row into its console — exactly what `Enter` would send
-     * through the keystroke path (completion.ts `fillLine`): Ctrl+E, one
+     * through the keystroke path (completion.ts `fillLine`): End, one
      * backspace per modeled character, then the body. No newline, so the
      * filled command waits at the prompt for review.
      * @returns false when the console is gone or has no PTY.
@@ -1749,9 +1867,10 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     }, completion !== null && completion.consoleId === id ? renderCompletion(completion) : null))
 
     // No toolbar: the shell prints its own prompt (which already carries the
-    // directory) and Ctrl+C interrupts the foreground command, exactly as in a
-    // system terminal. A console that fails to start reports it in its own
-    // scrollback, so there is no chrome to keep the error visible.
+    // directory) and Ctrl+C interrupts the foreground command unless selected
+    // text is being copied, exactly as in a system terminal. A console that
+    // fails to start reports it in its own scrollback, so there is no chrome
+    // to keep the error visible.
     //
     // The hint asks whether a console is *active*, not whether any was ever
     // opened: opened consoles stay mounted after the user switches away, and the
