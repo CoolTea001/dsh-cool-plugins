@@ -346,7 +346,7 @@ function resolveWorkdir(ctx, body) {
 		try {
 			const workspace = registry.get(body.workspaceId);
 			if (workspace === void 0) return { error: `unknown workspace: ${body.workspaceId}` };
-			const path = workspace.path;
+			const path = typeof workspace.path === "string" && workspace.path !== "" ? workspace.path : registry.environments?.mainDirectory?.(workspace.defaultEnvironmentId);
 			if (typeof path === "string" && path !== "") return { workdir: path };
 			return { error: `workspace has no directory: ${body.workspaceId}` };
 		} catch (error) {
