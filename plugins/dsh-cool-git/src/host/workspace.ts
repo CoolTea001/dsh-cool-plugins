@@ -43,7 +43,8 @@ export async function resolveWorkspace(
 
   try {
     const resolved = await registry.resolveByPath(directory)
-    if (resolved !== undefined) return { title: resolved.title, path: resolved.path }
+    const path = resolved === undefined ? undefined : directoryOf(registry, resolved)
+    if (resolved !== undefined && path !== undefined) return { title: resolved.title, path }
   } catch {
     /* an unresolvable path is not an error: the page falls back to the directory name */
   }
@@ -80,11 +81,34 @@ function bySession(registry: any, sessionId: string): WorkspaceInfo | undefined 
     for (const workspace of registry.list() as readonly any[]) {
       if (!Array.isArray(workspace?.sessionIds)) continue
       if (!workspace.sessionIds.includes(sessionId)) continue
-      if (typeof workspace.title !== 'string' || typeof workspace.path !== 'string') continue
-      return { title: workspace.title, path: workspace.path }
+      if (typeof workspace.title !== 'string') continue
+      const path = directoryOf(registry, workspace)
+      if (path === undefined) continue
+      return { title: workspace.title, path }
     }
   } catch {
     /* a registry that cannot list is treated as one that cannot name a Workspace */
   }
   return undefined
+}
+
+/**
+ * The directory a Workspace record starts in.
+ *
+ * DSH 0.4 removed `path` from the Workspace entity; the directory now lives in
+ * its default environment. Older registries still expose `path` directly.
+ *
+ * @param registry - the Workspace registry service.
+ * @param workspace - one Workspace record from the registry.
+ * @returns the directory, or undefined when the record names none.
+ */
+function directoryOf(registry: any, workspace: any): string | undefined {
+  if (typeof workspace?.path === 'string' && workspace.path !== '') return workspace.path
+  if (workspace?.defaultEnvironmentId === undefined) return undefined
+  try {
+    const path = registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId)
+    return typeof path === 'string' && path !== '' ? path : undefined
+  } catch {
+    return undefined
+  }
 }

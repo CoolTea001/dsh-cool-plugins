@@ -5128,9 +5128,10 @@ async function resolveWorkspace(ctx, sessionId, directory) {
 	}
 	try {
 		const resolved = await registry.resolveByPath(directory);
-		if (resolved !== void 0) return {
+		const path = resolved === void 0 ? void 0 : directoryOf(registry, resolved);
+		if (resolved !== void 0 && path !== void 0) return {
 			title: resolved.title,
-			path: resolved.path
+			path
 		};
 	} catch {}
 }
@@ -5163,13 +5164,35 @@ function bySession(registry, sessionId) {
 		for (const workspace of registry.list()) {
 			if (!Array.isArray(workspace?.sessionIds)) continue;
 			if (!workspace.sessionIds.includes(sessionId)) continue;
-			if (typeof workspace.title !== "string" || typeof workspace.path !== "string") continue;
+			if (typeof workspace.title !== "string") continue;
+			const path = directoryOf(registry, workspace);
+			if (path === void 0) continue;
 			return {
 				title: workspace.title,
-				path: workspace.path
+				path
 			};
 		}
 	} catch {}
+}
+/**
+* The directory a Workspace record starts in.
+*
+* DSH 0.4 removed `path` from the Workspace entity; the directory now lives in
+* its default environment. Older registries still expose `path` directly.
+*
+* @param registry - the Workspace registry service.
+* @param workspace - one Workspace record from the registry.
+* @returns the directory, or undefined when the record names none.
+*/
+function directoryOf(registry, workspace) {
+	if (typeof workspace?.path === "string" && workspace.path !== "") return workspace.path;
+	if (workspace?.defaultEnvironmentId === void 0) return void 0;
+	try {
+		const path = registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId);
+		return typeof path === "string" && path !== "" ? path : void 0;
+	} catch {
+		return;
+	}
 }
 // src/host/message.ts
 /**
