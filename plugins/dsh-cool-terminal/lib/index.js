@@ -1,7 +1,341 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
 import { basename, join } from "node:path";
+import { createHash } from "node:crypto";
+// src/host/activity.ts
+/**
+* Per-console command activity.
+*
+* The shell reports accepted commands and prompt returns as private OSC
+* markers. This module removes those markers from the PTY byte stream, keeps
+* the last command per console, and fans the current activity out to every
+* open sidebar. A command is displayed without a prompt, in one line; it is
+* never inferred from terminal output or from individual keystrokes.
+*/
+/** Where the terminal plugin keeps state that belongs to it rather than a workspace. */
+const STATE_DIR = join(homedir(), ".dsh", "cool-terminal");
+/** One shell history file per console, named after its console id. */
+const HISTORY_DIR = join(STATE_DIR, "history");
+/** One last-command record per console. */
+const ACTIVITY_DIR = join(STATE_DIR, "activity");
+/** Bound the displayable command text without affecting the shell's own history. */
+const MAX_COMMAND_LENGTH = 32768;
+/** Read only the tail of a legacy history file when seeding an old console. */
+const HISTORY_TAIL_BYTES = 65536;
+/** SSE keepalive cadence for the shared activity stream. */
+const KEEPALIVE_MS$1 = 2e4;
+/** The private OSC introducer emitted by the zsh and bash integration. */
+const MARKER_PREFIX = Buffer.from("\x1B]1337;DSHCT;", "ascii");
+/** Bound a partial marker so malformed output cannot grow the pending buffer forever. */
+const MAX_PENDING_MARKER_BYTES = 1048576;
+const BEL = 7;
+const ESC = 27;
+const ST_FINAL = 92;
+/** A filesystem-safe, collision-free stem for one console id. */
+function historyStem(consoleId) {
+	return `${consoleId.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 48)}-${createHash("sha1").update(consoleId).digest("hex").slice(0, 10)}`;
+}
+/** The shell history file shared with a console's shell process. */
+function historyFilePath(consoleId) {
+	return join(HISTORY_DIR, `${historyStem(consoleId)}.history`);
+}
+/** The sidecar holding only what a sidebar preview needs to remember. */
+function activityFilePath(consoleId) {
+	return join(ACTIVITY_DIR, `${historyStem(consoleId)}.json`);
+}
+/** Trim a command sentinel without touching meaningful inner whitespace. */
+function cleanCommand(command) {
+	if (typeof command !== "string" || command.trim() === "") return void 0;
+	return command.length > MAX_COMMAND_LENGTH ? command.slice(0, MAX_COMMAND_LENGTH) : command;
+}
+function readPersistedCommand(consoleId) {
+	try {
+		const raw = JSON.parse(readTextFile(activityFilePath(consoleId)));
+		if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+		return cleanCommand(raw.lastCommand);
+	} catch {
+		return;
+	}
+}
+function readTextFile(path) {
+	const fd = openSync(path, "r");
+	try {
+		const size = fstatSync(fd).size;
+		const buffer = Buffer.alloc(size);
+		readSync(fd, buffer, 0, size, 0);
+		return buffer.toString("utf8");
+	} finally {
+		closeSync(fd);
+	}
+}
+function writePersistedCommand(consoleId, command) {
+	try {
+		mkdirSync(ACTIVITY_DIR, { recursive: true });
+		writeFileSync(activityFilePath(consoleId), JSON.stringify({ lastCommand: command }), {
+			encoding: "utf8",
+			mode: 384
+		});
+	} catch {}
+}
+/**
+* Read the latest command from a console's legacy shell history.
+*
+* New commands arrive through the shell markers, so this is only the seed for
+* consoles opened before activity tracking existed. zsh's extended format
+* prefixes each entry with `: timestamp:elapsed;`; bash stores one entry per
+* line and may prefix it with a timestamp comment.
+*/
+function readLastHistoryCommand(consoleId) {
+	const path = historyFilePath(consoleId);
+	let fd;
+	try {
+		fd = openSync(path, "r");
+		const size = fstatSync(fd).size;
+		if (size <= 0) return void 0;
+		const length = Math.min(size, HISTORY_TAIL_BYTES);
+		const buffer = Buffer.alloc(length);
+		readSync(fd, buffer, 0, length, size - length);
+		const lines = buffer.toString("utf8").replace(/\r/g, "").split("\n");
+		while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+		let zshStart = -1;
+		for (let i = lines.length - 1; i >= 0; i -= 1) if (/^: \d+:\d+;/.test(lines[i])) {
+			zshStart = i;
+			break;
+		}
+		if (zshStart >= 0) return cleanCommand([lines[zshStart].replace(/^: \d+:\d+;/, ""), ...lines.slice(zshStart + 1)].join("\n"));
+		let index = lines.length - 1;
+		while (index >= 0 && /^#\d+$/.test(lines[index].trim())) index -= 1;
+		return index < 0 ? void 0 : cleanCommand(lines[index]);
+	} catch {
+		return;
+	} finally {
+		if (fd !== void 0) try {
+			closeSync(fd);
+		} catch {}
+	}
+}
+/** Decode the payload after the private OSC prefix. */
+function decodeMarker(body) {
+	if (body === "idle") return { type: "idle" };
+	if (body === "run") return { type: "run" };
+	if (!body.startsWith("run;")) return void 0;
+	const encoded = body.slice(4);
+	if (encoded === "" || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) return { type: "run" };
+	try {
+		const command = Buffer.from(encoded, "base64").toString("utf8");
+		return cleanCommand(command) === void 0 ? { type: "run" } : {
+			type: "run",
+			command
+		};
+	} catch {
+		return { type: "run" };
+	}
+}
+/**
+* Split private activity markers out of a PTY byte stream.
+*
+* Chunks arrive at arbitrary byte boundaries, so a partial introducer or
+* partial marker is carried into the next call. Everything outside a marker
+* is returned byte-for-byte in `output`, in order.
+*/
+var ActivityOutputParser = class {
+	pending = Buffer.alloc(0);
+	push(chunk) {
+		const parts = [];
+		const markers = [];
+		let input = this.pending.length === 0 ? chunk : Buffer.concat([this.pending, chunk]);
+		this.pending = Buffer.alloc(0);
+		while (input.length > 0) {
+			const start = input.indexOf(MARKER_PREFIX);
+			if (start < 0) {
+				const keep = suffixOverlap(input, MARKER_PREFIX);
+				const end = input.length - keep;
+				if (end > 0) parts.push(Buffer.from(input.subarray(0, end)));
+				if (keep > 0) this.pending = Buffer.from(input.subarray(end));
+				input = Buffer.alloc(0);
+				break;
+			}
+			if (start > 0) parts.push(Buffer.from(input.subarray(0, start)));
+			const rest = input.subarray(start + MARKER_PREFIX.length);
+			let end = -1;
+			let terminatorLength = 0;
+			for (let i = 0; i < rest.length; i += 1) {
+				if (rest[i] === BEL) {
+					end = i;
+					terminatorLength = 1;
+					break;
+				}
+				if (rest[i] === ESC && rest[i + 1] === ST_FINAL) {
+					end = i;
+					terminatorLength = 2;
+					break;
+				}
+			}
+			if (end < 0) {
+				const held = Buffer.from(input.subarray(start));
+				if (held.length > MAX_PENDING_MARKER_BYTES) parts.push(held);
+				else this.pending = held;
+				input = Buffer.alloc(0);
+				break;
+			}
+			const marker = decodeMarker(rest.subarray(0, end).toString("utf8"));
+			if (marker !== void 0) markers.push(marker);
+			input = Buffer.from(rest.subarray(end + terminatorLength));
+		}
+		return {
+			output: parts.length === 0 ? Buffer.alloc(0) : Buffer.concat(parts),
+			markers
+		};
+	}
+};
+/** Longest suffix of `buffer` that is a prefix of `pattern`. */
+function suffixOverlap(buffer, pattern) {
+	const limit = Math.min(buffer.length, pattern.length - 1);
+	for (let length = limit; length > 0; length -= 1) if (buffer.subarray(buffer.length - length).equals(pattern.subarray(0, length))) return length;
+	return 0;
+}
+/** Write one named SSE event. */
+function writeEvent(res, event, data) {
+	if (res.writableEnded) return;
+	try {
+		res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+	} catch {}
+}
+/** One shared activity tracker for every live console and sidebar. */
+var ActivityTracker = class {
+	lastCommands = /* @__PURE__ */ new Map();
+	running = /* @__PURE__ */ new Map();
+	known = /* @__PURE__ */ new Set();
+	streams = /* @__PURE__ */ new Set();
+	keepalive;
+	/** Whether a console's phase or preview differs from what was last sent. */
+	snapshotFor(consoleId) {
+		const running = this.running.get(consoleId);
+		if (running !== void 0) return running.command === void 0 ? { phase: "running" } : {
+			phase: "running",
+			command: running.command
+		};
+		const last = this.lastCommands.get(consoleId);
+		return last === void 0 ? { phase: "never" } : {
+			phase: "idle",
+			command: last
+		};
+	}
+	/** Seed old histories lazily and return the requested consoles' states. */
+	seed(consoleIds) {
+		const activities = {};
+		for (const consoleId of consoleIds) {
+			if (typeof consoleId !== "string" || consoleId === "") continue;
+			this.known.add(consoleId);
+			if (!this.lastCommands.has(consoleId)) {
+				const seeded = readPersistedCommand(consoleId) ?? readLastHistoryCommand(consoleId);
+				if (seeded !== void 0) {
+					this.lastCommands.set(consoleId, seeded);
+					writePersistedCommand(consoleId, seeded);
+				}
+			}
+			activities[consoleId] = this.snapshotFor(consoleId);
+		}
+		return activities;
+	}
+	/** A command started in one live session. */
+	setRunning(consoleId, sessionId, command) {
+		if (consoleId === "" || sessionId === "") return;
+		const before = JSON.stringify(this.snapshotFor(consoleId));
+		this.known.add(consoleId);
+		const clean = cleanCommand(command);
+		if (clean !== void 0) this.remember(consoleId, clean);
+		this.running.set(consoleId, clean === void 0 ? { sessionId } : {
+			sessionId,
+			command: clean
+		});
+		this.publishIfChanged(consoleId, before);
+	}
+	/** The shell returned to its prompt in one live session. */
+	setIdle(consoleId, sessionId) {
+		if (consoleId === "") return;
+		const before = JSON.stringify(this.snapshotFor(consoleId));
+		if (this.running.get(consoleId)?.sessionId === sessionId) this.running.delete(consoleId);
+		this.publishIfChanged(consoleId, before);
+	}
+	/** A history-derived command, used for shells without a preexec marker. */
+	setLastCommand(consoleId, command) {
+		if (consoleId === "") return;
+		const before = JSON.stringify(this.snapshotFor(consoleId));
+		this.known.add(consoleId);
+		this.remember(consoleId, command);
+		this.publishIfChanged(consoleId, before);
+	}
+	/** A live shell ended; its command is no longer running. */
+	sessionEnded(consoleId, sessionId) {
+		if (consoleId === "") return;
+		const before = JSON.stringify(this.snapshotFor(consoleId));
+		if (this.running.get(consoleId)?.sessionId === sessionId) this.running.delete(consoleId);
+		this.publishIfChanged(consoleId, before);
+	}
+	/** Attach a sidebar's SSE stream and give it the current snapshot. */
+	attachStream(res) {
+		res.writeHead(200, {
+			"content-type": "text/event-stream; charset=utf-8",
+			"cache-control": "no-store, no-cache, must-revalidate",
+			connection: "keep-alive",
+			"x-accel-buffering": "no"
+		});
+		res.flushHeaders?.();
+		res.write("retry: 1000\n\n");
+		this.streams.add(res);
+		this.ensureKeepalive();
+		const activities = {};
+		for (const consoleId of this.known) activities[consoleId] = this.snapshotFor(consoleId);
+		writeEvent(res, "snapshot", { activities });
+		const detach = () => {
+			this.streams.delete(res);
+			if (this.streams.size === 0) this.stopKeepalive();
+		};
+		res.on("close", detach);
+		res.on("error", detach);
+	}
+	/** Close every sidebar stream and release the keepalive timer. */
+	dispose() {
+		this.stopKeepalive();
+		for (const stream of this.streams) try {
+			stream.end();
+		} catch {}
+		this.streams.clear();
+	}
+	remember(consoleId, command) {
+		const clean = cleanCommand(command);
+		if (clean === void 0 || this.lastCommands.get(consoleId) === clean) return false;
+		this.lastCommands.set(consoleId, clean);
+		writePersistedCommand(consoleId, clean);
+		return true;
+	}
+	publishIfChanged(consoleId, before) {
+		const activity = this.snapshotFor(consoleId);
+		if (JSON.stringify(activity) === before) return;
+		const payload = {
+			consoleId,
+			activity
+		};
+		for (const stream of this.streams) try {
+			writeEvent(stream, "activity", payload);
+		} catch {}
+	}
+	ensureKeepalive() {
+		if (this.keepalive !== void 0) return;
+		this.keepalive = setInterval(() => {
+			for (const stream of this.streams) try {
+				if (!stream.writableEnded) stream.write(":\n\n");
+			} catch {}
+		}, KEEPALIVE_MS$1);
+		this.keepalive.unref?.();
+	}
+	stopKeepalive() {
+		if (this.keepalive === void 0) return;
+		clearInterval(this.keepalive);
+		this.keepalive = void 0;
+	}
+};
 // src/host/startup.ts
 /** Input and timing for a command injected into a freshly spawned shell. */
 /** Upper bound on a console's startup command, in UTF-16 code units. */
@@ -112,7 +446,9 @@ const ROUTES = {
 	input: "/dsh-cool-terminal/api/input",
 	resize: "/dsh-cool-terminal/api/resize",
 	signal: "/dsh-cool-terminal/api/signal",
-	close: "/dsh-cool-terminal/api/close"
+	close: "/dsh-cool-terminal/api/close",
+	activity: "/dsh-cool-terminal/api/activity",
+	activityStream: "/dsh-cool-terminal/api/activity/stream"
 };
 /** Signals the subprocess terminal primitive accepts for the foreground group. */
 const TERMINAL_SIGNALS = /* @__PURE__ */ new Set([
@@ -172,15 +508,6 @@ const WATCH_BACKOFF_MS = [
 * already the case every caller treats as "no verdict, change nothing".
 */
 const WATCH_PROBE_TIMEOUT_MS = 1e3;
-/**
-* Where the plugin keeps state that belongs to it rather than to a Workspace.
-*
-* A console's history is the tab's own bookkeeping, so it lives under the
-* user's home instead of inside the project the console runs in.
-*/
-const STATE_DIR = join(homedir(), ".dsh", "cool-terminal");
-/** One shell history file per console, named after its console id. */
-const HISTORY_DIR = join(STATE_DIR, "history");
 /** Generated zsh startup directory that gives zsh a per-console `HISTFILE`. */
 const ZSH_SHIM_DIR = join(STATE_DIR, "zdotdir");
 /** Startup files the zsh shim mirrors so the user's own configuration still runs. */
@@ -196,6 +523,11 @@ const DEFAULT_HISTSIZE = 1e4;
 const TERMINFO_CANDIDATES = ["xterm-256color", "xterm"];
 /** bash appends the pending line to `HISTFILE` on demand; see {@link historyEnv}. */
 const BASH_HISTORY_FLUSH = "history -a";
+/**
+* A marker printed after bash has flushed history and is about to show its
+* prompt. The Host removes it from the byte stream before forwarding output.
+*/
+const BASH_ACTIVITY_MARK = "printf '\\033]1337;DSHCT;idle\\a'";
 function messageOf(error) {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -366,17 +698,6 @@ function resolveShell() {
 function shellArgv(shell) {
 	return process.platform === "win32" ? [shell] : [shell, "-i"];
 }
-/**
-* A filesystem-safe, collision-free stem for one console id.
-*
-* Console ids are browser-generated and may hold characters a path cannot
-* (`:` separates the group key from the console's own suffix), so every unsafe
-* run collapses to `_`. The hash suffix is what keeps distinct ids apart after
-* that collapse — `a:b` and `a_b` both sanitize to `a_b`.
-*/
-function historyStem(consoleId) {
-	return `${consoleId.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 48)}-${createHash("sha1").update(consoleId).digest("hex").slice(0, 10)}`;
-}
 /** Single-quote a value for embedding in a generated zsh startup file. */
 function zshQuote(value) {
 	return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -425,6 +746,20 @@ function zshShimRc(userZdotdir) {
 		`  : \${SAVEHIST:=${DEFAULT_HISTSIZE}}`,
 		"  setopt INC_APPEND_HISTORY",
 		"fi",
+		"# Command activity for the sidebar. The markers are private OSC strings;",
+		"# the Host consumes them and never forwards them to xterm.",
+		"_dsh_ct_activity_preexec() {",
+		"  emulate -L zsh",
+		"  local encoded",
+		"  encoded=\"$(print -rn -- \"$1\" | command base64 2>/dev/null | command tr -d '\\n')\" || encoded=''",
+		"  printf '\\033]1337;DSHCT;run;%s\\a' \"$encoded\"",
+		"}",
+		"_dsh_ct_activity_precmd() {",
+		"  printf '\\033]1337;DSHCT;idle\\a'",
+		"}",
+		"autoload -Uz add-zsh-hook",
+		"add-zsh-hook preexec _dsh_ct_activity_preexec",
+		"add-zsh-hook precmd _dsh_ct_activity_precmd",
 		""
 	].join("\n");
 }
@@ -538,7 +873,7 @@ function resolveTerminfoName() {
 */
 function historyEnv(shell, consoleId) {
 	if (consoleId === "") return {};
-	const file = join(HISTORY_DIR, `${historyStem(consoleId)}.history`);
+	const file = historyFilePath(consoleId);
 	try {
 		mkdirSync(HISTORY_DIR, { recursive: true });
 	} catch {
@@ -555,7 +890,11 @@ function historyEnv(shell, consoleId) {
 		return env;
 	}
 	const ambientPrompt = process.env.PROMPT_COMMAND;
-	env.PROMPT_COMMAND = ambientPrompt === void 0 || ambientPrompt === "" ? BASH_HISTORY_FLUSH : `${ambientPrompt}; ${BASH_HISTORY_FLUSH}`;
+	env.PROMPT_COMMAND = [
+		...ambientPrompt === void 0 || ambientPrompt === "" ? [] : [ambientPrompt],
+		BASH_HISTORY_FLUSH,
+		...basename(shell) === "bash" ? [BASH_ACTIVITY_MARK] : []
+	].join("; ");
 	return env;
 }
 function sendEvent(res, event, data) {
@@ -586,14 +925,16 @@ function sendOutput(res, bytes) {
 */
 var PtyRegistry = class {
 	ctx;
+	activity;
 	sessions = /* @__PURE__ */ new Map();
 	/** Console id to live session id, so a reloaded page rejoins its own shell. */
 	byKey = /* @__PURE__ */ new Map();
 	/** In-flight allocations per console id, so concurrent opens share one shell. */
 	pending = /* @__PURE__ */ new Map();
 	sequence = 0;
-	constructor(ctx) {
+	constructor(ctx, activity) {
 		this.ctx = ctx;
+		this.activity = activity;
 	}
 	get(id) {
 		return typeof id === "string" ? this.sessions.get(id) : void 0;
@@ -625,6 +966,21 @@ var PtyRegistry = class {
 		if (session.key !== "" && this.byKey.get(session.key) === session.id) this.byKey.delete(session.key);
 		this.cancelReap(session);
 		this.stopForegroundWatch(session);
+		this.activity.sessionEnded(session.key, session.id);
+	}
+	/** Apply one exact shell activity marker to the shared sidebar state. */
+	onActivityMarker(session, marker) {
+		if (session.key === "") return;
+		if (marker.type === "run") {
+			session.exactActivity = true;
+			this.activity.setRunning(session.key, session.id, marker.command);
+			return;
+		}
+		if (!session.exactActivity) {
+			const last = readLastHistoryCommand(session.key);
+			if (last !== void 0) this.activity.setLastCommand(session.key, last);
+		}
+		this.activity.setIdle(session.key, session.id);
 	}
 	/** Cancel a running foreground watch, if any. */
 	stopForegroundWatch(session) {
@@ -692,6 +1048,16 @@ var PtyRegistry = class {
 		const owns = await this.shellOwnsTerminal(session);
 		if (token !== session.fgToken || session.exited !== null) return;
 		if (session.clients.size === 0) return;
+		const previousOpen = session.fgOpen;
+		if (session.key !== "" && !session.exactActivity) {
+			if (owns === false) {
+				if (previousOpen !== false) this.activity.setRunning(session.key, session.id);
+			} else if (owns === true && previousOpen === false) {
+				const last = readLastHistoryCommand(session.key);
+				if (last !== void 0) this.activity.setLastCommand(session.key, last);
+				this.activity.setIdle(session.key, session.id);
+			}
+		}
 		const open = owns !== false;
 		if (session.fgStep === 0 || open !== session.fgOpen) {
 			session.fgOpen = open;
@@ -837,12 +1203,16 @@ var PtyRegistry = class {
 			fgTimer: void 0,
 			fgStartedAt: 0,
 			fgBusySeen: false,
-			fgStep: 0
+			fgStep: 0,
+			exactActivity: false
 		};
 		this.sessions.set(id, session);
 		if (key !== "") this.byKey.set(key, id);
+		const activityParser = new ActivityOutputParser();
 		handle.output?.on?.("data", (chunk) => {
-			this.broadcast(session, Buffer.from(chunk));
+			const parsed = activityParser.push(Buffer.from(chunk));
+			for (const marker of parsed.markers) this.onActivityMarker(session, marker);
+			if (parsed.output.length > 0) this.broadcast(session, parsed.output);
 		});
 		handle.output?.on?.("error", () => {
 			this.finish(session, {
@@ -966,6 +1336,7 @@ var PtyRegistry = class {
 		session.startup = void 0;
 		this.stopKeepalive(session);
 		this.stopForegroundWatch(session);
+		this.activity.sessionEnded(session.key, session.id);
 		for (const client of session.clients) {
 			if (client.writableEnded) continue;
 			sendEvent(client, "exit", session.exited);
@@ -1095,6 +1466,30 @@ function handleStream(registry, req, res) {
 	}
 	registry.attach(session, res);
 }
+/** Seed and return the sidebar activity for the consoles this page knows. */
+async function handleActivity(activity, req, res) {
+	if (!methodAllowed(req, res, ["POST"])) return;
+	let body;
+	try {
+		body = await readBody(req);
+	} catch (error) {
+		sendJson(res, 400, {
+			ok: false,
+			error: messageOf(error)
+		});
+		return;
+	}
+	const consoleIds = (Array.isArray(body.consoleIds) ? body.consoleIds : []).filter((id) => typeof id === "string" && id !== "").slice(0, 500);
+	sendJson(res, 200, {
+		ok: true,
+		activities: activity.seed(consoleIds)
+	});
+}
+/** The shared activity stream every open terminal sidebar subscribes to. */
+function handleActivityStream(activity, req, res) {
+	if (!methodAllowed(req, res, ["GET"])) return;
+	activity.attachStream(res);
+}
 /** Deliver keystrokes exactly as typed, without implicit newline conversion. */
 async function handleInput(registry, req, res) {
 	await mutateSession(registry, req, res, (session, body) => {
@@ -1210,7 +1605,8 @@ async function mutateSession(registry, req, res, run) {
 	}
 }
 function apply(ctx) {
-	const registry = new PtyRegistry(ctx);
+	const activity = new ActivityTracker();
+	const registry = new PtyRegistry(ctx, activity);
 	/** Every route shares the same cross-site refusal. */
 	const guard = (handler) => (req, res) => {
 		if (!sameOrigin(req)) {
@@ -1236,11 +1632,14 @@ function apply(ctx) {
 			route(ROUTES.input, (req, res) => handleInput(registry, req, res)),
 			route(ROUTES.resize, (req, res) => handleResize(registry, req, res)),
 			route(ROUTES.signal, (req, res) => handleSignal(registry, req, res)),
-			route(ROUTES.close, (req, res) => handleClose(registry, req, res))
+			route(ROUTES.close, (req, res) => handleClose(registry, req, res)),
+			route(ROUTES.activity, (req, res) => handleActivity(activity, req, res)),
+			route(ROUTES.activityStream, (req, res) => handleActivityStream(activity, req, res))
 		];
 		return () => {
 			for (const dispose of disposers) dispose();
 			registry.closeAll();
+			activity.dispose();
 		};
 	}, "dsh-cool-terminal: terminal routes");
 }

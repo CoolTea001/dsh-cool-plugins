@@ -26,28 +26,37 @@ import {
   Menu,
   Modal,
   PanelShadow,
+  TextShimmer,
   writeClipboard,
   type MenuEntry,
 } from '@dsh-cool/ui'
 import {
   IconAutostart,
+  IconChevronDown,
   IconEdit,
-  IconFolderClosed,
-  IconFolderOpened,
   IconList,
   IconMore,
   IconPlus,
-  IconTerminal,
   IconTrash,
 } from './icons.js'
 import {
+  activityStreamUrl,
   closeTerminal,
+  fetchActivities,
   fetchContext,
   openTerminal,
   resizeTerminal,
   sendInput,
   streamUrl,
 } from './api.js'
+import {
+  NEVER_ACTIVITY,
+  loadActivityCache,
+  parseActivity,
+  previewCommand,
+  saveActivityCache,
+  type TerminalActivity,
+} from './activity.js'
 import { CommandsDialog } from './commands-dialog.js'
 import { attachClipboardShortcuts } from './clipboard.js'
 import { StartupDialog } from './startup-dialog.js'
@@ -225,12 +234,12 @@ const RESIZE_SETTLE_MS = 80
 const SUBMITTED = /[\r\n]/
 
 /**
- * One sidebar row's vertical pitch: the 32px row box plus the 2px flex gap,
+ * One terminal card's vertical pitch: the 56px card plus the 6px flex gap,
  * mirroring `.dsh-ct-term` and `.dsh-ct-terms` in styles.ts. The drop line is
- * positioned at whole pitches from the list top, which lands it exactly in
- * the 2px gap before the row at the insertion index.
+ * positioned at whole pitches from the list top, which lands it in the gap
+ * before the card at the insertion index.
  */
-const ROW_PITCH = 34
+const CARD_PITCH = 62
 
 /**
  * The workspace list's scrollbar alpha, 0..1.
@@ -264,16 +273,15 @@ function trimTail(text: string): string {
  * the pointer, as an index into the current list (`0..length`, where `length`
  * is "after the last row").
  *
- * Rows are a fixed 32px tall with a 2px gap ({@link ROW_PITCH}), starting
- * after the container's 2px top padding, so geometry alone answers it — no
- * per-row hit testing. The pointer's upper half of a row rounds to the gap
- * above it, its lower half to the gap below, matching "before/after the
- * hovered row". `dragover` and `drop` both call this, so the line always
- * shows exactly where the drop will land.
+ * Cards are a fixed 56px tall with a 6px gap ({@link CARD_PITCH}), so geometry
+ * alone answers it — no per-row hit testing. The pointer's upper half of a
+ * card rounds to the slot above it, its lower half to the slot below.
+ * `dragover` and `drop` both call this, so the line always shows exactly where
+ * the drop will land.
  */
 function slotFor(event: React.DragEvent<HTMLElement>, length: number): number {
-  const top = event.currentTarget.getBoundingClientRect().top + 2
-  return Math.max(0, Math.min(length, Math.round((event.clientY - top) / ROW_PITCH)))
+  const top = event.currentTarget.getBoundingClientRect().top
+  return Math.max(0, Math.min(length, Math.round((event.clientY - top) / CARD_PITCH)))
 }
 
 /**
@@ -1052,6 +1060,11 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     const sessionId = standalone || typeof props?.sessionId !== 'string' ? undefined : props.sessionId
     const snapshot = React.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot)
     const [account, setAccount] = React.useState<TerminalAccount>(() => loadAccount())
+    /** Per-console phase and command preview; seeded from the Host and then
+     *  kept live by the shared activity stream. */
+    const [activities, setActivities] = React.useState<Record<string, TerminalActivity>>(
+      () => loadActivityCache(),
+    )
     const [sessionCwd, setSessionCwd] = React.useState('')
     // Both seats remember one console, because both are "Terminal": a reader who
     // moves between them expects the same shell, not two independent ones. The
@@ -1140,6 +1153,16 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     const commandsRef = React.useRef<readonly CommandDef[]>(commands)
     commandsRef.current = commands
 
+    /** Every console this page knows, deduplicated for the activity seed. */
+    const consoleIds = React.useMemo(() => {
+      const ids = new Set<string>()
+      for (const list of Object.values(account)) {
+        for (const terminal of list) ids.add(terminal.id)
+      }
+      return [...ids]
+    }, [account])
+    const consoleIdsKey = consoleIds.join('\n')
+
     // Hand this mount's context to everything in the plugin closure that
     // outlives it — the keystroke path and the SSE handlers (see
     // `ViewContext`). Deliberately the first passive effect in the component:
@@ -1225,6 +1248,91 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     React.useEffect(() => {
       saveCommands(commands)
     }, [commands])
+
+    // Ask the Host for the current phase of every console this page knows. A
+    // cached value is only a first paint; this response, followed by the live
+    // stream below, is what makes the cards authoritative.
+    React.useEffect(() => {
+      if (consoleIds.length === 0) return
+      let cancelled = false
+      void fetchActivities(consoleIds).then((result) => {
+        if (cancelled || !result.ok || result.activities === undefined) return
+        const incoming: Record<string, TerminalActivity> = {}
+        for (const [consoleId, value] of Object.entries(result.activities)) {
+          const activity = parseActivity(value)
+          if (activity !== undefined) incoming[consoleId] = activity
+        }
+        if (Object.keys(incoming).length === 0) return
+        setActivities((current) => {
+          let changed = false
+          const next = { ...current }
+          for (const [consoleId, activity] of Object.entries(incoming)) {
+            if (JSON.stringify(current[consoleId]) === JSON.stringify(activity)) continue
+            next[consoleId] = activity
+            changed = true
+          }
+          return changed ? next : current
+        })
+      })
+      return () => {
+        cancelled = true
+      }
+      // The joined ids change only when a console is added, removed, or
+      // replaced; renaming or editing autostart leaves the connection alone.
+    }, [consoleIdsKey])
+
+    // One activity stream feeds every card and every workspace header. It
+    // reconnects with EventSource, and the Host sends a fresh snapshot on each
+    // connection, so a dropped stream heals without any polling loop.
+    React.useEffect(() => {
+      const source = new EventSource(activityStreamUrl())
+      const applyIncoming = (incoming: unknown): void => {
+        if (incoming === null || typeof incoming !== 'object' || Array.isArray(incoming)) return
+        const parsed: Record<string, TerminalActivity> = {}
+        for (const [consoleId, value] of Object.entries(incoming as Record<string, unknown>)) {
+          const activity = parseActivity(value)
+          if (activity !== undefined) parsed[consoleId] = activity
+        }
+        if (Object.keys(parsed).length === 0) return
+        setActivities((current) => {
+          let changed = false
+          const next = { ...current }
+          for (const [consoleId, activity] of Object.entries(parsed)) {
+            if (JSON.stringify(current[consoleId]) === JSON.stringify(activity)) continue
+            next[consoleId] = activity
+            changed = true
+          }
+          return changed ? next : current
+        })
+      }
+      source.addEventListener('snapshot', (event: Event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as { activities?: unknown }
+          applyIncoming(payload.activities)
+        } catch {
+          /* a malformed snapshot leaves the cached cards in place */
+        }
+      })
+      source.addEventListener('activity', (event: Event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as {
+            consoleId?: unknown
+            activity?: unknown
+          }
+          if (typeof payload.consoleId !== 'string') return
+          applyIncoming({ [payload.consoleId]: payload.activity })
+        } catch {
+          /* a malformed frame must not break the stream */
+        }
+      })
+      return () => {
+        source.close()
+      }
+    }, [])
+
+    React.useEffect(() => {
+      saveActivityCache(activities)
+    }, [activities])
 
     // Keep a valid selection: prefer the restored console, then the Workspace
     // the session lives in, and skip groups the user has emptied.
@@ -1602,19 +1710,67 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     const renderConsole = (row: GroupRow, terminal: TerminalDef): React.ReactElement => {
       const isActive = selection?.terminalId === terminal.id
       const isRenaming = renamingId === terminal.id
-      const children: React.ReactNode[] = [
-        h('span', { key: 'icon', className: 'dsh-ct-term-icon' }, h(IconTerminal)),
+      const activity = activities[terminal.id] ?? NEVER_ACTIVITY
+      const activityLabel = t(
+        activity.phase === 'running'
+          ? 'terminal.activity.running'
+          : activity.phase === 'idle'
+            ? 'terminal.activity.last'
+            : 'terminal.activity.never',
+      )
+      const meta: React.ReactNode[] = [
+        h('span', {
+          key: 'state',
+          className: 'dsh-ct-sr-only',
+        }, activityLabel),
       ]
-      if (isRenaming) {
-        children.push(renderRenameInput(row, terminal))
-      } else {
-        children.push(h('span', { key: 'title', className: 'dsh-ct-term-title' }, terminal.title))
-        children.push(renderOverflowMenu(row, terminal, 'dsh-ct-term-actions'))
+      if (activity.command !== undefined) {
+        const command = previewCommand(activity.command)
+        meta.push(activity.phase === 'running'
+          ? h(TextShimmer, {
+            key: 'command',
+            active: true,
+            className: 'dsh-ct-term-command dsh-ct-term-command-running',
+            contentClassName: 'dsh-ct-term-command-content',
+            children: command,
+          })
+          : h('span', {
+            key: 'command',
+            className: 'dsh-ct-term-command',
+          }, command))
+      } else if (activity.phase === 'running') {
+        meta.push(h(TextShimmer, {
+          key: 'command',
+          active: true,
+          className: 'dsh-ct-term-command dsh-ct-term-command-running',
+          contentClassName: 'dsh-ct-term-command-content',
+          children: t('terminal.activity.running'),
+        }))
+      } else if (activity.phase === 'never') {
+        meta.push(h('span', {
+          key: 'hint',
+          className: 'dsh-ct-term-hint',
+          lang: 'en',
+        }, 'No commands yet'))
       }
+      const children: React.ReactNode[] = [
+        h('div', { key: 'head', className: 'dsh-ct-term-head' },
+          isRenaming
+            ? renderRenameInput(row, terminal)
+            : h('span', { key: 'title', className: 'dsh-ct-term-title' }, terminal.title),
+          isRenaming ? null : renderOverflowMenu(row, terminal, 'dsh-ct-term-actions'),
+        ),
+        h('div', {
+          key: 'meta',
+          className: `dsh-ct-term-meta dsh-ct-term-meta-${activity.phase}`,
+          title: activity.command,
+        }, meta),
+      ]
       const menuOpen = menuId === terminal.id
       return h('div', {
         key: terminal.id,
         className: `dsh-ct-term${isActive ? ' dsh-ct-term-active' : ''}${menuOpen ? ' dsh-ct-term-menu-open' : ''}${drag?.id === terminal.id ? ' dsh-ct-term-dragging' : ''}`,
+        'data-activity': activity.phase,
         title: row.path,
         // An open rename field must not turn a click on the text into a row
         // drag, so dragging is armed only on settled rows.
@@ -1693,18 +1849,17 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       },
     },
       rows,
-      // One line per container, a child of it — never of a row — at whole row
-      // pitches, so it fills exactly the 2px gap of the target slot and looks
-      // identical everywhere, including next to the dragged row (which a
-      // row-anchored mark would fade along with). Offset and thickness are
-      // snapped to device pixels: under fractional display scaling an
-      // unsnapped 2px line rasterizes to 2 device pixels in some gaps and 3 in
-      // others.
+      // One line per container, a child of it — never of a card — at whole
+      // card pitches, so it sits in the target gap and looks identical
+      // everywhere, including next to the dragged card (which a card-anchored
+      // mark would fade along with). Offset and thickness are snapped to
+      // device pixels: under fractional display scaling an unsnapped 2px line
+      // rasterizes to 2 device pixels in some gaps and 3 in others.
       drag?.key === row.key && slot !== null ? h('span', {
         key: 'drop-line',
         className: 'dsh-ct-drop-line',
         style: {
-          top: `${snapToDevicePx(ROW_PITCH * slot)}px`,
+          top: `${snapToDevicePx(Math.max(0, CARD_PITCH * slot - 4))}px`,
           height: `${snapToDevicePx(2)}px`,
         },
       }) : null,
@@ -1719,9 +1874,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         title: row.path,
         onClick: () => toggleExpanded(row.key),
       },
-      // The shipped sidebar swaps its folder for a hover arrow; here the
-      // folder alone carries the state (open vs closed), so it is stable.
-      h('span', { key: 'folder', className: 'dsh-ct-folder' }, h(isCollapsed ? IconFolderClosed : IconFolderOpened)),
       h('span', { key: 'title', className: 'dsh-ct-ws-title' }, row.title),
       h('button', {
         key: 'add',
@@ -1733,6 +1885,11 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           addConsole(row.key)
         },
       }, h(IconPlus)),
+      h('span', {
+        key: 'chevron',
+        className: `dsh-ct-chevron${isCollapsed ? '' : ' dsh-ct-chevron-open'}`,
+        'aria-hidden': true,
+      }, h(IconChevronDown)),
       )
       const children: React.ReactNode[] = [head]
       if (!isCollapsed && list.length > 0) {

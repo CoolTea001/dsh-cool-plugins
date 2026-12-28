@@ -15,12 +15,8 @@ export interface DshCtIconProps {
     /** Accessible name; omitted for the decorative default. */
     title?: string;
 }
-/** A console's leading mark. */
-export declare const IconTerminal: (props: DshCtIconProps) => React.ReactElement;
-/** Sidebar group marker when a Workspace is collapsed. */
-export declare const IconFolderClosed: (props: DshCtIconProps) => React.ReactElement;
-/** Sidebar group marker when a Workspace is expanded. */
-export declare const IconFolderOpened: (props: DshCtIconProps) => React.ReactElement;
+/** Sidebar group disclosure arrow; rotated by the stylesheet when collapsed. */
+export declare const IconChevronDown: (props: DshCtIconProps) => React.ReactElement;
 /** Row overflow trigger glyph. */
 export declare const IconMore: (props: DshCtIconProps) => React.ReactElement;
 /** Add a console. */

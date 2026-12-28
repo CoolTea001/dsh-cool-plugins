@@ -155,7 +155,7 @@ export const TERMINAL_CSS = [
   // What stays is this pane's own box — it fills the column between the title
   // bar and the footer — and its inset. The edge fade is the shared mask
   // `PanelShadow` draws, not a rule in this sheet.
-  '.dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}',
+  '.dsh-ct-side-list{flex:1;min-height:0;padding:10px 8px 12px}',
   '.dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}',
 
   // Sidebar footer: the fixed bar under the scrolling workspace list. A
@@ -175,59 +175,51 @@ export const TERMINAL_CSS = [
   // product accent so it reads on both schemes instead of the UA's blue.
   '.dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
 
-  '.dsh-ct-ws{margin-bottom:4px}',
-  '.dsh-ct-ws-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}',
-  '.dsh-ct-ws-head:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-  // Group marker slot, matching the shipped sidebar's 16px `.slot` that holds
-  // the folder glyph.
-  '.dsh-ct-folder{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary)}',
-  '.dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}',
-  // Reserved space, revealed on row hover or keyboard focus: the title must not
-  // shift when the action appears.
+  '.dsh-ct-ws{margin-bottom:8px}',
+  '.dsh-ct-ws-head{display:flex;align-items:center;gap:2px;height:32px;padding:0 4px 0 8px;border-radius:8px;color:var(--dsw-alias-label-tertiary);font-size:12.5px;cursor:pointer;user-select:none}',
+  '.dsh-ct-ws-head:hover{color:var(--dsw-alias-label-secondary)}',
+  '.dsh-ct-ws-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:500}',
+  // The add action keeps its place without painting a third column of icons;
+  // hover, focus, and touch reveal it without shifting the chevron.
   '.dsh-ct-ws-add{opacity:0;pointer-events:none;transition:opacity .1s ease}',
-  '.dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:1;pointer-events:auto}',
+  '.dsh-ct-ws-head:hover .dsh-ct-ws-add,.dsh-ct-ws-head:focus-within .dsh-ct-ws-add{opacity:.9;pointer-events:auto}',
   '.dsh-ct-icon.dsh-ct-ws-add{width:24px;height:24px}',
-  // Child rows sit one step in from the group header, so the grouping reads at
-  // a glance; the row box and type size still match the header's. The container
-  // is the positioning parent of the drop line (see terminal.tsx `ROW_PITCH`).
-  // The container that owns the drag protocol (see `renderDragContainer`). What
-  // stays here is only what both views share: the positioning context the drop
-  // line is absolute against, and the 2px row gap the slot arithmetic assumes.
-  // The inset is each view's own, on the two classes below.
-  '.dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:2px}',
-  // Tree rows sit one step in from their group header.
-  '.dsh-ct-terms-tree{padding:2px 0 4px 16px}',
+  '.dsh-ct-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:24px;color:var(--dsw-alias-label-tertiary);transform:rotate(-90deg);transition:transform .15s ease}',
+  '.dsh-ct-chevron-open{transform:none}',
+  // The container owns the positioning context and the 6px card gap assumed
+  // by terminal.tsx's CARD_PITCH slot arithmetic.
+  '.dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:6px}',
+  '.dsh-ct-terms-tree{padding:0 0 6px}',
 
-  // Same box and type as `.dsh-ct-ws-head`: 32px tall, 12px/6px inset, 13px text.
-  // `user-select:none` keeps a press-then-move from starting a text selection
-  // instead of the row's own drag; the row is also the positioning parent of
-  // its drop mark.
-  '.dsh-ct-term{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}',
-  '.dsh-ct-term:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-  // The active console takes the one fill stronger than a hover — the shell's
-  // own `interactive-bg-active`, a step above the `-hover` wash both this row
-  // and the pointer use. They used to be the same token, which left an active
-  // row that had just been clicked looking exactly like an idle row under the
-  // cursor; the whole point of the active fill is to say which console the
-  // pane shows after the pointer has left. A hovered *and* active row keeps the
-  // stronger of the two, so moving the pointer along the column never makes the
-  // current console look less current.
-  '.dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}',
-  // Drag-and-drop reorder, scoped to one workspace group's rows. The drop
-  // line is a single element per group, absolutely positioned by insertion
-  // index at whole row pitches (terminal.tsx `ROW_PITCH`): it always fills
-  // exactly the 2px gap of the target slot, spans the row boxes, and — being
-  // a child of the container rather than of a row — never inherits the
-  // dragged row's fading, so it looks identical at every slot.
+  // Terminal card: one 56px block with a quiet default fill, but no
+  // border. The fill separates terminals from headers without turning every
+  // row into a framed box; state changes and long commands cannot resize it.
+  '.dsh-ct-term{box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:3px;height:56px;padding:8px 5.5px 8px 7.5px;border:.5px solid transparent;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;user-select:none;transition:background-color .12s ease,border-color .12s ease,opacity .1s ease}',
+  '.dsh-ct-term:hover{background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 92%,var(--dsw-alias-label-primary) 8%);color:var(--dsw-alias-label-primary)}',
+  // Selection keeps the resting surface and marks it with a 0.5px primary
+  // hairline; the transparent resting border reserves the same space so
+  // activation can never shift the card's contents.
+  '.dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary)}',
+  // The drop line is positioned per slot at CARD_PITCH, centered in the 6px
+  // gap rather than inside a card, so it never inherits the dragged fading.
   '.dsh-ct-term-dragging{opacity:.4}',
-  '.dsh-ct-drop-line{position:absolute;left:16px;right:0;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}',
-  '.dsh-ct-term-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-  '.dsh-ct-term-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary)}',
-  '.dsh-ct-term:hover .dsh-ct-term-icon,.dsh-ct-term-active .dsh-ct-term-icon{color:var(--dsw-alias-label-primary)}',
-  '.dsh-ct-term-actions{flex:none;display:none;align-items:center;gap:2px}',
-  // The open menu keeps its trigger visible even after the pointer leaves, so
-  // the hover affordance never disappears from under an open list.
-  '.dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{display:inline-flex}',
+  '.dsh-ct-drop-line{position:absolute;left:4px;right:4px;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}',
+  '.dsh-ct-term-head{display:flex;align-items:center;gap:4px;height:20px;min-width:0}',
+  '.dsh-ct-term-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:20px}',
+  '.dsh-ct-term-meta{display:flex;align-items:center;gap:0;height:16px;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
+  '.dsh-ct-term-command{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary)}',
+  // Running text uses the shared TextShimmer primitive. Its sweep reads one
+  // token, rebound here to a primary/label mix so the glint stays visible in
+  // both appearances while the resting glyphs stay the primary colour.
+  '.dsh-ct-term .dsh-ct-term-command-running{display:flex;flex:0 1 auto;width:auto;max-width:100%;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}',
+  '.dsh-ct-term .dsh-ct-term-command-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.dsh-ct-term-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-ct-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}',
+  // Like the workspace add action, the overflow trigger reserves its slot but
+  // paints only for the hovered, selected, focused, or open card.
+  '.dsh-ct-term-actions{flex:none;display:inline-flex;align-items:center;gap:2px;opacity:0;pointer-events:none;transition:opacity .1s ease}',
+  '.dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term:focus-within .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{opacity:1;pointer-events:auto}',
+  '.dsh-ct-term-actions .dsh-ct-icon{width:20px;height:20px}',
   '.dsh-ct-svg{display:block;width:16px;height:16px}',
   '.dsh-ct-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:1;cursor:pointer}',
   // Row actions live inside an already-highlighted row, so hover only shifts
@@ -235,7 +227,8 @@ export const TERMINAL_CSS = [
   '.dsh-ct-icon:hover{color:var(--dsw-alias-label-primary)}',
   // Inline rename edits in place: no field chrome, so only the caret and the
   // text reveal that the label became editable.
-  '.dsh-ct-rename{flex:1;min-width:0;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;outline:0;caret-color:currentColor}',
+  '.dsh-ct-rename{flex:1;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;line-height:20px;outline:0;caret-color:currentColor}',
+  '@media (hover: none){.dsh-ct-ws-add,.dsh-ct-term-actions{opacity:.8;pointer-events:auto}}',
 
   // Common-commands dialog. The chrome (mask, card, header, footer) is the
   // shipped Modal primitive; these classes only dress the content handed to

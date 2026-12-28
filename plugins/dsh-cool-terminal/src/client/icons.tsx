@@ -8,15 +8,13 @@
 
 import * as React from 'react'
 import {
+  IconChevronDown as BaseChevronDown,
   IconCopy as BaseCopy,
   IconEdit as BaseEdit,
-  IconFolder as BaseFolder,
-  IconFolderOpened as BaseFolderOpened,
   IconList as BaseList,
   IconMoreHorizontal as BaseMore,
   IconPlus as BasePlus,
   IconRefreshCw as BaseRefresh,
-  IconSquareTerminal as BaseTerminal,
   IconTrash as BaseTrash,
 } from '@dsh-cool/icons'
 
@@ -37,14 +35,8 @@ function seat(Icon: (props: DshCtIconProps) => React.ReactElement): (props: DshC
   }
 }
 
-/** A console's leading mark. */
-export const IconTerminal = seat(BaseTerminal)
-
-/** Sidebar group marker when a Workspace is collapsed. */
-export const IconFolderClosed = seat(BaseFolder)
-
-/** Sidebar group marker when a Workspace is expanded. */
-export const IconFolderOpened = seat(BaseFolderOpened)
+/** Sidebar group disclosure arrow; rotated by the stylesheet when collapsed. */
+export const IconChevronDown = seat(BaseChevronDown)
 
 /** Row overflow trigger glyph. */
 export const IconMore = seat(BaseMore)

@@ -36,6 +36,12 @@ export interface ActionResult {
   readonly error?: string
 }
 
+export interface ActivitiesResult {
+  readonly ok: boolean
+  readonly activities?: Record<string, unknown>
+  readonly error?: string
+}
+
 async function postJson(path: string, body: unknown): Promise<any> {
   try {
     const response = await fetch(`${BASE}${path}`, {
@@ -111,7 +117,17 @@ export function closeTerminal(terminalId: string): Promise<ActionResult> {
   return postJson('/close', { terminalId })
 }
 
+/** Seed and return sidebar activity for every console this page knows. */
+export function fetchActivities(consoleIds: readonly string[]): Promise<ActivitiesResult> {
+  return postJson('/activity', { consoleIds })
+}
+
 /** The SSE endpoint streaming one console's output. */
 export function streamUrl(terminalId: string): string {
   return `${BASE}/stream?terminalId=${encodeURIComponent(terminalId)}`
+}
+
+/** The shared SSE stream carrying every console's activity changes. */
+export function activityStreamUrl(): string {
+  return `${BASE}/activity/stream`
 }
