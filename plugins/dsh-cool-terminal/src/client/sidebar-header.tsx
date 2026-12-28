@@ -2,20 +2,19 @@
  * The sidebar's title bar: the column's name, and the one menu that shapes it.
  *
  * The bar is the top seam of the terminal sidebar, above the scrolling
- * workspace list. Its menu collects what used to be scattered across the
- * column — creating a console (`New terminal`, with a workspace chooser as its
- * second level), which workspaces the list shows, whether consoles are drawn as
- * a tree or as cards, and the common-commands dialog that used to have its own
- * footer button. One entry point means the sidebar's footer can go away
- * entirely, and the list gets the whole column.
+ * workspace list. Its menu holds the column's workspace-level actions —
+ * creating a console (`New terminal`, with a workspace chooser as its second
+ * level) and which workspaces the list shows. The common-commands dialog keeps
+ * its own footer button at the bottom of the column, so the list owns the
+ * whole space between the two.
  *
  * The menu itself is the shell's `Menu`: it owns the anchored card, the child
  * card, the keyboard walk, Escape, and focus return, so this file only decides
  * what the rows are and what choosing one means. It is portaled because the
  * page root clips its overflow, which would crop an in-place card.
  *
- * Both preference groups are independent, so each pair of rows shares one
- * `selectedIds` list: the shell marks whichever row in each group is in force.
+ * The workspace filter is the only switch, so its row is the sole entry in
+ * `selectedIds` when it is in force.
  */
 
 import * as React from 'react'
@@ -45,8 +44,6 @@ export interface SidebarHeaderProps {
   readonly onShowAll: (next: boolean) => void
   /** Create a console in one workspace and reveal it. */
   readonly onNewTerminal: (key: string) => void
-  /** Open the common-commands dialog. */
-  readonly onCommands: () => void
 }
 
 /**
@@ -56,7 +53,7 @@ export interface SidebarHeaderProps {
  * @returns the header element with its More menu.
  */
 export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
-  const { t, groups, showAll, onShowAll, onNewTerminal, onCommands } = props
+  const { t, groups, showAll, onShowAll, onNewTerminal } = props
   const [open, setOpen] = React.useState(false)
   /** The trigger, named as the portaled card's CSS anchor. */
   const anchor = React.useRef<HTMLButtonElement | null>(null)
@@ -67,7 +64,7 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
   // very console that would make the group appear. Creating one reveals it, so
   // the two never disagree for longer than the click.
   //
-  // No row carries a leading icon: this menu is three labels and one check, and
+  // No row carries a leading icon: this menu is two labels and one check, and
   // a glyph beside one of them would make it look like a different kind of row
   // than the rest. The chevron on the submenu parent and the trailing check on
   // the one switch are the only marks, and they carry meaning.
@@ -84,8 +81,6 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
     // just the negation of "hide the empty ones" — so drawing them as two rows
     // made the reader compare two sentences to learn one fact.
     { id: 'show-all', label: t('sidebar.filter.all') },
-    { type: 'separator', id: 'after-filter' },
-    { id: 'commands', label: t('commands.title') },
   ]
 
   return h('div', { className: 'dsh-ct-side-head' },
@@ -109,7 +104,6 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
           setOpen(false)
           if (id.startsWith(NEW_PREFIX)) onNewTerminal(id.slice(NEW_PREFIX.length))
           else if (id === 'show-all') onShowAll(!showAll)
-          else if (id === 'commands') onCommands()
         },
         onClose: () => setOpen(false),
         anchor: h('button', {

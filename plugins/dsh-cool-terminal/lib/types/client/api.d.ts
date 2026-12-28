@@ -30,6 +30,11 @@ export interface ActionResult {
     readonly rows?: number;
     readonly error?: string;
 }
+export interface ActivitiesResult {
+    readonly ok: boolean;
+    readonly activities?: Record<string, unknown>;
+    readonly error?: string;
+}
 /** Ask which workdir the Host would use for this session. */
 export declare function fetchContext(sessionId?: string): Promise<ContextResult>;
 /**
@@ -62,6 +67,10 @@ export declare function resizeTerminal(terminalId: string, cols: number, rows: n
 export declare function sendSignal(terminalId: string, signal: string): Promise<ActionResult>;
 /** Terminate a console's whole process session. */
 export declare function closeTerminal(terminalId: string): Promise<ActionResult>;
+/** Seed and return sidebar activity for every console this page knows. */
+export declare function fetchActivities(consoleIds: readonly string[]): Promise<ActivitiesResult>;
 /** The SSE endpoint streaming one console's output. */
 export declare function streamUrl(terminalId: string): string;
+/** The shared SSE stream carrying every console's activity changes. */
+export declare function activityStreamUrl(): string;
 //# sourceMappingURL=api.d.ts.map

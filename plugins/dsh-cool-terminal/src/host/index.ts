@@ -15,10 +15,18 @@
  * could measure it.
  */
 
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, hostname, userInfo } from 'node:os'
 import { basename, join } from 'node:path'
+import {
+  ActivityOutputParser,
+  ActivityTracker,
+  HISTORY_DIR,
+  historyFilePath,
+  readLastHistoryCommand,
+  STATE_DIR,
+  type ActivityMarker,
+} from './activity.js'
 import { normalizeStartupCommand, StartupCommand } from './startup.js'
 
 export const name = 'dsh-cool-terminal'
@@ -35,6 +43,8 @@ export const ROUTES = {
   resize: '/dsh-cool-terminal/api/resize',
   signal: '/dsh-cool-terminal/api/signal',
   close: '/dsh-cool-terminal/api/close',
+  activity: '/dsh-cool-terminal/api/activity',
+  activityStream: '/dsh-cool-terminal/api/activity/stream',
 } as const
 
 /** Signals the subprocess terminal primitive accepts for the foreground group. */
@@ -91,17 +101,6 @@ const WATCH_BACKOFF_MS = [150, 300, 500, 800, 1_200, 2_000] as const
  */
 const WATCH_PROBE_TIMEOUT_MS = 1_000
 
-/**
- * Where the plugin keeps state that belongs to it rather than to a Workspace.
- *
- * A console's history is the tab's own bookkeeping, so it lives under the
- * user's home instead of inside the project the console runs in.
- */
-const STATE_DIR = join(homedir(), '.dsh', 'cool-terminal')
-
-/** One shell history file per console, named after its console id. */
-const HISTORY_DIR = join(STATE_DIR, 'history')
-
 /** Generated zsh startup directory that gives zsh a per-console `HISTFILE`. */
 const ZSH_SHIM_DIR = join(STATE_DIR, 'zdotdir')
 
@@ -116,6 +115,12 @@ const TERMINFO_CANDIDATES = ['xterm-256color', 'xterm'] as const
 
 /** bash appends the pending line to `HISTFILE` on demand; see {@link historyEnv}. */
 const BASH_HISTORY_FLUSH = 'history -a'
+
+/**
+ * A marker printed after bash has flushed history and is about to show its
+ * prompt. The Host removes it from the byte stream before forwarding output.
+ */
+const BASH_ACTIVITY_MARK = "printf '\\033]1337;DSHCT;idle\\a'"
 
 interface OpenBody {
   readonly sessionId?: unknown
@@ -185,6 +190,12 @@ interface PtySession {
   fgStep: number
   /** Pending command injection, cancelled as soon as this shell ends. */
   startup?: StartupCommand
+  /**
+   * Whether this shell has emitted an exact command-start marker. Until then
+   * the foreground watcher may approximate running state for shells without
+   * command integration, but may never replace exact hook events.
+   */
+  exactActivity: boolean
 }
 
 /** A terminal allocation: the session, or the refusal a route renders as JSON. */
@@ -390,20 +401,6 @@ function shellArgv(shell: string): string[] {
   return process.platform === 'win32' ? [shell] : [shell, '-i']
 }
 
-/**
- * A filesystem-safe, collision-free stem for one console id.
- *
- * Console ids are browser-generated and may hold characters a path cannot
- * (`:` separates the group key from the console's own suffix), so every unsafe
- * run collapses to `_`. The hash suffix is what keeps distinct ids apart after
- * that collapse — `a:b` and `a_b` both sanitize to `a_b`.
- */
-function historyStem(consoleId: string): string {
-  const readable = consoleId.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 48)
-  const digest = createHash('sha1').update(consoleId).digest('hex').slice(0, 10)
-  return `${readable}-${digest}`
-}
-
 /** Single-quote a value for embedding in a generated zsh startup file. */
 function zshQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
@@ -453,6 +450,20 @@ function zshShimRc(userZdotdir: string): string {
     `  : \${SAVEHIST:=${DEFAULT_HISTSIZE}}`,
     '  setopt INC_APPEND_HISTORY',
     'fi',
+    '# Command activity for the sidebar. The markers are private OSC strings;',
+    '# the Host consumes them and never forwards them to xterm.',
+    '_dsh_ct_activity_preexec() {',
+    '  emulate -L zsh',
+    '  local encoded',
+    '  encoded="$(print -rn -- "$1" | command base64 2>/dev/null | command tr -d \'\\n\')" || encoded=\'\'',
+    '  printf \'\\033]1337;DSHCT;run;%s\\a\' "$encoded"',
+    '}',
+    '_dsh_ct_activity_precmd() {',
+    "  printf '\\033]1337;DSHCT;idle\\a'",
+    '}',
+    'autoload -Uz add-zsh-hook',
+    'add-zsh-hook preexec _dsh_ct_activity_preexec',
+    'add-zsh-hook precmd _dsh_ct_activity_precmd',
     '',
   ].join('\n')
 }
@@ -575,7 +586,7 @@ function resolveTerminfoName(): string | undefined {
  */
 function historyEnv(shell: string, consoleId: string): Record<string, string> {
   if (consoleId === '') return {}
-  const file = join(HISTORY_DIR, `${historyStem(consoleId)}.history`)
+  const file = historyFilePath(consoleId)
   try {
     mkdirSync(HISTORY_DIR, { recursive: true })
   } catch {
@@ -598,11 +609,16 @@ function historyEnv(shell: string, consoleId: string): Record<string, string> {
   // it exits — which a restart never lets it do. `history -a` at every prompt
   // appends each command as soon as the prompt returns. A `.bashrc` that sets
   // its own `PROMPT_COMMAND` replaces this value, and that console then falls
-  // back to bash's exit-time behavior.
+  // back to bash's exit-time behavior. For bash, the prompt hook also emits
+  // the idle marker after `history -a`, so the newest command is already on
+  // disk when the Host reads it for the sidebar preview.
   const ambientPrompt = process.env.PROMPT_COMMAND
-  env.PROMPT_COMMAND = ambientPrompt === undefined || ambientPrompt === ''
-    ? BASH_HISTORY_FLUSH
-    : `${ambientPrompt}; ${BASH_HISTORY_FLUSH}`
+  const promptParts = [
+    ...(ambientPrompt === undefined || ambientPrompt === '' ? [] : [ambientPrompt]),
+    BASH_HISTORY_FLUSH,
+    ...(basename(shell) === 'bash' ? [BASH_ACTIVITY_MARK] : []),
+  ]
+  env.PROMPT_COMMAND = promptParts.join('; ')
   return env
 }
 
@@ -647,7 +663,10 @@ class PtyRegistry {
   private readonly pending = new Map<string, Promise<OpenOutcome>>()
   private sequence = 0
 
-  constructor(private readonly ctx: any) {}
+  constructor(
+    private readonly ctx: any,
+    private readonly activity: ActivityTracker,
+  ) {}
 
   get(id: unknown): PtySession | undefined {
     return typeof id === 'string' ? this.sessions.get(id) : undefined
@@ -683,6 +702,26 @@ class PtyRegistry {
     if (session.key !== '' && this.byKey.get(session.key) === session.id) this.byKey.delete(session.key)
     this.cancelReap(session)
     this.stopForegroundWatch(session)
+    this.activity.sessionEnded(session.key, session.id)
+  }
+
+  /** Apply one exact shell activity marker to the shared sidebar state. */
+  private onActivityMarker(session: PtySession, marker: ActivityMarker): void {
+    if (session.key === '') return
+    if (marker.type === 'run') {
+      session.exactActivity = true
+      this.activity.setRunning(session.key, session.id, marker.command)
+      return
+    }
+    // Bash emits only the prompt marker. By then its `history -a` has written
+    // the finished command, so read it; zsh's exact preexec hook is
+    // authoritative once it has spoken and must not be overwritten by a
+    // history file whose escaping or ordering differs.
+    if (!session.exactActivity) {
+      const last = readLastHistoryCommand(session.key)
+      if (last !== undefined) this.activity.setLastCommand(session.key, last)
+    }
+    this.activity.setIdle(session.key, session.id)
   }
 
   /** Cancel a running foreground watch, if any. */
@@ -768,6 +807,20 @@ class PtyRegistry {
     // one, because the browser closes its own gate the moment it submits a
     // line and only this frame opens it again — a command that started and
     // finished between two checks never produces a `false` in between.
+    const previousOpen = session.fgOpen
+    if (session.key !== '' && !session.exactActivity) {
+      // A shell without a preexec marker can still provide the coarse phase:
+      // a foreground process group means a command is running, and the return
+      // to the shell lets us pick up whatever the prompt hook flushed into
+      // history. Exact markers always win once the shell has emitted one.
+      if (owns === false) {
+        if (previousOpen !== false) this.activity.setRunning(session.key, session.id)
+      } else if (owns === true && previousOpen === false) {
+        const last = readLastHistoryCommand(session.key)
+        if (last !== undefined) this.activity.setLastCommand(session.key, last)
+        this.activity.setIdle(session.key, session.id)
+      }
+    }
     const open = owns !== false
     if (session.fgStep === 0 || open !== session.fgOpen) {
       session.fgOpen = open
@@ -954,12 +1007,16 @@ class PtyRegistry {
       fgStartedAt: 0,
       fgBusySeen: false,
       fgStep: 0,
+      exactActivity: false,
     }
     this.sessions.set(id, session)
     if (key !== '') this.byKey.set(key, id)
 
+    const activityParser = new ActivityOutputParser()
     handle.output?.on?.('data', (chunk: unknown) => {
-      this.broadcast(session, Buffer.from(chunk as Uint8Array))
+      const parsed = activityParser.push(Buffer.from(chunk as Uint8Array))
+      for (const marker of parsed.markers) this.onActivityMarker(session, marker)
+      if (parsed.output.length > 0) this.broadcast(session, parsed.output)
     })
     handle.output?.on?.('error', () => {
       this.finish(session, { exitCode: null, signal: null }, 'output-failed')
@@ -1114,6 +1171,7 @@ class PtyRegistry {
     session.startup = undefined
     this.stopKeepalive(session)
     this.stopForegroundWatch(session)
+    this.activity.sessionEnded(session.key, session.id)
     for (const client of session.clients) {
       if (client.writableEnded) continue
       sendEvent(client, 'exit', session.exited)
@@ -1242,6 +1300,33 @@ function handleStream(registry: PtyRegistry, req: any, res: any): void {
   registry.attach(session, res)
 }
 
+/** Seed and return the sidebar activity for the consoles this page knows. */
+async function handleActivity(
+  activity: ActivityTracker,
+  req: any,
+  res: any,
+): Promise<void> {
+  if (!methodAllowed(req, res, ['POST'])) return
+  let body: Record<string, unknown>
+  try {
+    body = await readBody(req)
+  } catch (error) {
+    sendJson(res, 400, { ok: false, error: messageOf(error) })
+    return
+  }
+  const requested = Array.isArray(body.consoleIds) ? body.consoleIds : []
+  const consoleIds = requested
+    .filter((id): id is string => typeof id === 'string' && id !== '')
+    .slice(0, 500)
+  sendJson(res, 200, { ok: true, activities: activity.seed(consoleIds) })
+}
+
+/** The shared activity stream every open terminal sidebar subscribes to. */
+function handleActivityStream(activity: ActivityTracker, req: any, res: any): void {
+  if (!methodAllowed(req, res, ['GET'])) return
+  activity.attachStream(res)
+}
+
 /** Deliver keystrokes exactly as typed, without implicit newline conversion. */
 async function handleInput(registry: PtyRegistry, req: any, res: any): Promise<void> {
   await mutateSession(registry, req, res, (session, body) => {
@@ -1335,7 +1420,8 @@ async function mutateSession(
 }
 
 export function apply(ctx: any): void {
-  const registry = new PtyRegistry(ctx)
+  const activity = new ActivityTracker()
+  const registry = new PtyRegistry(ctx, activity)
 
   /** Every route shares the same cross-site refusal. */
   const guard = (handler: (req: any, res: any) => void | Promise<void>) => (req: any, res: any) => {
@@ -1359,10 +1445,13 @@ export function apply(ctx: any): void {
       route(ROUTES.resize, (req, res) => handleResize(registry, req, res)),
       route(ROUTES.signal, (req, res) => handleSignal(registry, req, res)),
       route(ROUTES.close, (req, res) => handleClose(registry, req, res)),
+      route(ROUTES.activity, (req, res) => handleActivity(activity, req, res)),
+      route(ROUTES.activityStream, (req, res) => handleActivityStream(activity, req, res)),
     ]
     return () => {
       for (const dispose of disposers) dispose()
       void registry.closeAll()
+      activity.dispose()
     }
   }, 'dsh-cool-terminal: terminal routes')
 }

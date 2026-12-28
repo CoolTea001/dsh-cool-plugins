@@ -3190,7 +3190,7 @@ window.__ModuleLoader__.load({
 		/** CSS rules, one selector per line. */
 		const GIT_CSS = [
 			composerSeatCss(GIT_ROOT_CLASS),
-			`.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
+			`.${GIT_ROOT_CLASS}{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
 			`.${GIT_ROOT_CLASS} *{box-sizing:border-box}`,
 			resizablePanelCss(".dsh-cg-side", {
 				property: "--dsh-cg-side-width",
@@ -3476,20 +3476,25 @@ window.__ModuleLoader__.load({
 			".dsh-cg-conflict-fold-btn{flex:1 1 auto;display:block;padding:2px 12px 2px 50px;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;line-height:16px;text-align:left;cursor:pointer}",
 			".dsh-cg-conflict-fold-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
 			".dsh-cg-conflict-choose{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}",
-			".dsh-cg-media{display:flex;flex-direction:column;gap:10px;padding:12px}",
-			".dsh-cg-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:start}",
-			".dsh-cg-media-side{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}",
-			".dsh-cg-media-label{color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}",
-			".dsh-cg-media-body{position:relative;display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}",
-			".dsh-cg-media-open{display:flex;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}",
-			".dsh-cg-media-img{display:block;max-width:100%;max-height:440px;height:auto;object-fit:contain}",
+			".dsh-cg-media{display:flex;flex-direction:column;min-height:0;padding:0}",
+			".dsh-cg-diff:has(>.dsh-cg-media){display:flex;flex-direction:column;overflow:hidden}",
+			".dsh-cg-diff:has(>.dsh-cg-media)>.dsh-cg-media{flex:1 1 0;box-sizing:border-box}",
+			".dsh-cg-media-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}",
+			".dsh-cg-media-side{margin:0;display:flex;flex-direction:column;min-width:0;min-height:0}",
+			".dsh-cg-media-side+.dsh-cg-media-side{border-top:.5px solid var(--dsw-alias-border-l3)}",
+			".dsh-cg-media-label{flex:none;padding:8px 12px 6px;color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:.02em}",
+			".dsh-cg-media-body{position:relative;flex:1 1 auto;min-height:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 12px 12px;overflow:hidden}",
+			".dsh-cg-media-open{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0;padding:0;border:0;background:transparent;cursor:zoom-in}",
+			".dsh-cg-media-img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}",
 			".dsh-cg-media-body[data-state=loading] .dsh-cg-media-img{opacity:0}",
-			".dsh-cg-media-video{display:block;width:100%;max-height:440px;background:var(--dsw-alias-bg-layer-1)}",
-			".dsh-cg-media-audio{display:block;width:100%;min-width:200px;padding:12px}",
+			".dsh-cg-media-video{display:block;width:100%;max-height:100%;min-height:0;object-fit:contain;background:var(--dsw-alias-bg-layer-1)}",
+			".dsh-cg-media-audio{display:block;width:100%;min-width:200px}",
 			".dsh-cg-media-status{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:var(--dsw-alias-label-secondary);font-size:11px;pointer-events:none}",
 			".dsh-cg-media-failed{display:inline-flex;align-items:center;gap:8px;padding:8px 10px;color:var(--dsw-alias-state-error-primary);font-size:11.5px}",
 			".dsh-cg-media-retry{padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;text-decoration:underline;cursor:pointer}",
-			".dsh-cg-media-missing{display:flex;align-items:center;justify-content:center;min-height:96px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md,10px);color:var(--dsw-alias-label-tertiary);font-size:11.5px}",
+			".dsh-cg-media-missing{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);font-size:11.5px}",
+			".dsh-cg-media-section .dsh-cg-media-grid{flex:none;grid-template-rows:auto auto}",
+			".dsh-cg-media-section .dsh-cg-media-body,.dsh-cg-media-section .dsh-cg-media-missing{flex:none;height:min(20vh,220px)}",
 			".dsh-cg-media-section{min-width:0}",
 			".dsh-cg-media-head{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-layer-1);font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px}",
 			".dsh-cg-media-section+.dsh-cg-media-section,.dsh-cg-file-head+.dsh-cg-media-section,.dsh-cg-file-body+.dsh-cg-media-section{border-top:.5px solid var(--dsw-alias-border-l3)}",
@@ -4494,11 +4499,6 @@ window.__ModuleLoader__.load({
 		* It stands in for whichever glyph the wait belongs to.
 		*/
 		const SPINNER_ICON = /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconLoaderCircle, {});
-		/** Root style: fill the body the shell hands this View. */
-		const PAGE = {
-			height: "100%",
-			width: "100%"
-		};
 		/**
 		* Render the Git tab's body.
 		*
@@ -5566,7 +5566,6 @@ window.__ModuleLoader__.load({
 				className: GIT_ROOT_CLASS,
 				"data-dsh-cool-git": "view",
 				"data-conversation-composer-overlay": "",
-				style: PAGE,
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ResizablePanel, {
 						className: "dsh-cg-side",

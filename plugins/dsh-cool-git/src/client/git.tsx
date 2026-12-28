@@ -1064,12 +1064,6 @@ function headText(label: string, count: number): string {
  */
 const SPINNER_ICON = <IconLoaderCircle />
 
-/** Root style: fill the body the shell hands this View. */
-const PAGE: CSSProperties = {
-  height: '100%',
-  width: '100%',
-}
-
 /**
  * Render the Git tab's body.
  *
@@ -2186,7 +2180,6 @@ export function GitView(props: {
       // No `data-resizing` here: the boundaries set that attribute on this very
       // element for the length of a drag, so the page's cursor and its selection
       // lock follow the gesture without this View re-rendering.
-      style={PAGE}
     >
       {/* The sidebar's right edge is the boundary its width is dragged by; the
           shared panel draws it, measures the column, and records the width it is

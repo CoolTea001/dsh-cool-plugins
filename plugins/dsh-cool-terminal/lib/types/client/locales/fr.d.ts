@@ -25,6 +25,9 @@ export declare const fr: {
     'terminal.cancel': string;
     'terminal.more': string;
     'terminal.input': string;
+    'terminal.activity.running': string;
+    'terminal.activity.last': string;
+    'terminal.activity.never': string;
     'terminal.ended': string;
     'terminal.exitCode': string;
     'terminal.signal': string;

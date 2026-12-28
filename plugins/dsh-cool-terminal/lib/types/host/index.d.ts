@@ -26,6 +26,8 @@ export declare const ROUTES: {
     readonly resize: "/dsh-cool-terminal/api/resize";
     readonly signal: "/dsh-cool-terminal/api/signal";
     readonly close: "/dsh-cool-terminal/api/close";
+    readonly activity: "/dsh-cool-terminal/api/activity";
+    readonly activityStream: "/dsh-cool-terminal/api/activity/stream";
 };
 export declare function apply(ctx: any): void;
 //# sourceMappingURL=index.d.ts.map

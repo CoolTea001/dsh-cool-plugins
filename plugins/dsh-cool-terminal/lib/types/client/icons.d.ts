@@ -15,14 +15,12 @@ export interface DshCtIconProps {
     /** Accessible name; omitted for the decorative default. */
     title?: string;
 }
-/** A console's leading mark. */
-export declare const IconTerminal: (props: DshCtIconProps) => React.ReactElement;
+/** Row overflow trigger glyph. */
+export declare const IconMore: (props: DshCtIconProps) => React.ReactElement;
 /** Sidebar group marker when a Workspace is collapsed. */
 export declare const IconFolderClosed: (props: DshCtIconProps) => React.ReactElement;
 /** Sidebar group marker when a Workspace is expanded. */
 export declare const IconFolderOpened: (props: DshCtIconProps) => React.ReactElement;
-/** Row overflow trigger glyph. */
-export declare const IconMore: (props: DshCtIconProps) => React.ReactElement;
 /** Add a console. */
 export declare const IconPlus: (props: DshCtIconProps) => React.ReactElement;
 /** Rename a console. */
@@ -33,4 +31,6 @@ export declare const IconAutostart: (props: DshCtIconProps) => React.ReactElemen
 export declare const IconTrash: (props: DshCtIconProps) => React.ReactElement;
 /** Copy a command to the clipboard. */
 export declare const IconCopy: (props: DshCtIconProps) => React.ReactElement;
+/** Common-commands entry. */
+export declare const IconList: (props: DshCtIconProps) => React.ReactElement;
 //# sourceMappingURL=icons.d.ts.map

@@ -13,6 +13,13 @@ export interface TerminalDef {
     readonly id: string;
     readonly title: string;
     /**
+     * True once the user gave this console its own name. Such a name stays the
+     * card title regardless of command activity; an unnamed console lets the
+     * command preview take that slot. Saved consoles without the flag are
+     * inferred from {@link AUTO_TITLE} when loaded.
+     */
+    readonly customTitle?: boolean;
+    /**
      * Shell command to run once whenever this console gets a fresh shell.
      *
      * It is stored as one line of shell text and typed into the PTY, so it sees

@@ -12,10 +12,10 @@ import {
   IconEdit as BaseEdit,
   IconFolder as BaseFolder,
   IconFolderOpened as BaseFolderOpened,
+  IconList as BaseList,
   IconMoreHorizontal as BaseMore,
   IconPlus as BasePlus,
   IconRefreshCw as BaseRefresh,
-  IconSquareTerminal as BaseTerminal,
   IconTrash as BaseTrash,
 } from '@dsh-cool/icons'
 
@@ -36,17 +36,14 @@ function seat(Icon: (props: DshCtIconProps) => React.ReactElement): (props: DshC
   }
 }
 
-/** A console's leading mark. */
-export const IconTerminal = seat(BaseTerminal)
+/** Row overflow trigger glyph. */
+export const IconMore = seat(BaseMore)
 
 /** Sidebar group marker when a Workspace is collapsed. */
 export const IconFolderClosed = seat(BaseFolder)
 
 /** Sidebar group marker when a Workspace is expanded. */
 export const IconFolderOpened = seat(BaseFolderOpened)
-
-/** Row overflow trigger glyph. */
-export const IconMore = seat(BaseMore)
 
 /** Add a console. */
 export const IconPlus = seat(BasePlus)
@@ -62,3 +59,6 @@ export const IconTrash = seat(BaseTrash)
 
 /** Copy a command to the clipboard. */
 export const IconCopy = seat(BaseCopy)
+
+/** Common-commands entry. */
+export const IconList = seat(BaseList)

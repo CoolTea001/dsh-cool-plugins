@@ -14149,46 +14149,6 @@ window.__ModuleLoader__.load({
 				children
 			});
 		});
-		// ../../packages/ui/src/panel/panel-scroll.tsx
-		/**
-		* A scroll container whose bar belongs to the pointer, not to the pane.
-		*
-		* The shell's lists already behave this way: the thumb is bound to `transparent`
-		* and rebound while the pointer is inside, so the bar arrives with the pointer
-		* and leaves with it. What this component adds is the leaving delay — the bar
-		* stays for `hideDelay` seconds after the last reason to show it, because a
-		* pointer crossing a boundary on its way to a row should not make a stripe blink
-		* in and out of the pane. Since the bar is the same width hidden or shown, the
-		* rows never shift as the pointer crosses the edge.
-		*
-		* It also owns the two geometry facts a plugin kept restating by hand:
-		*
-		* - **Which axes may scroll.** A vertical list that paints a horizontal bar for
-		*   an overflowing pixel says a gesture exists with nothing behind it, so the
-		*   axis is a decision rather than a side effect of `overflow:auto`.
-		* - **How wide and how opaque the bar is.** Both are custom properties on the
-		*   port, and the platform's own scrollbar rules read them, so a resized bar is
-		*   still the platform's bar — same pill shape, same track, same hover token —
-		*   rather than a second scrollbar drawn from `::-webkit-scrollbar` rules that
-		*   would drift from every other scroller in the app.
-		*
-		* The visible consequence worth knowing: a caller that hides the bar to zero
-		* width on a platform without custom scrollbars (Firefox) gets `scrollbar-width:
-		* thin` from the platform instead, because that engine has no pixel width to
-		* set. Everything else — colour, opacity, delay, direction — is engine-neutral.
-		*/
-		/**
-		* Render a panel that scrolls, with a bar that follows the pointer.
-		*
-		* @param props - the scroll behaviour, plus any attribute a `div` takes.
-		* @returns the scrollport element.
-		*/
-		const PanelScroll = (0, react.forwardRef)(function PanelScroll(props, ref) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Scrollport, {
-				...props,
-				ref
-			});
-		});
 		// ../../packages/ui/src/panel/panel-shadow.tsx
 		/**
 		* A scroll container that dissolves its own edges where content continues.
@@ -14330,6 +14290,21 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
+		// ../../packages/icons/src/list.tsx
+		function IconList$1(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"
+				})
+			});
+		}
 		// ../../packages/icons/src/more-horizontal.tsx
 		function IconMoreHorizontal(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -14395,28 +14370,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		// ../../packages/icons/src/square-terminal.tsx
-		function IconSquareTerminal(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
-				...props,
-				viewBox: "0 0 24 24",
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("g", {
-					fill: "none",
-					stroke: "currentColor",
-					strokeLinecap: "round",
-					strokeLinejoin: "round",
-					strokeWidth: "2",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "m7 11l2-2l-2-2m4 6h4" }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("rect", {
-						width: "18",
-						height: "18",
-						x: "3",
-						y: "3",
-						rx: "2",
-						ry: "2"
-					})]
-				})
-			});
-		}
 		// ../../packages/icons/src/terminal-regular.tsx
 		function IconTerminalRegular(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
@@ -14472,14 +14425,12 @@ window.__ModuleLoader__.load({
 				});
 			};
 		}
-		/** A console's leading mark. */
-		const IconTerminal = seat(IconSquareTerminal);
+		/** Row overflow trigger glyph. */
+		const IconMore = seat(IconMoreHorizontal);
 		/** Sidebar group marker when a Workspace is collapsed. */
 		const IconFolderClosed = seat(IconFolder);
 		/** Sidebar group marker when a Workspace is expanded. */
 		const IconFolderOpened = seat(IconFolderOpened$1);
-		/** Row overflow trigger glyph. */
-		const IconMore = seat(IconMoreHorizontal);
 		/** Add a console. */
 		const IconPlus = seat(IconPlus$1);
 		/** Rename a console. */
@@ -14490,6 +14441,8 @@ window.__ModuleLoader__.load({
 		const IconTrash = seat(IconTrash$1);
 		/** Copy a command to the clipboard. */
 		const IconCopy = seat(IconCopy$1);
+		/** Common-commands entry. */
+		const IconList = seat(IconList$1);
 		// src/client/api.ts
 		/**
 		* Client half of the package-private bridge to the Host routes.
@@ -14575,9 +14528,65 @@ window.__ModuleLoader__.load({
 		function closeTerminal(terminalId) {
 			return postJson("/close", { terminalId });
 		}
+		/** Seed and return sidebar activity for every console this page knows. */
+		function fetchActivities(consoleIds) {
+			return postJson("/activity", { consoleIds });
+		}
 		/** The SSE endpoint streaming one console's output. */
 		function streamUrl(terminalId) {
 			return `${BASE}/stream?terminalId=${encodeURIComponent(terminalId)}`;
+		}
+		/** The shared SSE stream carrying every console's activity changes. */
+		function activityStreamUrl() {
+			return `${BASE}/activity/stream`;
+		}
+		// src/client/activity.ts
+		/** The value used until the Host has answered for a console. */
+		const NEVER_ACTIVITY = Object.freeze({ phase: "never" });
+		const CACHE_KEY = "dsh-cool-terminal.activity.v1";
+		/** Validate an untrusted activity payload. */
+		function parseActivity(value) {
+			if (value === null || typeof value !== "object" || Array.isArray(value)) return void 0;
+			const record = value;
+			if (record.phase !== "running" && record.phase !== "idle" && record.phase !== "never") return void 0;
+			const command = typeof record.command === "string" && record.command.trim() !== "" ? record.command : void 0;
+			if (record.phase === "idle" && command === void 0) return void 0;
+			return command === void 0 ? { phase: record.phase } : {
+				phase: record.phase,
+				command
+			};
+		}
+		/** Read the cached map; malformed entries are simply ignored. */
+		function loadActivityCache() {
+			try {
+				const raw = JSON.parse(window.localStorage.getItem(CACHE_KEY) ?? "{}");
+				if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+				const cached = {};
+				for (const [consoleId, value] of Object.entries(raw)) {
+					const activity = parseActivity(value);
+					if (activity !== void 0) cached[consoleId] = activity;
+				}
+				return cached;
+			} catch {
+				return {};
+			}
+		}
+		/** Persist the map, keeping the most recently inserted entries. */
+		function saveActivityCache(activities) {
+			try {
+				const entries = Object.entries(activities);
+				window.localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(entries.slice(-200))));
+			} catch {}
+		}
+		/**
+		* Collapse a command onto one readable line.
+		*
+		* Preview formatting is deliberately cosmetic: the untouched command stays in
+		* the Host's record and in a title tooltip. Newlines become a visible return
+		* marker rather than silently concatenating two commands into one word.
+		*/
+		function previewCommand(command) {
+			return command.replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/[ \t]*\n[ \t]*/g, " ↵ ").replace(/\s+/g, " ").trim();
 		}
 		// src/client/commands.ts
 		/** Monotone counter; combined with the clock so ids stay unique across resets. */
@@ -14708,7 +14717,7 @@ window.__ModuleLoader__.load({
 		/**
 		* The common-commands dialog.
 		*
-		* Opens from the sidebar title bar's More menu: a searchable list of saved
+		* Opens from the sidebar footer's common-commands button: a searchable list of saved
 		* shell snippets, each row inserting its command into the active console's
 		* input (no newline — Enter runs it). Rows are outlined cards with
 		* always-visible icon actions (edit / copy / delete); copy success is reported
@@ -14838,7 +14847,7 @@ window.__ModuleLoader__.load({
 		}
 		/**
 		* The controlled common-commands dialog; render it with `open` toggled by the
-		* sidebar title bar's More menu.
+		* sidebar footer's common-commands button.
 		*/
 		function CommandsDialog(props) {
 			const { open, commands, t, insertable, onChange, onClose, insert } = props;
@@ -15214,20 +15223,19 @@ window.__ModuleLoader__.load({
 		* The sidebar's title bar: the column's name, and the one menu that shapes it.
 		*
 		* The bar is the top seam of the terminal sidebar, above the scrolling
-		* workspace list. Its menu collects what used to be scattered across the
-		* column — creating a console (`New terminal`, with a workspace chooser as its
-		* second level), which workspaces the list shows, whether consoles are drawn as
-		* a tree or as cards, and the common-commands dialog that used to have its own
-		* footer button. One entry point means the sidebar's footer can go away
-		* entirely, and the list gets the whole column.
+		* workspace list. Its menu holds the column's workspace-level actions —
+		* creating a console (`New terminal`, with a workspace chooser as its second
+		* level) and which workspaces the list shows. The common-commands dialog keeps
+		* its own footer button at the bottom of the column, so the list owns the
+		* whole space between the two.
 		*
 		* The menu itself is the shell's `Menu`: it owns the anchored card, the child
 		* card, the keyboard walk, Escape, and focus return, so this file only decides
 		* what the rows are and what choosing one means. It is portaled because the
 		* page root clips its overflow, which would crop an in-place card.
 		*
-		* Both preference groups are independent, so each pair of rows shares one
-		* `selectedIds` list: the shell marks whichever row in each group is in force.
+		* The workspace filter is the only switch, so its row is the sole entry in
+		* `selectedIds` when it is in force.
 		*/
 		const h$1 = react.createElement;
 		/** Menu id prefix for the "New terminal" child rows, so a workspace id can never collide with a sibling entry. */
@@ -15239,7 +15247,7 @@ window.__ModuleLoader__.load({
 		* @returns the header element with its More menu.
 		*/
 		function SidebarHeader(props) {
-			const { t, groups, showAll, onShowAll, onNewTerminal, onCommands } = props;
+			const { t, groups, showAll, onShowAll, onNewTerminal } = props;
 			const [open, setOpen] = react.useState(false);
 			/** The trigger, named as the portaled card's CSS anchor. */
 			const anchor = react.useRef(null);
@@ -15260,14 +15268,6 @@ window.__ModuleLoader__.load({
 				{
 					id: "show-all",
 					label: t("sidebar.filter.all")
-				},
-				{
-					type: "separator",
-					id: "after-filter"
-				},
-				{
-					id: "commands",
-					label: t("commands.title")
 				}
 			];
 			return h$1("div", { className: "dsh-ct-side-head" }, h$1("span", {
@@ -15288,7 +15288,6 @@ window.__ModuleLoader__.load({
 					setOpen(false);
 					if (id.startsWith(NEW_PREFIX)) onNewTerminal(id.slice(4));
 					else if (id === "show-all") onShowAll(!showAll);
-					else if (id === "commands") onCommands();
 				},
 				onClose: () => setOpen(false),
 				anchor: h$1("button", {
@@ -16057,7 +16056,8 @@ window.__ModuleLoader__.load({
 			if (trimmed === "") return [...list];
 			return list.map((terminal) => terminal.id === id ? {
 				...terminal,
-				title: trimmed
+				title: trimmed,
+				customTitle: true
 			} : terminal);
 		}
 		/**
@@ -16146,12 +16146,15 @@ window.__ModuleLoader__.load({
 			if (item === null || typeof item !== "object") return void 0;
 			const record = item;
 			if (typeof record.id !== "string" || record.id === "") return void 0;
-			const title = typeof record.title === "string" && record.title !== "" ? record.title : AUTO_NAME;
+			const rawTitle = typeof record.title === "string" && record.title !== "" ? record.title : void 0;
+			const title = rawTitle ?? AUTO_NAME;
+			const customTitle = typeof record.customTitle === "boolean" ? record.customTitle : rawTitle !== void 0 && !AUTO_TITLE.test(rawTitle);
 			const startup = typeof record.startup === "string" && record.startup.trim() !== "" ? record.startup : void 0;
 			const autoStart = typeof record.autoStart === "boolean" ? record.autoStart : void 0;
 			return {
 				id: record.id,
 				title,
+				...customTitle ? { customTitle: true } : {},
 				...startup === void 0 ? {} : { startup },
 				...autoStart === void 0 ? {} : { autoStart }
 			};
@@ -16339,6 +16342,8 @@ window.__ModuleLoader__.load({
 		const MAX_STREAM_ERRORS = 3;
 		/** Coalesces intermediate PTY sizes while a window or sidebar drag resizes the pane. */
 		const RESIZE_SETTLE_MS = 80;
+		/** Hold the row tooltip briefly so sweeping the pointer across the list does not flash it. */
+		const TOOLTIP_DELAY_MS = 1e3;
 		/**
 		* A payload bound for the PTY that submits a line.
 		*
@@ -16366,6 +16371,12 @@ window.__ModuleLoader__.load({
 		* do not read as two different kinds of scrollbar.
 		*/
 		const LIST_BAR_OPACITY = .3;
+		/**
+		* How far the workspace list dissolves at each overflowing edge, in CSS pixels.
+		* The shared default and the commands dialog's shade, so the plugin's two
+		* scrolling panes fade alike.
+		*/
+		const LIST_SHADE_SIZE = 28;
 		const h = react.createElement;
 		/** Drop trailing line breaks and spaces from a message bound for the screen. */
 		function trimTail(text) {
@@ -16986,6 +16997,9 @@ window.__ModuleLoader__.load({
 				const sessionId = standalone || typeof props?.sessionId !== "string" ? void 0 : props.sessionId;
 				const snapshot = react.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
 				const [account, setAccount] = react.useState(() => loadAccount());
+				/** Per-console phase and command preview; seeded from the Host and then
+				*  kept live by the shared activity stream. */
+				const [activities, setActivities] = react.useState(() => loadActivityCache());
 				const [sessionCwd, setSessionCwd] = react.useState("");
 				const [selection, setSelection] = react.useState(() => loadSelection());
 				const [renamingId, setRenamingId] = react.useState(null);
@@ -17069,6 +17083,13 @@ window.__ModuleLoader__.load({
 				*  every keystroke and must not re-render when the list's identity does. */
 				const commandsRef = react.useRef(commands);
 				commandsRef.current = commands;
+				/** Every console this page knows, deduplicated for the activity seed. */
+				const consoleIds = react.useMemo(() => {
+					const ids = /* @__PURE__ */ new Set();
+					for (const list of Object.values(account)) for (const terminal of list) ids.add(terminal.id);
+					return [...ids];
+				}, [account]);
+				const consoleIdsKey = consoleIds.join("\n");
 				react.useEffect(() => {
 					const context = {
 						commands: () => commandsRef.current,
@@ -17144,6 +17165,73 @@ window.__ModuleLoader__.load({
 					saveCommands(commands);
 				}, [commands]);
 				react.useEffect(() => {
+					if (consoleIds.length === 0) return;
+					let cancelled = false;
+					fetchActivities(consoleIds).then((result) => {
+						if (cancelled || !result.ok || result.activities === void 0) return;
+						const incoming = {};
+						for (const [consoleId, value] of Object.entries(result.activities)) {
+							const activity = parseActivity(value);
+							if (activity !== void 0) incoming[consoleId] = activity;
+						}
+						if (Object.keys(incoming).length === 0) return;
+						setActivities((current) => {
+							let changed = false;
+							const next = { ...current };
+							for (const [consoleId, activity] of Object.entries(incoming)) {
+								if (JSON.stringify(current[consoleId]) === JSON.stringify(activity)) continue;
+								next[consoleId] = activity;
+								changed = true;
+							}
+							return changed ? next : current;
+						});
+					});
+					return () => {
+						cancelled = true;
+					};
+				}, [consoleIdsKey]);
+				react.useEffect(() => {
+					const source = new EventSource(activityStreamUrl());
+					const applyIncoming = (incoming) => {
+						if (incoming === null || typeof incoming !== "object" || Array.isArray(incoming)) return;
+						const parsed = {};
+						for (const [consoleId, value] of Object.entries(incoming)) {
+							const activity = parseActivity(value);
+							if (activity !== void 0) parsed[consoleId] = activity;
+						}
+						if (Object.keys(parsed).length === 0) return;
+						setActivities((current) => {
+							let changed = false;
+							const next = { ...current };
+							for (const [consoleId, activity] of Object.entries(parsed)) {
+								if (JSON.stringify(current[consoleId]) === JSON.stringify(activity)) continue;
+								next[consoleId] = activity;
+								changed = true;
+							}
+							return changed ? next : current;
+						});
+					};
+					source.addEventListener("snapshot", (event) => {
+						try {
+							const payload = JSON.parse(event.data);
+							applyIncoming(payload.activities);
+						} catch {}
+					});
+					source.addEventListener("activity", (event) => {
+						try {
+							const payload = JSON.parse(event.data);
+							if (typeof payload.consoleId !== "string") return;
+							applyIncoming({ [payload.consoleId]: payload.activity });
+						} catch {}
+					});
+					return () => {
+						source.close();
+					};
+				}, []);
+				react.useEffect(() => {
+					saveActivityCache(activities);
+				}, [activities]);
+				react.useEffect(() => {
 					if (selection !== null && rows.some((row) => row.key === selection.key) && terminalsFor(account, selection.key).some((terminal) => terminal.id === selection.terminalId)) return;
 					if (standalone && selection?.key === "__session__") return;
 					if (rows.length === 0) return;
@@ -17169,16 +17257,16 @@ window.__ModuleLoader__.load({
 				const activeGroup = selection === null ? void 0 : rows.find((row) => row.key === selection.key);
 				const activeList = activeGroup === void 0 ? [] : terminalsFor(account, activeGroup.key);
 				const active = selection === null ? void 0 : activeList.find((terminal) => terminal.id === selection.terminalId);
-				react.useEffect(() => {
-					if (active === void 0 || openIds.includes(active.id)) return;
-					openIds.push(active.id);
-					bump();
-				}, [active, bump]);
 				const activeGroupKey = activeGroup?.key;
 				react.useEffect(() => {
 					if (activeGroupKey === void 0) return;
 					setExpanded((current) => current.includes(activeGroupKey) ? current : [...current, activeGroupKey]);
 				}, [activeGroupKey]);
+				react.useEffect(() => {
+					if (active === void 0 || openIds.includes(active.id)) return;
+					openIds.push(active.id);
+					bump();
+				}, [active, bump]);
 				react.useEffect(() => {
 					const inputLabel = t("terminal.input");
 					import_xterm.Terminal.strings.promptLabel = inputLabel;
@@ -17327,6 +17415,10 @@ window.__ModuleLoader__.load({
 					setRenamingId(null);
 					setAccount(withTerminalList(account, key, renameTerminal(terminalsFor(account, key), id, renameDraft)));
 				};
+				const toggleExpanded = (key) => {
+					setMenuId(null);
+					setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+				};
 				/**
 				* Persist the autostart pair the dialog reported.
 				*
@@ -17339,10 +17431,6 @@ window.__ModuleLoader__.load({
 					const { key, id } = startupEdit;
 					setAccount((current) => withTerminalList(current, key, setTerminalStartup(terminalsFor(current, key), id, command, autoRun)));
 					setStartupEdit(null);
-				};
-				const toggleExpanded = (key) => {
-					setMenuId(null);
-					setExpanded((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
 				};
 				const toggleRename = (terminal) => {
 					skipBlurCommit.current = false;
@@ -17384,10 +17472,10 @@ window.__ModuleLoader__.load({
 				*
 				* @param row - the group the console belongs to.
 				* @param terminal - the console this menu acts on.
-				* @param wrapperClass - the seat the trigger is drawn in. Both views use the
-				*   same seat (`.dsh-ct-term-actions`), which hides the trigger until the
-				*   row is hovered or active; it is a parameter because the seat is the one
-				*   part of the row a future layout might want to place differently.
+				* @param wrapperClass - the seat the trigger is drawn in
+				*   (`.dsh-ct-term-actions`), which hides the trigger until the row is
+				*   hovered or active; it is a parameter because the seat is the one part
+				*   of the row a future layout might want to place differently.
 				*/
 				const renderOverflowMenu = (row, terminal, wrapperClass) => {
 					const menuItems = [
@@ -17454,23 +17542,44 @@ window.__ModuleLoader__.load({
 				const renderConsole = (row, terminal) => {
 					const isActive = selection?.terminalId === terminal.id;
 					const isRenaming = renamingId === terminal.id;
+					const activity = activities[terminal.id] ?? NEVER_ACTIVITY;
+					const activityLabel = t(activity.phase === "running" ? "terminal.activity.running" : activity.phase === "idle" ? "terminal.activity.last" : "terminal.activity.never");
+					const running = activity.phase === "running";
+					const command = activity.command === void 0 ? void 0 : previewCommand(activity.command);
+					const titleText = terminal.customTitle ? terminal.title : command ?? (running ? activityLabel : "No commands yet");
+					const titleKind = terminal.customTitle ? "custom" : command !== void 0 ? "command" : running ? "status" : "empty";
+					const titleClass = [
+						"dsh-ct-term-title",
+						`dsh-ct-term-title-${titleKind}`,
+						running ? "dsh-ct-term-title-running" : `dsh-ct-term-title-${activity.phase}`
+					].join(" ");
+					const title = running ? h(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
+						key: "title",
+						active: true,
+						className: titleClass,
+						contentClassName: "dsh-ct-term-title-content",
+						children: titleText
+					}) : h("span", {
+						key: "title",
+						className: titleClass,
+						lang: titleKind === "empty" ? "en" : void 0
+					}, titleText);
+					const hoverLabel = [
+						...terminal.customTitle ? [terminal.title] : [],
+						...command === void 0 ? [] : [command],
+						activityLabel
+					].join(" · ");
 					const children = [h("span", {
-						key: "icon",
-						className: "dsh-ct-term-icon"
-					}, h(IconTerminal))];
-					if (isRenaming) children.push(renderRenameInput(row, terminal));
-					else {
-						children.push(h("span", {
-							key: "title",
-							className: "dsh-ct-term-title"
-						}, terminal.title));
-						children.push(renderOverflowMenu(row, terminal, "dsh-ct-term-actions"));
-					}
+						key: "state",
+						className: "dsh-ct-sr-only"
+					}, activityLabel), h("div", {
+						key: "line",
+						className: "dsh-ct-term-line"
+					}, isRenaming ? renderRenameInput(row, terminal) : title, isRenaming ? null : renderOverflowMenu(row, terminal, "dsh-ct-term-actions"))];
 					const menuOpen = menuId === terminal.id;
-					return h("div", {
-						key: terminal.id,
+					const rowElement = h("div", {
 						className: `dsh-ct-term${isActive ? " dsh-ct-term-active" : ""}${menuOpen ? " dsh-ct-term-menu-open" : ""}${drag?.id === terminal.id ? " dsh-ct-term-dragging" : ""}`,
-						title: row.path,
+						"data-activity": activity.phase,
 						draggable: !isRenaming,
 						onDragStart: (event) => {
 							setDrag({
@@ -17485,15 +17594,23 @@ window.__ModuleLoader__.load({
 							select(row.key, terminal.id);
 						}
 					}, children);
+					return h(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
+						key: terminal.id,
+						label: hoverLabel,
+						side: "right",
+						portal: true,
+						delayMs: TOOLTIP_DELAY_MS,
+						disabled: isRenaming || drag !== null,
+						children: rowElement
+					});
 				};
 				/**
 				* The drag protocol for one workspace's rows, stated once.
 				*
-				* Both views reorder consoles inside a workspace and both must do it the
-				* same way, so the handlers live here rather than in either renderer. What
-				* the caller supplies is only the box the protocol is attached to and the
-				* rows inside it; everything else — which drags are accepted, where the
-				* drop lands, and how the artifacts are cleaned up — is this function's.
+				* What the caller supplies is only the box the protocol is attached to and
+				* the rows inside it; everything else — which drags are accepted, where
+				* the drop lands, and how the artifacts are cleaned up — is this
+				* function's.
 				*
 				* @param row - the workspace whose rows this container holds.
 				* @param list - the container's current consoles, in display order.
@@ -17605,14 +17722,25 @@ window.__ModuleLoader__.load({
 					})),
 					showAll,
 					onShowAll: setShowAll,
-					onNewTerminal: addConsole,
-					onCommands: () => setCommandsOpen(true)
-				}), h(PanelScroll, {
+					onNewTerminal: addConsole
+				}), h(PanelShadow, {
 					key: "list",
 					className: "dsh-ct-side-list",
+					axis: "y",
 					direction: "y",
-					barOpacity: LIST_BAR_OPACITY
-				}, renderListBody()));
+					barOpacity: LIST_BAR_OPACITY,
+					shadeSize: LIST_SHADE_SIZE
+				}, renderListBody()), h("footer", {
+					key: "footer",
+					className: "dsh-ct-side-footer"
+				}, h("button", {
+					key: "commands",
+					type: "button",
+					className: "dsh-ct-ghost-btn",
+					title: t("commands.title"),
+					"aria-label": t("commands.title"),
+					onClick: () => setCommandsOpen(true)
+				}, h(IconList, { key: "icon" }), h("span", { key: "label" }, t("commands.title")))));
 				/**
 				* The completion popup, positioned against the caret inside its console's
 				* screen wrapper.
@@ -17831,7 +17959,7 @@ window.__ModuleLoader__.load({
 		const PACKAGE_ID = "dsh-cool-terminal";
 		const XTERM_CSS = "/**\n * Copyright (c) 2014 The xterm.js authors. All rights reserved.\n * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)\n * https://github.com/chjj/term.js\n * @license MIT\n *\n * Permission is hereby granted, free of charge, to any person obtaining a copy\n * of this software and associated documentation files (the \"Software\"), to deal\n * in the Software without restriction, including without limitation the rights\n * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n * copies of the Software, and to permit persons to whom the Software is\n * furnished to do so, subject to the following conditions:\n *\n * The above copyright notice and this permission notice shall be included in\n * all copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n * THE SOFTWARE.\n *\n * Originally forked from (with the author's permission):\n *   Fabrice Bellard's javascript vt100 for jslinux:\n *   http://bellard.org/jslinux/\n *   Copyright (c) 2011 Fabrice Bellard\n *   The original design remains. The terminal itself\n *   has been extended to include xterm CSI codes, among\n *   other features.\n */\n\n/**\n *  Default styles for xterm.js\n */\n\n.xterm {\n    cursor: text;\n    position: relative;\n    user-select: none;\n    -ms-user-select: none;\n    -webkit-user-select: none;\n}\n\n.xterm.focus,\n.xterm:focus {\n    outline: none;\n}\n\n.xterm .xterm-helpers {\n    position: absolute;\n    top: 0;\n    /**\n     * The z-index of the helpers must be higher than the canvases in order for\n     * IMEs to appear on top.\n     */\n    z-index: 5;\n}\n\n.xterm .xterm-helper-textarea {\n    padding: 0;\n    border: 0;\n    margin: 0;\n    /* Move textarea out of the screen to the far left, so that the cursor is not visible */\n    position: absolute;\n    opacity: 0;\n    left: -9999em;\n    top: 0;\n    width: 0;\n    height: 0;\n    z-index: -5;\n    /** Prevent wrapping so the IME appears against the textarea at the correct position */\n    white-space: nowrap;\n    overflow: hidden;\n    resize: none;\n}\n\n.xterm .composition-view {\n    /* TODO: Composition position got messed up somewhere */\n    background: #000;\n    color: #FFF;\n    display: none;\n    position: absolute;\n    white-space: nowrap;\n    z-index: 1;\n}\n\n.xterm .composition-view.active {\n    display: block;\n}\n\n.xterm .xterm-viewport {\n    /* On OS X this is required in order for the scroll bar to appear fully opaque */\n    background-color: #000;\n    overflow-y: scroll;\n    cursor: default;\n    position: absolute;\n    right: 0;\n    left: 0;\n    top: 0;\n    bottom: 0;\n}\n\n.xterm .xterm-screen {\n    position: relative;\n}\n\n.xterm .xterm-screen canvas {\n    position: absolute;\n    left: 0;\n    top: 0;\n}\n\n.xterm-char-measure-element {\n    display: inline-block;\n    visibility: hidden;\n    position: absolute;\n    top: 0;\n    left: -9999em;\n    line-height: normal;\n}\n\n.xterm.enable-mouse-events {\n    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */\n    cursor: default;\n}\n\n.xterm.xterm-cursor-pointer,\n.xterm .xterm-cursor-pointer {\n    cursor: pointer;\n}\n\n.xterm.column-select.focus {\n    /* Column selection mode */\n    cursor: crosshair;\n}\n\n.xterm .xterm-accessibility:not(.debug),\n.xterm .xterm-message {\n    position: absolute;\n    left: 0;\n    top: 0;\n    bottom: 0;\n    right: 0;\n    z-index: 10;\n    color: transparent;\n    pointer-events: none;\n}\n\n.xterm .xterm-accessibility-tree:not(.debug) *::selection {\n  color: transparent;\n}\n\n.xterm .xterm-accessibility-tree {\n  font-family: monospace;\n  user-select: text;\n  white-space: pre;\n}\n\n.xterm .xterm-accessibility-tree > div {\n  transform-origin: left;\n  width: fit-content;\n}\n\n.xterm .live-region {\n    position: absolute;\n    left: -9999px;\n    width: 1px;\n    height: 1px;\n    overflow: hidden;\n}\n\n.xterm-dim {\n    /* Dim should not apply to background, so the opacity of the foreground color is applied\n     * explicitly in the generated class and reset to 1 here */\n    opacity: 1 !important;\n}\n\n.xterm-underline-1 { text-decoration: underline; }\n.xterm-underline-2 { text-decoration: double underline; }\n.xterm-underline-3 { text-decoration: wavy underline; }\n.xterm-underline-4 { text-decoration: dotted underline; }\n.xterm-underline-5 { text-decoration: dashed underline; }\n\n.xterm-overline {\n    text-decoration: overline;\n}\n\n.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }\n.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }\n.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }\n.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }\n.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }\n\n.xterm-strikethrough {\n    text-decoration: line-through;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration {\n	z-index: 6;\n	position: absolute;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {\n	z-index: 7;\n}\n\n.xterm-decoration-overview-ruler {\n    z-index: 8;\n    position: absolute;\n    top: 0;\n    right: 0;\n    pointer-events: none;\n}\n\n.xterm-decoration-top {\n    z-index: 2;\n    position: relative;\n}\n\n\n\n/* Derived from vs/base/browser/ui/scrollbar/media/scrollbar.css */\n\n/* xterm.js customization: Override xterm's cursor style */\n.xterm .xterm-scrollable-element > .scrollbar {\n    cursor: default;\n}\n\n/* Arrows */\n.xterm .xterm-scrollable-element > .scrollbar > .scra {\n	cursor: pointer;\n	font-size: 11px !important;\n}\n\n.xterm .xterm-scrollable-element > .visible {\n	opacity: 1;\n\n	/* Background rule added for IE9 - to allow clicks on dom node */\n	background:rgba(0,0,0,0);\n\n	transition: opacity 100ms linear;\n	/* In front of peek view */\n	z-index: 11;\n}\n.xterm .xterm-scrollable-element > .invisible {\n	opacity: 0;\n	pointer-events: none;\n}\n.xterm .xterm-scrollable-element > .invisible.fade {\n	transition: opacity 800ms linear;\n}\n\n/* Scrollable Content Inset Shadow */\n.xterm .xterm-scrollable-element > .shadow {\n	position: absolute;\n	display: none;\n}\n.xterm .xterm-scrollable-element > .shadow.top {\n	display: block;\n	top: 0;\n	left: 3px;\n	height: 3px;\n	width: 100%;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.left {\n	display: block;\n	top: 3px;\n	left: 0;\n	height: 100%;\n	width: 3px;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.top-left-corner {\n	display: block;\n	top: 0;\n	left: 0;\n	height: 3px;\n	width: 3px;\n}\n.xterm .xterm-scrollable-element > .shadow.top.left {\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n";
 		const TERMINAL_CSS = [
-			".dsh-ct-root{display:flex;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}",
+			".dsh-ct-root{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}",
 			".dsh-ct-root[data-standalone] .dsh-ct-side,.dsh-ct-root[data-standalone] .dsh-ct-main{padding-top:max(28px,var(--dsh-frame-top-clearance,0px))}",
 			resizablePanelCss(".dsh-ct-side", {
 				property: "--dsh-ct-side-width",
@@ -17847,6 +17975,11 @@ window.__ModuleLoader__.load({
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]>svg{position:absolute;right:8px;top:50%;translate:0 -50%}",
 			".dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}",
 			".dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}",
+			".dsh-ct-side-footer{flex:none;box-sizing:border-box;padding:4px 8px 10px 8px}",
+			".dsh-ct-ghost-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:44px;padding:0 12px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;user-select:none}",
+			".dsh-ct-ghost-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
+			".dsh-ct-ghost-btn:active{background:var(--dsw-alias-interactive-bg-active)}",
+			".dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}",
 			".dsh-ct-ws{margin-bottom:4px}",
 			".dsh-ct-ws-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
 			".dsh-ct-ws-head:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
@@ -17857,20 +17990,28 @@ window.__ModuleLoader__.load({
 			".dsh-ct-icon.dsh-ct-ws-add{width:24px;height:24px}",
 			".dsh-ct-terms{position:relative;display:flex;flex-direction:column;gap:2px}",
 			".dsh-ct-terms-tree{padding:2px 0 4px 16px}",
-			".dsh-ct-term{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
+			".dsh-ct-term{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 18px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
 			".dsh-ct-term:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-term-active,.dsh-ct-term-active:hover{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}",
 			".dsh-ct-term-dragging{opacity:.4}",
 			".dsh-ct-drop-line{position:absolute;left:16px;right:0;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary);pointer-events:none;z-index:1}",
-			".dsh-ct-term-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-			".dsh-ct-term-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary)}",
-			".dsh-ct-term:hover .dsh-ct-term-icon,.dsh-ct-term-active .dsh-ct-term-icon{color:var(--dsw-alias-label-primary)}",
+			".dsh-ct-term-line{flex:1;display:flex;align-items:center;gap:4px;min-width:0}",
+			".dsh-ct-term-title{flex:1 1 0%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:20px}",
+			".dsh-ct-term-title-custom{font-family:inherit;font-size:13px}",
+			".dsh-ct-term-title-command{font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}",
+			".dsh-ct-term-title-idle{color:var(--dsw-alias-label-secondary)}",
+			".dsh-ct-term-title-never{color:var(--dsw-alias-label-secondary)}",
+			".dsh-ct-term .dsh-ct-term-title-running{display:flex;flex:1 1 0%;width:auto;max-width:none;min-width:0;vertical-align:top;color:var(--dsw-alias-state-business-primary);--dsw-alias-label-shimmer:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-label-primary) 45%)}",
+			".dsh-ct-term .dsh-ct-term-title-content{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+			".dsh-ct-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}",
 			".dsh-ct-term-actions{flex:none;display:none;align-items:center;gap:2px}",
-			".dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{display:inline-flex}",
+			".dsh-ct-term:hover .dsh-ct-term-actions,.dsh-ct-term:focus-within .dsh-ct-term-actions,.dsh-ct-term-active .dsh-ct-term-actions,.dsh-ct-term-menu-open .dsh-ct-term-actions{display:inline-flex}",
+			".dsh-ct-term-actions .dsh-ct-icon{width:20px;height:20px}",
 			".dsh-ct-svg{display:block;width:16px;height:16px}",
 			".dsh-ct-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:1;cursor:pointer}",
 			".dsh-ct-icon:hover{color:var(--dsw-alias-label-primary)}",
-			".dsh-ct-rename{flex:1;min-width:0;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:inherit;outline:0;caret-color:currentColor}",
+			".dsh-ct-rename{flex:1 1 0%;min-width:0;height:20px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:20px;outline:0;caret-color:currentColor}",
+			"@media (hover: none){.dsh-ct-ws-add{opacity:.8;pointer-events:auto}.dsh-ct-term-actions{display:inline-flex}}",
 			".dsh-ct-cmd-dialog.dsh-ct-cmd-dialog{width:min(550px,100%)}",
 			".dsh-ct-cmd-content{min-height:0;max-height:100%}",
 			".dsh-ct-cmd-toolbar{flex:none;display:flex;align-items:center;gap:8px;margin-bottom:8px}",
@@ -18070,6 +18211,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "取消",
 			"terminal.more": "更多操作",
 			"terminal.input": "终端输入",
+			"terminal.activity.running": "运行中",
+			"terminal.activity.last": "上次运行",
+			"terminal.activity.never": "尚未运行命令",
 			"terminal.ended": "已结束",
 			"terminal.exitCode": "退出码 {code}",
 			"terminal.signal": "信号 {signal}",
@@ -18125,6 +18269,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Cancel",
 			"terminal.more": "More actions",
 			"terminal.input": "Terminal input",
+			"terminal.activity.running": "Running",
+			"terminal.activity.last": "Last run",
+			"terminal.activity.never": "No commands yet",
 			"terminal.ended": "Ended",
 			"terminal.exitCode": "Exit code {code}",
 			"terminal.signal": "Signal {signal}",
@@ -18180,6 +18327,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "キャンセル",
 			"terminal.more": "その他の操作",
 			"terminal.input": "ターミナル入力",
+			"terminal.activity.running": "実行中",
+			"terminal.activity.last": "前回の実行",
+			"terminal.activity.never": "コマンド未実行",
 			"terminal.ended": "終了しました",
 			"terminal.exitCode": "終了コード {code}",
 			"terminal.signal": "シグナル {signal}",
@@ -18235,6 +18385,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Cancelar",
 			"terminal.more": "Más acciones",
 			"terminal.input": "Entrada de terminal",
+			"terminal.activity.running": "En ejecución",
+			"terminal.activity.last": "Última ejecución",
+			"terminal.activity.never": "Aún sin comandos",
 			"terminal.ended": "Finalizada",
 			"terminal.exitCode": "Código de salida {code}",
 			"terminal.signal": "Señal {signal}",
@@ -18290,6 +18443,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Annuler",
 			"terminal.more": "Plus d’actions",
 			"terminal.input": "Saisie du terminal",
+			"terminal.activity.running": "En cours",
+			"terminal.activity.last": "Dernière exécution",
+			"terminal.activity.never": "Aucune commande",
 			"terminal.ended": "Terminé",
 			"terminal.exitCode": "Code de sortie {code}",
 			"terminal.signal": "Signal {signal}",
@@ -18345,6 +18501,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Abbrechen",
 			"terminal.more": "Weitere Aktionen",
 			"terminal.input": "Terminal-Eingabe",
+			"terminal.activity.running": "Läuft",
+			"terminal.activity.last": "Letzter Lauf",
+			"terminal.activity.never": "Noch keine Befehle",
 			"terminal.ended": "Beendet",
 			"terminal.exitCode": "Exit-Code {code}",
 			"terminal.signal": "Signal {signal}",
@@ -18400,6 +18559,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Отмена",
 			"terminal.more": "Другие действия",
 			"terminal.input": "Ввод терминала",
+			"terminal.activity.running": "Выполняется",
+			"terminal.activity.last": "Последний запуск",
+			"terminal.activity.never": "Команд ещё не было",
 			"terminal.ended": "Завершён",
 			"terminal.exitCode": "Код выхода {code}",
 			"terminal.signal": "Сигнал {signal}",
@@ -18455,6 +18617,9 @@ window.__ModuleLoader__.load({
 			"terminal.cancel": "Cancelar",
 			"terminal.more": "Mais ações",
 			"terminal.input": "Entrada do terminal",
+			"terminal.activity.running": "Em execução",
+			"terminal.activity.last": "Última execução",
+			"terminal.activity.never": "Nenhum comando ainda",
 			"terminal.ended": "Encerrado",
 			"terminal.exitCode": "Código de saída {code}",
 			"terminal.signal": "Sinal {signal}",
