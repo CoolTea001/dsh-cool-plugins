@@ -222,7 +222,7 @@ export const TERMINAL_CSS = [
   '.dsh-ct-term-title-custom{font-family:inherit;font-size:13px}',
   '.dsh-ct-term-title-command{font-family:var(--dsw-font-family-code,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}',
   '.dsh-ct-term-title-idle{color:var(--dsw-alias-label-secondary)}',
-  '.dsh-ct-term-title-never{color:var(--dsw-alias-label-tertiary)}',
+  '.dsh-ct-term-title-never{color:var(--dsw-alias-label-secondary)}',
   // Running text uses the shared TextShimmer primitive. Its sweep reads one
   // token, rebound here to a primary/label mix so the glint stays visible in
   // both appearances while the resting glyphs stay the primary colour.
