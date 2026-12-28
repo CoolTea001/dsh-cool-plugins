@@ -40,7 +40,16 @@ export const TERMINAL_CSS = [
   // The shell inherits the app's UI font so the sidebar matches DSH's own
   // sidebar; the console itself is drawn by xterm from `--ds-font-family-code`
   // (see terminal.tsx `readCodeFont`), not from CSS, so it stays monospaced.
-  '.dsh-ct-root{display:flex;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}',
+  //
+  // Inside the Conversation tab the shell's scroll body sizes the active View's
+  // area to its content (`.viewArea` is `flex:1 0 auto`), so `height:100%`
+  // resolves to `auto` and a long workspace list would scroll the whole page,
+  // footer included. The shell publishes the visible scrollport height as
+  // `--dsh-conversation-viewport-height`; pinning the root to it keeps the
+  // column exactly one viewport tall and leaves scrolling to the list. The
+  // fallback covers the standalone main panel, which has no Conversation
+  // scrollport around it.
+  '.dsh-ct-root{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}',
 
   // Standalone panel only: as a global `main` entry the page fills the whole
   // centre column and reaches the window's top edge. The tab form skips all of
@@ -143,11 +152,28 @@ export const TERMINAL_CSS = [
   // and a peer declaration in this sheet would be a second opinion the cascade
   // could resolve the wrong way.
   //
-  // What stays is this pane's own box — it fills the column under the title bar
-  // — and its inset. No edge fade and no mask: the rows clip at the box the way
-  // the console beside them does.
+  // What stays is this pane's own box — it fills the column between the title
+  // bar and the footer — and its inset. The edge fade is the shared mask
+  // `PanelShadow` draws, not a rule in this sheet.
   '.dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}',
   '.dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}',
+
+  // Sidebar footer: the fixed bar under the scrolling workspace list. A
+  // hairline separates it from the list without needing its own background —
+  // it rests on the same surface as the rest of the column.
+  '.dsh-ct-side-footer{flex:none;box-sizing:border-box;padding:4px 8px 10px 8px}',
+  // Quick-action button in the shipped ghost style (the primitives Button
+  // module's neutral variant, restated here so the plugin stays one CSS file):
+  // transparent surface and primary label at rest, a translucent hover fill,
+  // and the control-radius scale for the pill. Content sits flush left with
+  // the same 12px inset as the workspace rows, so the icon column reads as one
+  // line with the list above it.
+  '.dsh-ct-ghost-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:44px;padding:0 12px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;user-select:none}',
+  '.dsh-ct-ghost-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+  '.dsh-ct-ghost-btn:active{background:var(--dsw-alias-interactive-bg-active)}',
+  // The shipped Button leaves the default focus ring; this restates it in the
+  // product accent so it reads on both schemes instead of the UA's blue.
+  '.dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
 
   '.dsh-ct-ws{margin-bottom:4px}',
   '.dsh-ct-ws-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}',

@@ -12,6 +12,7 @@ import {
   IconEdit as BaseEdit,
   IconFolder as BaseFolder,
   IconFolderOpened as BaseFolderOpened,
+  IconList as BaseList,
   IconMoreHorizontal as BaseMore,
   IconPlus as BasePlus,
   IconRefreshCw as BaseRefresh,
@@ -62,3 +63,6 @@ export const IconTrash = seat(BaseTrash)
 
 /** Copy a command to the clipboard. */
 export const IconCopy = seat(BaseCopy)
+
+/** Common-commands entry. */
+export const IconList = seat(BaseList)

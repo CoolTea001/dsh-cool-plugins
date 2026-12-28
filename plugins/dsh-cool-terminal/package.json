@@ -1,6 +1,6 @@
 {
   "name": "dsh-cool-terminal",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "DeepSeek Harness terminal plugin — a real shell, workspace sync, persistent state, common-command management, command completion, and command autostart.",
   "type": "module",
   "license": "MIT",

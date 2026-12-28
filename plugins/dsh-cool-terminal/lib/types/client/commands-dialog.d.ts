@@ -1,7 +1,7 @@
 /**
  * The common-commands dialog.
  *
- * Opens from the sidebar title bar's More menu: a searchable list of saved
+ * Opens from the sidebar footer's common-commands button: a searchable list of saved
  * shell snippets, each row inserting its command into the active console's
  * input (no newline — Enter runs it). Rows are outlined cards with
  * always-visible icon actions (edit / copy / delete); copy success is reported
@@ -40,7 +40,7 @@ interface CommandsDialogProps {
 }
 /**
  * The controlled common-commands dialog; render it with `open` toggled by the
- * sidebar title bar's More menu.
+ * sidebar footer's common-commands button.
  */
 export declare function CommandsDialog(props: CommandsDialogProps): React.ReactElement;
 export {};

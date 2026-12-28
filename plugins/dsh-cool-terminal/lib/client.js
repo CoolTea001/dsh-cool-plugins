@@ -14149,46 +14149,6 @@ window.__ModuleLoader__.load({
 				children
 			});
 		});
-		// ../../packages/ui/src/panel/panel-scroll.tsx
-		/**
-		* A scroll container whose bar belongs to the pointer, not to the pane.
-		*
-		* The shell's lists already behave this way: the thumb is bound to `transparent`
-		* and rebound while the pointer is inside, so the bar arrives with the pointer
-		* and leaves with it. What this component adds is the leaving delay — the bar
-		* stays for `hideDelay` seconds after the last reason to show it, because a
-		* pointer crossing a boundary on its way to a row should not make a stripe blink
-		* in and out of the pane. Since the bar is the same width hidden or shown, the
-		* rows never shift as the pointer crosses the edge.
-		*
-		* It also owns the two geometry facts a plugin kept restating by hand:
-		*
-		* - **Which axes may scroll.** A vertical list that paints a horizontal bar for
-		*   an overflowing pixel says a gesture exists with nothing behind it, so the
-		*   axis is a decision rather than a side effect of `overflow:auto`.
-		* - **How wide and how opaque the bar is.** Both are custom properties on the
-		*   port, and the platform's own scrollbar rules read them, so a resized bar is
-		*   still the platform's bar — same pill shape, same track, same hover token —
-		*   rather than a second scrollbar drawn from `::-webkit-scrollbar` rules that
-		*   would drift from every other scroller in the app.
-		*
-		* The visible consequence worth knowing: a caller that hides the bar to zero
-		* width on a platform without custom scrollbars (Firefox) gets `scrollbar-width:
-		* thin` from the platform instead, because that engine has no pixel width to
-		* set. Everything else — colour, opacity, delay, direction — is engine-neutral.
-		*/
-		/**
-		* Render a panel that scrolls, with a bar that follows the pointer.
-		*
-		* @param props - the scroll behaviour, plus any attribute a `div` takes.
-		* @returns the scrollport element.
-		*/
-		const PanelScroll = (0, react.forwardRef)(function PanelScroll(props, ref) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Scrollport, {
-				...props,
-				ref
-			});
-		});
 		// ../../packages/ui/src/panel/panel-shadow.tsx
 		/**
 		* A scroll container that dissolves its own edges where content continues.
@@ -14327,6 +14287,21 @@ window.__ModuleLoader__.load({
 					strokeLinejoin: "round",
 					strokeWidth: "2",
 					d: "m6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+				})
+			});
+		}
+		// ../../packages/icons/src/list.tsx
+		function IconList$1(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconBase, {
+				...props,
+				viewBox: "0 0 24 24",
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
+					fill: "none",
+					stroke: "currentColor",
+					strokeLinecap: "round",
+					strokeLinejoin: "round",
+					strokeWidth: "2",
+					d: "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"
 				})
 			});
 		}
@@ -14490,6 +14465,8 @@ window.__ModuleLoader__.load({
 		const IconTrash = seat(IconTrash$1);
 		/** Copy a command to the clipboard. */
 		const IconCopy = seat(IconCopy$1);
+		/** Common-commands entry. */
+		const IconList = seat(IconList$1);
 		// src/client/api.ts
 		/**
 		* Client half of the package-private bridge to the Host routes.
@@ -14708,7 +14685,7 @@ window.__ModuleLoader__.load({
 		/**
 		* The common-commands dialog.
 		*
-		* Opens from the sidebar title bar's More menu: a searchable list of saved
+		* Opens from the sidebar footer's common-commands button: a searchable list of saved
 		* shell snippets, each row inserting its command into the active console's
 		* input (no newline — Enter runs it). Rows are outlined cards with
 		* always-visible icon actions (edit / copy / delete); copy success is reported
@@ -14838,7 +14815,7 @@ window.__ModuleLoader__.load({
 		}
 		/**
 		* The controlled common-commands dialog; render it with `open` toggled by the
-		* sidebar title bar's More menu.
+		* sidebar footer's common-commands button.
 		*/
 		function CommandsDialog(props) {
 			const { open, commands, t, insertable, onChange, onClose, insert } = props;
@@ -15214,20 +15191,19 @@ window.__ModuleLoader__.load({
 		* The sidebar's title bar: the column's name, and the one menu that shapes it.
 		*
 		* The bar is the top seam of the terminal sidebar, above the scrolling
-		* workspace list. Its menu collects what used to be scattered across the
-		* column — creating a console (`New terminal`, with a workspace chooser as its
-		* second level), which workspaces the list shows, whether consoles are drawn as
-		* a tree or as cards, and the common-commands dialog that used to have its own
-		* footer button. One entry point means the sidebar's footer can go away
-		* entirely, and the list gets the whole column.
+		* workspace list. Its menu holds the column's workspace-level actions —
+		* creating a console (`New terminal`, with a workspace chooser as its second
+		* level) and which workspaces the list shows. The common-commands dialog keeps
+		* its own footer button at the bottom of the column, so the list owns the
+		* whole space between the two.
 		*
 		* The menu itself is the shell's `Menu`: it owns the anchored card, the child
 		* card, the keyboard walk, Escape, and focus return, so this file only decides
 		* what the rows are and what choosing one means. It is portaled because the
 		* page root clips its overflow, which would crop an in-place card.
 		*
-		* Both preference groups are independent, so each pair of rows shares one
-		* `selectedIds` list: the shell marks whichever row in each group is in force.
+		* The workspace filter is the only switch, so its row is the sole entry in
+		* `selectedIds` when it is in force.
 		*/
 		const h$1 = react.createElement;
 		/** Menu id prefix for the "New terminal" child rows, so a workspace id can never collide with a sibling entry. */
@@ -15239,7 +15215,7 @@ window.__ModuleLoader__.load({
 		* @returns the header element with its More menu.
 		*/
 		function SidebarHeader(props) {
-			const { t, groups, showAll, onShowAll, onNewTerminal, onCommands } = props;
+			const { t, groups, showAll, onShowAll, onNewTerminal } = props;
 			const [open, setOpen] = react.useState(false);
 			/** The trigger, named as the portaled card's CSS anchor. */
 			const anchor = react.useRef(null);
@@ -15260,14 +15236,6 @@ window.__ModuleLoader__.load({
 				{
 					id: "show-all",
 					label: t("sidebar.filter.all")
-				},
-				{
-					type: "separator",
-					id: "after-filter"
-				},
-				{
-					id: "commands",
-					label: t("commands.title")
 				}
 			];
 			return h$1("div", { className: "dsh-ct-side-head" }, h$1("span", {
@@ -15288,7 +15256,6 @@ window.__ModuleLoader__.load({
 					setOpen(false);
 					if (id.startsWith(NEW_PREFIX)) onNewTerminal(id.slice(4));
 					else if (id === "show-all") onShowAll(!showAll);
-					else if (id === "commands") onCommands();
 				},
 				onClose: () => setOpen(false),
 				anchor: h$1("button", {
@@ -16366,6 +16333,12 @@ window.__ModuleLoader__.load({
 		* do not read as two different kinds of scrollbar.
 		*/
 		const LIST_BAR_OPACITY = .3;
+		/**
+		* How far the workspace list dissolves at each overflowing edge, in CSS pixels.
+		* The shared default and the commands dialog's shade, so the plugin's two
+		* scrolling panes fade alike.
+		*/
+		const LIST_SHADE_SIZE = 28;
 		const h = react.createElement;
 		/** Drop trailing line breaks and spaces from a message bound for the screen. */
 		function trimTail(text) {
@@ -17605,14 +17578,25 @@ window.__ModuleLoader__.load({
 					})),
 					showAll,
 					onShowAll: setShowAll,
-					onNewTerminal: addConsole,
-					onCommands: () => setCommandsOpen(true)
-				}), h(PanelScroll, {
+					onNewTerminal: addConsole
+				}), h(PanelShadow, {
 					key: "list",
 					className: "dsh-ct-side-list",
+					axis: "y",
 					direction: "y",
-					barOpacity: LIST_BAR_OPACITY
-				}, renderListBody()));
+					barOpacity: LIST_BAR_OPACITY,
+					shadeSize: LIST_SHADE_SIZE
+				}, renderListBody()), h("footer", {
+					key: "footer",
+					className: "dsh-ct-side-footer"
+				}, h("button", {
+					key: "commands",
+					type: "button",
+					className: "dsh-ct-ghost-btn",
+					title: t("commands.title"),
+					"aria-label": t("commands.title"),
+					onClick: () => setCommandsOpen(true)
+				}, h(IconList, { key: "icon" }), h("span", { key: "label" }, t("commands.title")))));
 				/**
 				* The completion popup, positioned against the caret inside its console's
 				* screen wrapper.
@@ -17831,7 +17815,7 @@ window.__ModuleLoader__.load({
 		const PACKAGE_ID = "dsh-cool-terminal";
 		const XTERM_CSS = "/**\n * Copyright (c) 2014 The xterm.js authors. All rights reserved.\n * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)\n * https://github.com/chjj/term.js\n * @license MIT\n *\n * Permission is hereby granted, free of charge, to any person obtaining a copy\n * of this software and associated documentation files (the \"Software\"), to deal\n * in the Software without restriction, including without limitation the rights\n * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n * copies of the Software, and to permit persons to whom the Software is\n * furnished to do so, subject to the following conditions:\n *\n * The above copyright notice and this permission notice shall be included in\n * all copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n * THE SOFTWARE.\n *\n * Originally forked from (with the author's permission):\n *   Fabrice Bellard's javascript vt100 for jslinux:\n *   http://bellard.org/jslinux/\n *   Copyright (c) 2011 Fabrice Bellard\n *   The original design remains. The terminal itself\n *   has been extended to include xterm CSI codes, among\n *   other features.\n */\n\n/**\n *  Default styles for xterm.js\n */\n\n.xterm {\n    cursor: text;\n    position: relative;\n    user-select: none;\n    -ms-user-select: none;\n    -webkit-user-select: none;\n}\n\n.xterm.focus,\n.xterm:focus {\n    outline: none;\n}\n\n.xterm .xterm-helpers {\n    position: absolute;\n    top: 0;\n    /**\n     * The z-index of the helpers must be higher than the canvases in order for\n     * IMEs to appear on top.\n     */\n    z-index: 5;\n}\n\n.xterm .xterm-helper-textarea {\n    padding: 0;\n    border: 0;\n    margin: 0;\n    /* Move textarea out of the screen to the far left, so that the cursor is not visible */\n    position: absolute;\n    opacity: 0;\n    left: -9999em;\n    top: 0;\n    width: 0;\n    height: 0;\n    z-index: -5;\n    /** Prevent wrapping so the IME appears against the textarea at the correct position */\n    white-space: nowrap;\n    overflow: hidden;\n    resize: none;\n}\n\n.xterm .composition-view {\n    /* TODO: Composition position got messed up somewhere */\n    background: #000;\n    color: #FFF;\n    display: none;\n    position: absolute;\n    white-space: nowrap;\n    z-index: 1;\n}\n\n.xterm .composition-view.active {\n    display: block;\n}\n\n.xterm .xterm-viewport {\n    /* On OS X this is required in order for the scroll bar to appear fully opaque */\n    background-color: #000;\n    overflow-y: scroll;\n    cursor: default;\n    position: absolute;\n    right: 0;\n    left: 0;\n    top: 0;\n    bottom: 0;\n}\n\n.xterm .xterm-screen {\n    position: relative;\n}\n\n.xterm .xterm-screen canvas {\n    position: absolute;\n    left: 0;\n    top: 0;\n}\n\n.xterm-char-measure-element {\n    display: inline-block;\n    visibility: hidden;\n    position: absolute;\n    top: 0;\n    left: -9999em;\n    line-height: normal;\n}\n\n.xterm.enable-mouse-events {\n    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */\n    cursor: default;\n}\n\n.xterm.xterm-cursor-pointer,\n.xterm .xterm-cursor-pointer {\n    cursor: pointer;\n}\n\n.xterm.column-select.focus {\n    /* Column selection mode */\n    cursor: crosshair;\n}\n\n.xterm .xterm-accessibility:not(.debug),\n.xterm .xterm-message {\n    position: absolute;\n    left: 0;\n    top: 0;\n    bottom: 0;\n    right: 0;\n    z-index: 10;\n    color: transparent;\n    pointer-events: none;\n}\n\n.xterm .xterm-accessibility-tree:not(.debug) *::selection {\n  color: transparent;\n}\n\n.xterm .xterm-accessibility-tree {\n  font-family: monospace;\n  user-select: text;\n  white-space: pre;\n}\n\n.xterm .xterm-accessibility-tree > div {\n  transform-origin: left;\n  width: fit-content;\n}\n\n.xterm .live-region {\n    position: absolute;\n    left: -9999px;\n    width: 1px;\n    height: 1px;\n    overflow: hidden;\n}\n\n.xterm-dim {\n    /* Dim should not apply to background, so the opacity of the foreground color is applied\n     * explicitly in the generated class and reset to 1 here */\n    opacity: 1 !important;\n}\n\n.xterm-underline-1 { text-decoration: underline; }\n.xterm-underline-2 { text-decoration: double underline; }\n.xterm-underline-3 { text-decoration: wavy underline; }\n.xterm-underline-4 { text-decoration: dotted underline; }\n.xterm-underline-5 { text-decoration: dashed underline; }\n\n.xterm-overline {\n    text-decoration: overline;\n}\n\n.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }\n.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }\n.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }\n.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }\n.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }\n\n.xterm-strikethrough {\n    text-decoration: line-through;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration {\n	z-index: 6;\n	position: absolute;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {\n	z-index: 7;\n}\n\n.xterm-decoration-overview-ruler {\n    z-index: 8;\n    position: absolute;\n    top: 0;\n    right: 0;\n    pointer-events: none;\n}\n\n.xterm-decoration-top {\n    z-index: 2;\n    position: relative;\n}\n\n\n\n/* Derived from vs/base/browser/ui/scrollbar/media/scrollbar.css */\n\n/* xterm.js customization: Override xterm's cursor style */\n.xterm .xterm-scrollable-element > .scrollbar {\n    cursor: default;\n}\n\n/* Arrows */\n.xterm .xterm-scrollable-element > .scrollbar > .scra {\n	cursor: pointer;\n	font-size: 11px !important;\n}\n\n.xterm .xterm-scrollable-element > .visible {\n	opacity: 1;\n\n	/* Background rule added for IE9 - to allow clicks on dom node */\n	background:rgba(0,0,0,0);\n\n	transition: opacity 100ms linear;\n	/* In front of peek view */\n	z-index: 11;\n}\n.xterm .xterm-scrollable-element > .invisible {\n	opacity: 0;\n	pointer-events: none;\n}\n.xterm .xterm-scrollable-element > .invisible.fade {\n	transition: opacity 800ms linear;\n}\n\n/* Scrollable Content Inset Shadow */\n.xterm .xterm-scrollable-element > .shadow {\n	position: absolute;\n	display: none;\n}\n.xterm .xterm-scrollable-element > .shadow.top {\n	display: block;\n	top: 0;\n	left: 3px;\n	height: 3px;\n	width: 100%;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.left {\n	display: block;\n	top: 3px;\n	left: 0;\n	height: 100%;\n	width: 3px;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.top-left-corner {\n	display: block;\n	top: 0;\n	left: 0;\n	height: 3px;\n	width: 3px;\n}\n.xterm .xterm-scrollable-element > .shadow.top.left {\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n";
 		const TERMINAL_CSS = [
-			".dsh-ct-root{display:flex;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}",
+			".dsh-ct-root{display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:transparent;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}",
 			".dsh-ct-root[data-standalone] .dsh-ct-side,.dsh-ct-root[data-standalone] .dsh-ct-main{padding-top:max(28px,var(--dsh-frame-top-clearance,0px))}",
 			resizablePanelCss(".dsh-ct-side", {
 				property: "--dsh-ct-side-width",
@@ -17847,6 +17831,11 @@ window.__ModuleLoader__.load({
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]>svg{position:absolute;right:8px;top:50%;translate:0 -50%}",
 			".dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}",
 			".dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}",
+			".dsh-ct-side-footer{flex:none;box-sizing:border-box;padding:4px 8px 10px 8px}",
+			".dsh-ct-ghost-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:44px;padding:0 12px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;user-select:none}",
+			".dsh-ct-ghost-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}",
+			".dsh-ct-ghost-btn:active{background:var(--dsw-alias-interactive-bg-active)}",
+			".dsh-ct-ghost-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}",
 			".dsh-ct-ws{margin-bottom:4px}",
 			".dsh-ct-ws-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border-radius:8px;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;user-select:none}",
 			".dsh-ct-ws-head:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",

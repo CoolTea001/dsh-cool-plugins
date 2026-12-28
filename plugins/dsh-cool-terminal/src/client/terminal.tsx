@@ -25,7 +25,7 @@ import {
   Button,
   Menu,
   Modal,
-  PanelScroll,
+  PanelShadow,
   writeClipboard,
   type MenuEntry,
 } from '@dsh-cool/ui'
@@ -34,6 +34,7 @@ import {
   IconEdit,
   IconFolderClosed,
   IconFolderOpened,
+  IconList,
   IconMore,
   IconPlus,
   IconTerminal,
@@ -243,6 +244,13 @@ const ROW_PITCH = 34
  * do not read as two different kinds of scrollbar.
  */
 const LIST_BAR_OPACITY = 0.3
+
+/**
+ * How far the workspace list dissolves at each overflowing edge, in CSS pixels.
+ * The shared default and the commands dialog's shade, so the plugin's two
+ * scrolling panes fade alike.
+ */
+const LIST_SHADE_SIZE = 28
 
 const h = React.createElement
 
@@ -1775,21 +1783,33 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         showAll,
         onShowAll: setShowAll,
         onNewTerminal: addConsole,
-        onCommands: () => setCommandsOpen(true),
       }),
       // `y` only: a console name is elided, never reached by scrolling
       // sideways, so a horizontal bar here would advertise a gesture with
       // nothing behind it. The alpha is the shared pane's — a list bar that
       // arrive at full strength cuts across the rows it sits among, so it is
       // held back and arrives with the pointer.
-      h(PanelScroll, {
+      h(PanelShadow, {
         key: 'list',
         className: 'dsh-ct-side-list',
+        axis: 'y',
         direction: 'y',
         barOpacity: LIST_BAR_OPACITY,
+        shadeSize: LIST_SHADE_SIZE,
       }, renderListBody()),
-      // No footer: the common-commands entry moved into the title bar's More
-      // menu, so the list owns the whole column down to its bottom edge.
+      // Footer seam: the list scrolls in place while the common-commands entry
+      // stays pinned to the column's bottom edge.
+      h('footer', { key: 'footer', className: 'dsh-ct-side-footer' },
+        h('button', {
+          key: 'commands',
+          type: 'button',
+          className: 'dsh-ct-ghost-btn',
+          title: t('commands.title'),
+          'aria-label': t('commands.title'),
+          onClick: () => setCommandsOpen(true),
+        },
+        h(IconList, { key: 'icon' }),
+        h('span', { key: 'label' }, t('commands.title')))),
     )
 
     /**

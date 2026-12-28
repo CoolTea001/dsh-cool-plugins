@@ -33,4 +33,6 @@ export declare const IconAutostart: (props: DshCtIconProps) => React.ReactElemen
 export declare const IconTrash: (props: DshCtIconProps) => React.ReactElement;
 /** Copy a command to the clipboard. */
 export declare const IconCopy: (props: DshCtIconProps) => React.ReactElement;
+/** Common-commands entry. */
+export declare const IconList: (props: DshCtIconProps) => React.ReactElement;
 //# sourceMappingURL=icons.d.ts.map
