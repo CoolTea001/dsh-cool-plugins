@@ -51,7 +51,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactElement,
 } from 'react'
 import { IconFile, IconFolder, IconFolderOpened, IconSearch, IconX } from '@dsh-cool/icons'
@@ -102,12 +101,6 @@ type SearchState =
     readonly truncated: boolean
     readonly incomplete: boolean
   }
-
-/** The root is the whole conversation body, sized the way the shell hands it over. */
-const PAGE: CSSProperties = {
-  height: '100%',
-  width: '100%',
-}
 
 /**
  * How strong the panels' scrollbar is.
@@ -2307,7 +2300,6 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
       // No `data-resizing` here: the shared panel sets that attribute on this
       // very element for the length of a drag, so the page's cursor and its
       // selection lock follow the gesture without this View re-rendering.
-      style={PAGE}
     >
       {notice === null ? null : (
         <Toast
