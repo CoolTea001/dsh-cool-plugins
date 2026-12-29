@@ -60,10 +60,14 @@ const FILES_CSS = [
   // The sidebar is a column fixed to the width the reader dragged it to, so the
   // preview keeps every remaining pixel and its own scroll position; an explicit
   // `min-height:0` at every level is what lets the two scrolling lists shrink
-  // instead of stretching the page, and `flex:1 1 auto` beside the View's inline
-  // `height:100%` keeps the page full-height whichever way the shell's wrapper
-  // hands the body over.
-  `.${FILES_ROOT_CLASS}{--dsh-cf-measure:900px;display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
+  // instead of stretching the page. Inside the Conversation tab the shell sizes
+  // the active View's area to its content (`.viewArea` is `flex:1 0 auto`), so
+  // `height:100%` resolves to `auto` and a long file scrolls the whole page,
+  // sidebar included. The shell publishes the visible scrollport height as
+  // `--dsh-conversation-viewport-height`; pinning the root to it keeps the page
+  // one viewport tall and leaves scrolling to the panes. The fallback covers
+  // the standalone main panel, which has no Conversation scrollport around it.
+  `.${FILES_ROOT_CLASS}{--dsh-cf-measure:900px;display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
   `.${FILES_ROOT_CLASS} *{box-sizing:border-box}`,
   // The width is the drag's to set: one custom property the page publishes on
   // its root (see `layout.ts`), with the panel's own bounds as the rule's
