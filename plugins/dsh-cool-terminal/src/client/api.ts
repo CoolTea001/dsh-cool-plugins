@@ -23,6 +23,8 @@ export interface OpenResult {
   readonly shell?: string
   readonly user?: string
   readonly host?: string
+  /** Where this terminal's activity comes from: exact shell hooks or client reports. */
+  readonly activity?: 'shell' | 'client'
   readonly error?: string
 }
 
@@ -97,9 +99,15 @@ export function openTerminal(
   return postJson('/open', { sessionId, workspaceId, cols, rows, consoleId, startup })
 }
 
-/** Deliver keystrokes exactly as typed (no implicit newline conversion). */
-export function sendInput(terminalId: string, data: string): Promise<ActionResult> {
-  return postJson('/input', { terminalId, data })
+/**
+ * Deliver keystrokes exactly as typed (no implicit newline conversion).
+ *
+ * `command` accompanies a submission on shells whose activity the Host cannot
+ * observe directly (Windows): it is the verified line the browser is sending,
+ * not a reconstruction from individual keystrokes.
+ */
+export function sendInput(terminalId: string, data: string, command?: string): Promise<ActionResult> {
+  return postJson('/input', { terminalId, data, command })
 }
 
 /** Resize a live terminal's PTY to the browser's current fitted grid. */

@@ -122,6 +122,37 @@ const BASH_HISTORY_FLUSH = 'history -a'
  */
 const BASH_ACTIVITY_MARK = "printf '\\033]1337;DSHCT;idle\\a'"
 
+/**
+ * The same prompt marker for Windows cmd.exe, written in PROMPT's `$E` syntax.
+ *
+ * cmd has no prompt hook, but it expands PROMPT on every prompt; appending
+ * this after the visible prompt therefore reports the return of the shell
+ * without changing what the user sees. The ST terminator avoids relying on a
+ * control character cmd cannot spell directly.
+ */
+const CMD_ACTIVITY_MARK = '$E]1337;DSHCT;idle$E\\'
+
+/**
+ * Install the activity marker around PowerShell's own prompt function.
+ *
+ * PowerShell reads its prompt from a function, not an environment variable,
+ * so the wrapper is supplied as an encoded startup command after the user's
+ * profile has loaded. Capturing and returning the original prompt preserves
+ * its text, colours, and side effects; the marker is emitted even when that
+ * prompt throws. `-EncodedCommand` keeps the script out of the shell's
+ * command-line quoting rules.
+ */
+const PWSH_ACTIVITY_SETUP = [
+  '$global:__dsh_ct_prompt = $function:prompt',
+  'function global:prompt {',
+  '  try { $__dsh_ct_rendered = & $global:__dsh_ct_prompt }',
+  "  finally { [Console]::Write([char]27 + ']1337;DSHCT;idle' + [char]7) }",
+  '  $__dsh_ct_rendered',
+  '}',
+].join('\n')
+
+const PWSH_ACTIVITY_SETUP_ENCODED = Buffer.from(PWSH_ACTIVITY_SETUP, 'utf16le').toString('base64')
+
 interface OpenBody {
   readonly sessionId?: unknown
   readonly workspaceId?: unknown
@@ -393,12 +424,41 @@ function resolveShell(): string {
   return '/bin/sh'
 }
 
+/** A shell's executable name without its Windows extension. */
+function shellName(shell: string): string {
+  return basename(shell.replace(/\\/g, '/')).toLowerCase().replace(/\.(?:exe|com)$/, '')
+}
+
+/** True for the two PowerShell executables Windows can start. */
+function isPowerShell(shell: string): boolean {
+  const name = shellName(shell)
+  return name === 'powershell' || name === 'pwsh'
+}
+
 /** Interactive argv for the resolved shell. */
 function shellArgv(shell: string): string[] {
   // A PTY alone usually makes a shell interactive, but `-i` removes the doubt;
   // `-l` is deliberately omitted because a login profile may `cd` away from the
   // Workspace directory the console is bound to.
-  return process.platform === 'win32' ? [shell] : [shell, '-i']
+  if (process.platform !== 'win32') return [shell, '-i']
+  if (isPowerShell(shell)) return [shell, '-NoExit', '-EncodedCommand', PWSH_ACTIVITY_SETUP_ENCODED]
+  return [shell]
+}
+
+/**
+ * Environment that lets Windows cmd.exe report its prompt.
+ *
+ * cmd's own PROMPT is kept, including a user-configured one; the invisible
+ * marker is appended after it. Other shells are unaffected; a Windows shell
+ * without a prompt integration still runs, but only its submitting client can
+ * supply running-state reports.
+ */
+function activityEnv(shell: string): Record<string, string> {
+  if (shellName(shell) !== 'cmd') return {}
+  const ambient = typeof process.env.PROMPT === 'string' && process.env.PROMPT !== ''
+    ? process.env.PROMPT
+    : '$P$G'
+  return { PROMPT: ambient.includes(']1337;DSHCT;') ? ambient : `${ambient}${CMD_ACTIVITY_MARK}` }
 }
 
 /** Single-quote a value for embedding in a generated zsh startup file. */
@@ -577,8 +637,8 @@ function resolveTerminfoName(): string | undefined {
  * The file outlives the shell: reopening the same console (even after a DSH
  * restart) reloads the commands it ran before.
  *
- * Both shells are also told to flush as they go, because DSH never lets a shell
- * exit cleanly — a restart kills it.
+ * zsh and bash are also told to flush as they go, because DSH never lets a
+ * shell exit cleanly — a restart kills it.
  *
  * @param shell - the resolved shell path.
  * @param consoleId - the browser-side console id, the history's identity.
@@ -586,6 +646,11 @@ function resolveTerminfoName(): string | undefined {
  */
 function historyEnv(shell: string, consoleId: string): Record<string, string> {
   if (consoleId === '') return {}
+  const name = shellName(shell)
+  // cmd and PowerShell have no HISTFILE/readline mechanism to hook here;
+  // cmd's client-side history and PowerShell's own PSReadLine history are
+  // separate concerns, and setting PROMPT_COMMAND in them would be dead data.
+  if (name !== 'zsh' && name !== 'bash') return {}
   const file = historyFilePath(consoleId)
   try {
     mkdirSync(HISTORY_DIR, { recursive: true })
@@ -594,7 +659,7 @@ function historyEnv(shell: string, consoleId: string): Record<string, string> {
   }
 
   const env: Record<string, string> = { HISTFILE: file }
-  if (basename(shell) === 'zsh') {
+  if (name === 'zsh') {
     const userZdotdir = process.env.ZDOTDIR ?? homedir()
     const shim = ensureZshShim(userZdotdir)
     if (shim === undefined) return env
@@ -616,7 +681,7 @@ function historyEnv(shell: string, consoleId: string): Record<string, string> {
   const promptParts = [
     ...(ambientPrompt === undefined || ambientPrompt === '' ? [] : [ambientPrompt]),
     BASH_HISTORY_FLUSH,
-    ...(basename(shell) === 'bash' ? [BASH_ACTIVITY_MARK] : []),
+    BASH_ACTIVITY_MARK,
   ]
   env.PROMPT_COMMAND = promptParts.join('; ')
   return env
@@ -713,11 +778,11 @@ class PtyRegistry {
       this.activity.setRunning(session.key, session.id, marker.command)
       return
     }
-    // Bash emits only the prompt marker. By then its `history -a` has written
-    // the finished command, so read it; zsh's exact preexec hook is
-    // authoritative once it has spoken and must not be overwritten by a
-    // history file whose escaping or ordering differs.
-    if (!session.exactActivity) {
+    // Only bash relies on history for the command preview: its prompt hook
+    // flushes history just before this marker. zsh, cmd, and PowerShell get
+    // their command from the exact preexec marker or the submitting client;
+    // an old history file must not replace that live command.
+    if (!session.exactActivity && shellName(session.shell) === 'bash') {
       const last = readLastHistoryCommand(session.key)
       if (last !== undefined) this.activity.setLastCommand(session.key, last)
     }
@@ -968,6 +1033,7 @@ class PtyRegistry {
 
     // Per-console shell history; `key` is the browser-side console id, so the
     // same console keeps its history across a reload and a DSH restart.
+    Object.assign(env, activityEnv(shell))
     Object.assign(env, historyEnv(shell, key))
 
     let handle: any
@@ -1043,7 +1109,7 @@ class PtyRegistry {
   private runStartup(session: PtySession, command: string): void {
     const startup = new StartupCommand(session.handle.output, `${command}\r`, (input) => {
       session.startup = undefined
-      this.write(session, input)
+      this.write(session, input, command)
     })
     session.startup = startup
     startup.start()
@@ -1139,11 +1205,22 @@ class PtyRegistry {
    *
    * A payload carrying a line break is a submission: whatever it starts may
    * take the terminal's foreground away from the shell, so a watch starts with
-   * it (every other keystroke can only be the shell editing its own line).
+   * it (every other keystroke can only be the shell editing its own line). On
+   * Windows the submitting client also supplies the verified command text,
+   * because the foreground group there is always the shell itself.
    */
-  write(session: PtySession, data: string): void {
+  write(session: PtySession, data: string, command?: string): void {
     if (session.exited !== null) return
-    if (data.includes('\r') || data.includes('\n')) this.watchForeground(session)
+    if (data.includes('\r') || data.includes('\n')) {
+      // A running program may read Enter as its own input. The client can
+      // match that line against the prompt and report it as a command, so the
+      // Host ignores new reports until the shell has announced an idle prompt.
+      if (session.key !== '' && typeof command === 'string' && command.trim() !== ''
+        && this.activity.snapshotFor(session.key).phase !== 'running') {
+        this.activity.setRunning(session.key, session.id, command)
+      }
+      this.watchForeground(session)
+    }
     session.writes = session.writes
       .then(() => session.handle.write(data))
       .catch(() => undefined)
@@ -1278,6 +1355,7 @@ async function handleOpen(registry: PtyRegistry, req: any, res: any): Promise<vo
     pid: session.pid,
     cwd: session.cwd,
     shell: basename(session.shell),
+    activity: process.platform === 'win32' ? 'client' : 'shell',
     user,
     host: hostname(),
   })
@@ -1331,7 +1409,8 @@ function handleActivityStream(activity: ActivityTracker, req: any, res: any): vo
 async function handleInput(registry: PtyRegistry, req: any, res: any): Promise<void> {
   await mutateSession(registry, req, res, (session, body) => {
     if (typeof body.data !== 'string' || body.data === '') return { ok: true }
-    registry.write(session, body.data)
+    const command = typeof body.command === 'string' ? body.command : undefined
+    registry.write(session, body.data, command)
     return { ok: true }
   })
 }

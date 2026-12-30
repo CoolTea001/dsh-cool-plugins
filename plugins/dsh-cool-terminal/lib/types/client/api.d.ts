@@ -19,6 +19,8 @@ export interface OpenResult {
     readonly shell?: string;
     readonly user?: string;
     readonly host?: string;
+    /** Where this terminal's activity comes from: exact shell hooks or client reports. */
+    readonly activity?: 'shell' | 'client';
     readonly error?: string;
 }
 export interface ActionResult {
@@ -59,8 +61,14 @@ export declare function fetchContext(sessionId?: string): Promise<ContextResult>
  * the command a second time.
  */
 export declare function openTerminal(sessionId: string | undefined, workspaceId: string | undefined, cols: number, rows: number, consoleId: string, startup?: string): Promise<OpenResult>;
-/** Deliver keystrokes exactly as typed (no implicit newline conversion). */
-export declare function sendInput(terminalId: string, data: string): Promise<ActionResult>;
+/**
+ * Deliver keystrokes exactly as typed (no implicit newline conversion).
+ *
+ * `command` accompanies a submission on shells whose activity the Host cannot
+ * observe directly (Windows): it is the verified line the browser is sending,
+ * not a reconstruction from individual keystrokes.
+ */
+export declare function sendInput(terminalId: string, data: string, command?: string): Promise<ActionResult>;
 /** Resize a live terminal's PTY to the browser's current fitted grid. */
 export declare function resizeTerminal(terminalId: string, cols: number, rows: number): Promise<ActionResult>;
 /** Signal the terminal's foreground process group, e.g. `SIGINT` for Ctrl+C. */
