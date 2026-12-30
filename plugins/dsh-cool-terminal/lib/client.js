@@ -14509,11 +14509,18 @@ window.__ModuleLoader__.load({
 				startup
 			});
 		}
-		/** Deliver keystrokes exactly as typed (no implicit newline conversion). */
-		function sendInput(terminalId, data) {
+		/**
+		* Deliver keystrokes exactly as typed (no implicit newline conversion).
+		*
+		* `command` accompanies a submission on shells whose activity the Host cannot
+		* observe directly (Windows): it is the verified line the browser is sending,
+		* not a reconstruction from individual keystrokes.
+		*/
+		function sendInput(terminalId, data, command) {
 			return postJson("/input", {
 				terminalId,
-				data
+				data,
+				command
 			});
 		}
 		/** Resize a live terminal's PTY to the browser's current fitted grid. */
@@ -16607,11 +16614,23 @@ window.__ModuleLoader__.load({
 		* payload, and a failed write is not retried: the caller has no error path to
 		* surface it on, and a dead shell is reported by its own stream.
 		*/
-		function queueInput(runtime, payload) {
+		function queueInput(runtime, payload, command) {
 			const terminalId = runtime.terminalId;
 			if (terminalId === void 0) return;
 			if (runtime.foregroundKnown && SUBMITTED.test(payload)) runtime.foreground = false;
-			runtime.writes = runtime.writes.then(() => sendInput(terminalId, payload)).then(() => void 0).catch(() => void 0);
+			runtime.writes = runtime.writes.then(() => sendInput(terminalId, payload, command)).then(() => void 0).catch(() => void 0);
+		}
+		/**
+		* The command line a browser submission is about to send.
+		*
+		* Enter submits the already-verified screen line. A paste carrying line
+		* breaks starts with the pasted first line (and any text already typed before
+		* the caret); the remaining lines belong to subsequent prompts. Bracketed
+		* paste markers are framing, not command text.
+		*/
+		function submittedCommand(before, data) {
+			const command = `${before}${data.split("\x1B[200~").join("").split("\x1B[201~").join("").replace(/\r\n?/g, "\n").split("\n")[0]}`.trim();
+			return command === "" ? void 0 : command;
 		}
 		/**
 		* Build the View component and its teardown.
@@ -16776,15 +16795,17 @@ window.__ModuleLoader__.load({
 					shell: "",
 					history: createHistory(loadConsoleHistory(id)),
 					foreground: null,
-					foregroundKnown: false
+					foregroundKnown: false,
+					reportActivity: false
 				};
 				term.onData((data) => {
 					if (runtime.terminalId === void 0) return;
 					let out = data;
+					let reportCommand;
 					const context = viewContext;
 					const commands = context === void 0 ? [] : context.commands();
 					const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell);
-					if (context !== void 0 && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
+					if (context !== void 0 && (commands.length > 0 || clientHistory || runtime.reportActivity) && runtime.foreground !== false) {
 						const screen = readScreen(term);
 						if (screen !== null) {
 							const line = validateLine(runtime.completion.line, screen);
@@ -16826,9 +16847,10 @@ window.__ModuleLoader__.load({
 							context.publish(completionView(id, stepped.session, screen));
 							if (stepped.forward === null) return;
 							out = stepped.forward;
+							if (runtime.reportActivity && line.trusted && stepped.forward === data && (key.kind === "submit" || key.kind === "submit-lines")) reportCommand = submittedCommand(before, data);
 						}
 					}
-					queueInput(runtime, out);
+					queueInput(runtime, out, reportCommand);
 				});
 				return runtime;
 			}
@@ -16958,6 +16980,7 @@ window.__ModuleLoader__.load({
 					}
 					runtime.terminalId = result.terminalId;
 					if (typeof result.shell === "string") runtime.shell = result.shell;
+					runtime.reportActivity = result.activity === "client";
 					if (!secondary && (runtime.term.cols !== cols || runtime.term.rows !== rows)) scheduleResize(runtime);
 					setStatus(runtime, "live");
 					attachStream(runtime);
@@ -18307,7 +18330,7 @@ window.__ModuleLoader__.load({
 		* The browser half ships as one script, so the SVG is embedded at build time
 		* instead of resolving the package's `icon.svg` at runtime.
 		*/
-		const ICON_URL = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzQ1NV8zMykiPgo8cGF0aCBkPSJNMjUgOEMyNS43OTU2IDggMjYuNTU4NyA4LjMxNjA3IDI3LjEyMTMgOC44Nzg2OEMyNy42ODM5IDkuNDQxMjkgMjggMTAuMjA0NCAyOCAxMVYyNUMyOCAyNS43OTU2IDI3LjY4MzkgMjYuNTU4NyAyNy4xMjEzIDI3LjEyMTNDMjYuNTU4NyAyNy42ODM5IDI1Ljc5NTYgMjggMjUgMjhIMTFDMTAuMjA0NCAyOCA5LjQ0MTI5IDI3LjY4MzkgOC44Nzg2OCAyNy4xMjEzQzguMzE2MDcgMjYuNTU4NyA4IDI1Ljc5NTYgOCAyNVYxMUM4IDEwLjIwNDQgOC4zMTYwNyA5LjQ0MTI5IDguODc4NjggOC44Nzg2OEM5LjQ0MTI5IDguMzE2MDcgMTAuMjA0NCA4IDExIDhIMjVaTTE3IDE4QzE2LjczNDggMTggMTYuNDgwNCAxOC4xMDU0IDE2LjI5MjkgMTguMjkyOUMxNi4xMDU0IDE4LjQ4MDQgMTYgMTguNzM0OCAxNiAxOUMxNiAxOS4yNjUyIDE2LjEwNTQgMTkuNTE5NiAxNi4yOTI5IDE5LjcwNzFDMTYuNDgwNCAxOS44OTQ2IDE2LjczNDggMjAgMTcgMjBIMjFDMjEuMjY1MiAyMCAyMS41MTk2IDE5Ljg5NDYgMjEuNzA3MSAxOS43MDcxQzIxLjg5NDYgMTkuNTE5NiAyMiAxOS4yNjUyIDIyIDE5QzIyIDE4LjczNDggMjEuODk0NiAxOC40ODA0IDIxLjcwNzEgMTguMjkyOUMyMS41MTk2IDE4LjEwNTQgMjEuMjY1MiAxOCAyMSAxOEgxN1pNMTMuNzA3IDEyLjI5M0MxMy42MTQ4IDEyLjE5NzUgMTMuNTA0NCAxMi4xMjEzIDEzLjM4MjQgMTIuMDY4OUMxMy4yNjA0IDEyLjAxNjUgMTMuMTI5MiAxMS45ODg5IDEyLjk5NjQgMTEuOTg3N0MxMi44NjM2IDExLjk4NjYgMTIuNzMxOSAxMi4wMTE5IDEyLjYwOSAxMi4wNjIyQzEyLjQ4NjEgMTIuMTEyNSAxMi4zNzQ1IDEyLjE4NjcgMTIuMjgwNiAxMi4yODA2QzEyLjE4NjcgMTIuMzc0NSAxMi4xMTI1IDEyLjQ4NjEgMTIuMDYyMiAxMi42MDlDMTIuMDExOSAxMi43MzE5IDExLjk4NjYgMTIuODYzNiAxMS45ODc3IDEyLjk5NjRDMTEuOTg4OSAxMy4xMjkyIDEyLjAxNjUgMTMuMjYwNCAxMi4wNjg5IDEzLjM4MjRDMTIuMTIxMyAxMy41MDQ0IDEyLjE5NzUgMTMuNjE0OCAxMi4yOTMgMTMuNzA3TDEzLjU4NiAxNUwxMi4yOTMgMTYuMjkzQzEyLjE5NzUgMTYuMzg1MiAxMi4xMjEzIDE2LjQ5NTYgMTIuMDY4OSAxNi42MTc2QzEyLjAxNjUgMTYuNzM5NiAxMS45ODg5IDE2Ljg3MDggMTEuOTg3NyAxNy4wMDM2QzExLjk4NjYgMTcuMTM2NCAxMi4wMTE5IDE3LjI2ODEgMTIuMDYyMiAxNy4zOTFDMTIuMTEyNSAxNy41MTM4IDEyLjE4NjcgMTcuNjI1NSAxMi4yODA2IDE3LjcxOTRDMTIuMzc0NSAxNy44MTMzIDEyLjQ4NjEgMTcuODg3NSAxMi42MDkgMTcuOTM3OEMxMi43MzE5IDE3Ljk4ODEgMTIuODYzNiAxOC4wMTM0IDEyLjk5NjQgMTguMDEyMkMxMy4xMjkyIDE4LjAxMTEgMTMuMjYwNCAxNy45ODM1IDEzLjM4MjQgMTcuOTMxMUMxMy41MDQ0IDE3Ljg3ODcgMTMuNjE0OCAxNy44MDI1IDEzLjcwNyAxNy43MDdMMTUuNzA3IDE1LjcwN0MxNS44OTQ1IDE1LjUxOTUgMTUuOTk5OCAxNS4yNjUyIDE1Ljk5OTggMTVDMTUuOTk5OCAxNC43MzQ4IDE1Ljg5NDUgMTQuNDgwNSAxNS43MDcgMTQuMjkzTDEzLjcwNyAxMi4yOTNaIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzQ1NV8zMykiLz4KPC9nPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzQ1NV8zMyIgeDE9IjE4IiB5MT0iOCIgeDI9IjE4IiB5Mj0iMjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjEwMDk2MiIgc3RvcC1jb2xvcj0iIzhGRThFOCIvPgo8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iIzdEOEZGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3RDhGRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGNsaXBQYXRoIGlkPSJjbGlwMF80NTVfMzMiPgo8cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIGZpbGw9IndoaXRlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==";
+		const ICON_URL = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4NCjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMF80NTVfMzMpIj4NCjxwYXRoIGQ9Ik0yNSA4QzI1Ljc5NTYgOCAyNi41NTg3IDguMzE2MDcgMjcuMTIxMyA4Ljg3ODY4QzI3LjY4MzkgOS40NDEyOSAyOCAxMC4yMDQ0IDI4IDExVjI1QzI4IDI1Ljc5NTYgMjcuNjgzOSAyNi41NTg3IDI3LjEyMTMgMjcuMTIxM0MyNi41NTg3IDI3LjY4MzkgMjUuNzk1NiAyOCAyNSAyOEgxMUMxMC4yMDQ0IDI4IDkuNDQxMjkgMjcuNjgzOSA4Ljg3ODY4IDI3LjEyMTNDOC4zMTYwNyAyNi41NTg3IDggMjUuNzk1NiA4IDI1VjExQzggMTAuMjA0NCA4LjMxNjA3IDkuNDQxMjkgOC44Nzg2OCA4Ljg3ODY4QzkuNDQxMjkgOC4zMTYwNyAxMC4yMDQ0IDggMTEgOEgyNVpNMTcgMThDMTYuNzM0OCAxOCAxNi40ODA0IDE4LjEwNTQgMTYuMjkyOSAxOC4yOTI5QzE2LjEwNTQgMTguNDgwNCAxNiAxOC43MzQ4IDE2IDE5QzE2IDE5LjI2NTIgMTYuMTA1NCAxOS41MTk2IDE2LjI5MjkgMTkuNzA3MUMxNi40ODA0IDE5Ljg5NDYgMTYuNzM0OCAyMCAxNyAyMEgyMUMyMS4yNjUyIDIwIDIxLjUxOTYgMTkuODk0NiAyMS43MDcxIDE5LjcwNzFDMjEuODk0NiAxOS41MTk2IDIyIDE5LjI2NTIgMjIgMTlDMjIgMTguNzM0OCAyMS44OTQ2IDE4LjQ4MDQgMjEuNzA3MSAxOC4yOTI5QzIxLjUxOTYgMTguMTA1NCAyMS4yNjUyIDE4IDIxIDE4SDE3Wk0xMy43MDcgMTIuMjkzQzEzLjYxNDggMTIuMTk3NSAxMy41MDQ0IDEyLjEyMTMgMTMuMzgyNCAxMi4wNjg5QzEzLjI2MDQgMTIuMDE2NSAxMy4xMjkyIDExLjk4ODkgMTIuOTk2NCAxMS45ODc3QzEyLjg2MzYgMTEuOTg2NiAxMi43MzE5IDEyLjAxMTkgMTIuNjA5IDEyLjA2MjJDMTIuNDg2MSAxMi4xMTI1IDEyLjM3NDUgMTIuMTg2NyAxMi4yODA2IDEyLjI4MDZDMTIuMTg2NyAxMi4zNzQ1IDEyLjExMjUgMTIuNDg2MSAxMi4wNjIyIDEyLjYwOUMxMi4wMTE5IDEyLjczMTkgMTEuOTg2NiAxMi44NjM2IDExLjk4NzcgMTIuOTk2NEMxMS45ODg5IDEzLjEyOTIgMTIuMDE2NSAxMy4yNjA0IDEyLjA2ODkgMTMuMzgyNEMxMi4xMjEzIDEzLjUwNDQgMTIuMTk3NSAxMy42MTQ4IDEyLjI5MyAxMy43MDdMMTMuNTg2IDE1TDEyLjI5MyAxNi4yOTNDMTIuMTk3NSAxNi4zODUyIDEyLjEyMTMgMTYuNDk1NiAxMi4wNjg5IDE2LjYxNzZDMTIuMDE2NSAxNi43Mzk2IDExLjk4ODkgMTYuODcwOCAxMS45ODc3IDE3LjAwMzZDMTEuOTg2NiAxNy4xMzY0IDEyLjAxMTkgMTcuMjY4MSAxMi4wNjIyIDE3LjM5MUMxMi4xMTI1IDE3LjUxMzggMTIuMTg2NyAxNy42MjU1IDEyLjI4MDYgMTcuNzE5NEMxMi4zNzQ1IDE3LjgxMzMgMTIuNDg2MSAxNy44ODc1IDEyLjYwOSAxNy45Mzc4QzEyLjczMTkgMTcuOTg4MSAxMi44NjM2IDE4LjAxMzQgMTIuOTk2NCAxOC4wMTIyQzEzLjEyOTIgMTguMDExMSAxMy4yNjA0IDE3Ljk4MzUgMTMuMzgyNCAxNy45MzExQzEzLjUwNDQgMTcuODc4NyAxMy42MTQ4IDE3LjgwMjUgMTMuNzA3IDE3LjcwN0wxNS43MDcgMTUuNzA3QzE1Ljg5NDUgMTUuNTE5NSAxNS45OTk4IDE1LjI2NTIgMTUuOTk5OCAxNUMxNS45OTk4IDE0LjczNDggMTUuODk0NSAxNC40ODA1IDE1LjcwNyAxNC4yOTNMMTMuNzA3IDEyLjI5M1oiIGZpbGwtcnVsZT0iZXZlbm9kZCIgY2xpcC1ydWxlPSJldmVub2RkIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfNDU1XzMzKSIvPg0KPC9nPg0KPGRlZnM+DQo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfNDU1XzMzIiB4MT0iMTgiIHkxPSI4IiB4Mj0iMTgiIHkyPSIyOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPg0KPHN0b3Agb2Zmc2V0PSIwLjEwMDk2MiIgc3RvcC1jb2xvcj0iIzhGRThFOCIvPg0KPHN0b3Agb2Zmc2V0PSIwLjUiIHN0b3AtY29sb3I9IiM3RDhGRkYiLz4NCjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzdEOEZGRiIvPg0KPC9saW5lYXJHcmFkaWVudD4NCjxjbGlwUGF0aCBpZD0iY2xpcDBfNDU1XzMzIj4NCjxyZWN0IHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgZmlsbD0id2hpdGUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYgNikiLz4NCjwvY2xpcFBhdGg+DQo8L2RlZnM+DQo8L3N2Zz4NCg==";
 		/**
 		* Render the terminal plugin's original gradient artwork.
 		* @param props - canvas size and layout class supplied by the guide.

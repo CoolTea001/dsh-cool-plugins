@@ -187,6 +187,12 @@ interface Runtime {
    * completion behaves exactly as it did before any of this existed.
    */
   foregroundKnown: boolean
+  /**
+   * Whether submissions should carry their verified command text for the
+   * Host's Windows activity tracking. Set from `/open`; false for Hosts that
+   * read exact shell markers themselves.
+   */
+  reportActivity: boolean
 }
 
 /**
@@ -577,7 +583,7 @@ function describeReason(reason: string, t: Translate): string {
  * payload, and a failed write is not retried: the caller has no error path to
  * surface it on, and a dead shell is reported by its own stream.
  */
-function queueInput(runtime: Runtime, payload: string): void {
+function queueInput(runtime: Runtime, payload: string, command?: string): void {
   const terminalId = runtime.terminalId
   if (terminalId === undefined) return
   // A payload carrying a line break submits what precedes it, so from here
@@ -593,9 +599,26 @@ function queueInput(runtime: Runtime, payload: string): void {
   // never suppressed anything (see `Runtime.foregroundKnown`).
   if (runtime.foregroundKnown && SUBMITTED.test(payload)) runtime.foreground = false
   runtime.writes = runtime.writes
-    .then(() => sendInput(terminalId, payload))
+    .then(() => sendInput(terminalId, payload, command))
     .then(() => undefined)
     .catch(() => undefined)
+}
+
+/**
+ * The command line a browser submission is about to send.
+ *
+ * Enter submits the already-verified screen line. A paste carrying line
+ * breaks starts with the pasted first line (and any text already typed before
+ * the caret); the remaining lines belong to subsequent prompts. Bracketed
+ * paste markers are framing, not command text.
+ */
+function submittedCommand(before: string, data: string): string | undefined {
+  const unwrapped = data
+    .split('\x1b[200~').join('')
+    .split('\x1b[201~').join('')
+  const firstLine = unwrapped.replace(/\r\n?/g, '\n').split('\n')[0]
+  const command = `${before}${firstLine}`.trim()
+  return command === '' ? undefined : command
 }
 
 /** The result of {@link createTerminalView}. */
@@ -808,6 +831,7 @@ export function createTerminalView(
       history: createHistory(loadConsoleHistory(id)),
       foreground: null,
       foregroundKnown: false,
+      reportActivity: false,
     }
     // Every keystroke, including control characters such as Ctrl+C, goes to the
     // PTY verbatim; the shell echoes it, which is what puts the cursor inline
@@ -819,6 +843,7 @@ export function createTerminalView(
       const terminalId = runtime.terminalId
       if (terminalId === undefined) return
       let out = data
+      let reportCommand: string | undefined
       // Completion only runs while there is something to suggest from, and
       // cmd history only for that shell on Windows: with neither active the
       // keystroke path stays exactly as it was — no buffer reads, no
@@ -840,7 +865,8 @@ export function createTerminalView(
       const context = viewContext
       const commands = context === undefined ? [] : context.commands()
       const clientHistory = usesClientHistory(IS_WINDOWS, runtime.shell)
-      if (context !== undefined && (commands.length > 0 || clientHistory) && runtime.foreground !== false) {
+      if (context !== undefined && (commands.length > 0 || clientHistory || runtime.reportActivity)
+        && runtime.foreground !== false) {
         const screen = readScreen(term)
         if (screen !== null) {
           const line = validateLine(runtime.completion.line, screen)
@@ -888,10 +914,14 @@ export function createTerminalView(
           context.publish(completionView(id, stepped.session, screen))
           if (stepped.forward === null) return
           out = stepped.forward
+          if (runtime.reportActivity && line.trusted && stepped.forward === data
+            && (key.kind === 'submit' || key.kind === 'submit-lines')) {
+            reportCommand = submittedCommand(before, data)
+          }
         }
       }
       // A submitted line closes the completion gate; see `queueInput`.
-      queueInput(runtime, out)
+      queueInput(runtime, out, reportCommand)
     })
     return runtime
   }
@@ -1075,6 +1105,7 @@ export function createTerminalView(
       }
       runtime.terminalId = result.terminalId
       if (typeof result.shell === 'string') runtime.shell = result.shell
+      runtime.reportActivity = result.activity === 'client'
       if (!secondary && (runtime.term.cols !== cols || runtime.term.rows !== rows)) scheduleResize(runtime)
       setStatus(runtime, 'live')
       attachStream(runtime)

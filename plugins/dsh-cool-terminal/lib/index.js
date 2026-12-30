@@ -528,6 +528,34 @@ const BASH_HISTORY_FLUSH = "history -a";
 * prompt. The Host removes it from the byte stream before forwarding output.
 */
 const BASH_ACTIVITY_MARK = "printf '\\033]1337;DSHCT;idle\\a'";
+/**
+* The same prompt marker for Windows cmd.exe, written in PROMPT's `$E` syntax.
+*
+* cmd has no prompt hook, but it expands PROMPT on every prompt; appending
+* this after the visible prompt therefore reports the return of the shell
+* without changing what the user sees. The ST terminator avoids relying on a
+* control character cmd cannot spell directly.
+*/
+const CMD_ACTIVITY_MARK = "$E]1337;DSHCT;idle$E\\";
+/**
+* Install the activity marker around PowerShell's own prompt function.
+*
+* PowerShell reads its prompt from a function, not an environment variable,
+* so the wrapper is supplied as an encoded startup command after the user's
+* profile has loaded. Capturing and returning the original prompt preserves
+* its text, colours, and side effects; the marker is emitted even when that
+* prompt throws. `-EncodedCommand` keeps the script out of the shell's
+* command-line quoting rules.
+*/
+const PWSH_ACTIVITY_SETUP = [
+	"$global:__dsh_ct_prompt = $function:prompt",
+	"function global:prompt {",
+	"  try { $__dsh_ct_rendered = & $global:__dsh_ct_prompt }",
+	"  finally { [Console]::Write([char]27 + ']1337;DSHCT;idle' + [char]7) }",
+	"  $__dsh_ct_rendered",
+	"}"
+].join("\n");
+const PWSH_ACTIVITY_SETUP_ENCODED = Buffer.from(PWSH_ACTIVITY_SETUP, "utf16le").toString("base64");
 function messageOf(error) {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -694,9 +722,38 @@ function resolveShell() {
 	if (process.platform === "win32") return process.env.COMSPEC ?? "cmd.exe";
 	return "/bin/sh";
 }
+/** A shell's executable name without its Windows extension. */
+function shellName(shell) {
+	return basename(shell.replace(/\\/g, "/")).toLowerCase().replace(/\.(?:exe|com)$/, "");
+}
+/** True for the two PowerShell executables Windows can start. */
+function isPowerShell(shell) {
+	const name = shellName(shell);
+	return name === "powershell" || name === "pwsh";
+}
 /** Interactive argv for the resolved shell. */
 function shellArgv(shell) {
-	return process.platform === "win32" ? [shell] : [shell, "-i"];
+	if (process.platform !== "win32") return [shell, "-i"];
+	if (isPowerShell(shell)) return [
+		shell,
+		"-NoExit",
+		"-EncodedCommand",
+		PWSH_ACTIVITY_SETUP_ENCODED
+	];
+	return [shell];
+}
+/**
+* Environment that lets Windows cmd.exe report its prompt.
+*
+* cmd's own PROMPT is kept, including a user-configured one; the invisible
+* marker is appended after it. Other shells are unaffected; a Windows shell
+* without a prompt integration still runs, but only its submitting client can
+* supply running-state reports.
+*/
+function activityEnv(shell) {
+	if (shellName(shell) !== "cmd") return {};
+	const ambient = typeof process.env.PROMPT === "string" && process.env.PROMPT !== "" ? process.env.PROMPT : "$P$G";
+	return { PROMPT: ambient.includes("]1337;DSHCT;") ? ambient : `${ambient}${CMD_ACTIVITY_MARK}` };
 }
 /** Single-quote a value for embedding in a generated zsh startup file. */
 function zshQuote(value) {
@@ -864,8 +921,8 @@ function resolveTerminfoName() {
 * The file outlives the shell: reopening the same console (even after a DSH
 * restart) reloads the commands it ran before.
 *
-* Both shells are also told to flush as they go, because DSH never lets a shell
-* exit cleanly — a restart kills it.
+* zsh and bash are also told to flush as they go, because DSH never lets a
+* shell exit cleanly — a restart kills it.
 *
 * @param shell - the resolved shell path.
 * @param consoleId - the browser-side console id, the history's identity.
@@ -873,6 +930,8 @@ function resolveTerminfoName() {
 */
 function historyEnv(shell, consoleId) {
 	if (consoleId === "") return {};
+	const name = shellName(shell);
+	if (name !== "zsh" && name !== "bash") return {};
 	const file = historyFilePath(consoleId);
 	try {
 		mkdirSync(HISTORY_DIR, { recursive: true });
@@ -880,7 +939,7 @@ function historyEnv(shell, consoleId) {
 		return {};
 	}
 	const env = { HISTFILE: file };
-	if (basename(shell) === "zsh") {
+	if (name === "zsh") {
 		const shim = ensureZshShim(process.env.ZDOTDIR ?? homedir());
 		if (shim === void 0) return env;
 		env.ZDOTDIR = shim;
@@ -893,7 +952,7 @@ function historyEnv(shell, consoleId) {
 	env.PROMPT_COMMAND = [
 		...ambientPrompt === void 0 || ambientPrompt === "" ? [] : [ambientPrompt],
 		BASH_HISTORY_FLUSH,
-		...basename(shell) === "bash" ? [BASH_ACTIVITY_MARK] : []
+		BASH_ACTIVITY_MARK
 	].join("; ");
 	return env;
 }
@@ -976,7 +1035,7 @@ var PtyRegistry = class {
 			this.activity.setRunning(session.key, session.id, marker.command);
 			return;
 		}
-		if (!session.exactActivity) {
+		if (!session.exactActivity && shellName(session.shell) === "bash") {
 			const last = readLastHistoryCommand(session.key);
 			if (last !== void 0) this.activity.setLastCommand(session.key, last);
 		}
@@ -1164,6 +1223,7 @@ var PtyRegistry = class {
 			FORCE_COLOR: "3"
 		};
 		env.NO_COLOR = void 0;
+		Object.assign(env, activityEnv(shell));
 		Object.assign(env, historyEnv(shell, key));
 		let handle;
 		try {
@@ -1235,7 +1295,7 @@ var PtyRegistry = class {
 	runStartup(session, command) {
 		const startup = new StartupCommand(session.handle.output, `${command}\r`, (input) => {
 			session.startup = void 0;
-			this.write(session, input);
+			this.write(session, input, command);
 		});
 		session.startup = startup;
 		startup.start();
@@ -1308,11 +1368,16 @@ var PtyRegistry = class {
 	*
 	* A payload carrying a line break is a submission: whatever it starts may
 	* take the terminal's foreground away from the shell, so a watch starts with
-	* it (every other keystroke can only be the shell editing its own line).
+	* it (every other keystroke can only be the shell editing its own line). On
+	* Windows the submitting client also supplies the verified command text,
+	* because the foreground group there is always the shell itself.
 	*/
-	write(session, data) {
+	write(session, data, command) {
 		if (session.exited !== null) return;
-		if (data.includes("\r") || data.includes("\n")) this.watchForeground(session);
+		if (data.includes("\r") || data.includes("\n")) {
+			if (session.key !== "" && typeof command === "string" && command.trim() !== "" && this.activity.snapshotFor(session.key).phase !== "running") this.activity.setRunning(session.key, session.id, command);
+			this.watchForeground(session);
+		}
 		session.writes = session.writes.then(() => session.handle.write(data)).catch(() => void 0);
 	}
 	/**
@@ -1443,6 +1508,7 @@ async function handleOpen(registry, req, res) {
 		pid: session.pid,
 		cwd: session.cwd,
 		shell: basename(session.shell),
+		activity: process.platform === "win32" ? "client" : "shell",
 		user,
 		host: hostname()
 	});
@@ -1494,7 +1560,8 @@ function handleActivityStream(activity, req, res) {
 async function handleInput(registry, req, res) {
 	await mutateSession(registry, req, res, (session, body) => {
 		if (typeof body.data !== "string" || body.data === "") return { ok: true };
-		registry.write(session, body.data);
+		const command = typeof body.command === "string" ? body.command : void 0;
+		registry.write(session, body.data, command);
 		return { ok: true };
 	});
 }
