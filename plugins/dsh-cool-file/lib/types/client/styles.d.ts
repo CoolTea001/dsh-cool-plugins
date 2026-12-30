@@ -4,14 +4,11 @@
  * Four jobs live here.
  *
  * 1. The Conversation shell keeps its composer seat mounted for every View, so
- *    the Files page removes it. The handle the View root declares —
- *    `data-conversation-composer-overlay` — is the shell's own opt-in and drops
- *    the transcript width handles; the seat itself is hidden by this rule and by
- *    the mounted View (`chrome.ts`), so the seat is gone on every frame the
- *    shell paints, not only after the mount effect has run. The selector is
- *    scoped by this plugin's own root class, which exists only while the Files
- *    tab is mounted: Chat, Trajectory, Terminal and Git keep their composer
- *    untouched, and the rule disappears with the View.
+ *    the Files page removes it. The seat is hidden by this rule and by the
+ *    mounted View (`files.tsx`), so it is gone on every frame the shell paints,
+ *    not only after the mount effect has run. The selector is scoped by this
+ *    plugin's own root class, which exists only while the Files tab is mounted,
+ *    so the other tabs keep their composer untouched.
  *
  * 2. The page itself: a sidebar drawing the workspace as one expandable tree
  *    beside an absorbing preview pane. Every color is a `--dsw-*` theme token, so

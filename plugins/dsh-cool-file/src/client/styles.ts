@@ -4,14 +4,11 @@
  * Four jobs live here.
  *
  * 1. The Conversation shell keeps its composer seat mounted for every View, so
- *    the Files page removes it. The handle the View root declares —
- *    `data-conversation-composer-overlay` — is the shell's own opt-in and drops
- *    the transcript width handles; the seat itself is hidden by this rule and by
- *    the mounted View (`chrome.ts`), so the seat is gone on every frame the
- *    shell paints, not only after the mount effect has run. The selector is
- *    scoped by this plugin's own root class, which exists only while the Files
- *    tab is mounted: Chat, Trajectory, Terminal and Git keep their composer
- *    untouched, and the rule disappears with the View.
+ *    the Files page removes it. The seat is hidden by this rule and by the
+ *    mounted View (`files.tsx`), so it is gone on every frame the shell paints,
+ *    not only after the mount effect has run. The selector is scoped by this
+ *    plugin's own root class, which exists only while the Files tab is mounted,
+ *    so the other tabs keep their composer untouched.
  *
  * 2. The page itself: a sidebar drawing the workspace as one expandable tree
  *    beside an absorbing preview pane. Every color is a `--dsw-*` theme token, so
@@ -58,12 +55,16 @@ const FILES_CSS = [
   // 2. Page layout.
   //
   // The sidebar is a column fixed to the width the reader dragged it to, so the
-  // preview keeps every remaining pixel and its own scroll position; an explicit
-  // `min-height:0` at every level is what lets the two scrolling lists shrink
-  // instead of stretching the page, and `flex:1 1 auto` beside the View's inline
-  // `height:100%` keeps the page full-height whichever way the shell's wrapper
-  // hands the body over.
-  `.${FILES_ROOT_CLASS}{--dsh-cf-measure:900px;display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
+  // preview keeps every remaining pixel and its own scroll position. Inside the
+  // Conversation tab the shell sizes the active View's area to its content
+  // (`.viewArea` is `flex:1 0 auto`), so `height:100%` resolves to `auto` and a
+  // long tree or source scrolls the whole page, sidebar included. The shell
+  // publishes the visible scrollport height as
+  // `--dsh-conversation-viewport-height`; pinning the root to it keeps the page
+  // one viewport tall and leaves scrolling to the panes. The fallback covers the
+  // standalone main panel, which has no Conversation scrollport around it. The
+  // rank keeps the page above the Conversation's width handles.
+  `.${FILES_ROOT_CLASS}{--dsh-cf-measure:900px;z-index:1;display:flex;flex:1 1 auto;flex-direction:row;box-sizing:border-box;width:100%;height:var(--dsh-conversation-viewport-height,100%);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family,sans-serif);font-size:12.5px;line-height:1.5}`,
   `.${FILES_ROOT_CLASS} *{box-sizing:border-box}`,
   // The width is the drag's to set: one custom property the page publishes on
   // its root (see `layout.ts`), with the panel's own bounds as the rule's

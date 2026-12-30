@@ -51,7 +51,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactElement,
 } from 'react'
 import { IconFile, IconFolder, IconFolderOpened, IconSearch, IconX } from '@dsh-cool/icons'
@@ -102,12 +101,6 @@ type SearchState =
     readonly truncated: boolean
     readonly incomplete: boolean
   }
-
-/** The root is the whole conversation body, sized the way the shell hands it over. */
-const PAGE: CSSProperties = {
-  height: '100%',
-  width: '100%',
-}
 
 /**
  * How strong the panels' scrollbar is.
@@ -2300,14 +2293,9 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
       ref={page}
       className={FILES_ROOT_CLASS}
       data-dsh-cool-file="view"
-      // The shell's full-bleed opt-in, the hook the trajectory and terminal
-      // views declare: the shell then drops the transcript width handles and
-      // gives this View the whole conversation body.
-      data-conversation-composer-overlay=""
       // No `data-resizing` here: the shared panel sets that attribute on this
       // very element for the length of a drag, so the page's cursor and its
       // selection lock follow the gesture without this View re-rendering.
-      style={PAGE}
     >
       {notice === null ? null : (
         <Toast
