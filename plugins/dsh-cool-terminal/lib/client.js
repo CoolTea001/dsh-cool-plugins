@@ -14591,11 +14591,11 @@ window.__ModuleLoader__.load({
 		// src/client/commands.ts
 		/** Monotone counter; combined with the clock so ids stay unique across resets. */
 		let sequence$1 = 0;
-		const STORAGE_KEY$1 = "dsh-cool-terminal.commands.v1";
+		const STORAGE_KEY$2 = "dsh-cool-terminal.commands.v1";
 		/** Read the saved commands. Malformed entries are dropped, not fatal. */
 		function loadCommands() {
 			try {
-				const raw = window.localStorage.getItem(STORAGE_KEY$1);
+				const raw = window.localStorage.getItem(STORAGE_KEY$2);
 				if (raw === null) return [];
 				const parsed = JSON.parse(raw);
 				if (!Array.isArray(parsed)) return [];
@@ -14615,7 +14615,7 @@ window.__ModuleLoader__.load({
 		*/
 		function saveCommands(commands) {
 			try {
-				window.localStorage.setItem(STORAGE_KEY$1, JSON.stringify([...commands]));
+				window.localStorage.setItem(STORAGE_KEY$2, JSON.stringify([...commands]));
 			} catch {}
 		}
 		/**
@@ -14737,7 +14737,7 @@ window.__ModuleLoader__.load({
 		* package renders: this component is controlled — it renders what it is handed
 		* and reports changes upward.
 		*/
-		const h$3 = react.createElement;
+		const h$4 = react.createElement;
 		/** How long the copy toast stays before fading (shorter than the default 3s). */
 		const COPIED_MS = 1500;
 		/**
@@ -14759,12 +14759,12 @@ window.__ModuleLoader__.load({
 		*/
 		function CommandRow(props) {
 			const { command, t, insertable, onInsert, onEdit, onCopy, onRemove } = props;
-			const action = (key, label, danger, onClick, icon) => h$3(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
+			const action = (key, label, danger, onClick, icon) => h$4(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
 				key,
 				label,
 				side: "top",
 				portal: true,
-				children: h$3("button", {
+				children: h$4("button", {
 					type: "button",
 					className: `dsh-ct-icon dsh-ct-cmd-icon${danger ? " dsh-ct-cmd-danger" : ""}`,
 					"aria-label": label,
@@ -14774,29 +14774,29 @@ window.__ModuleLoader__.load({
 					}
 				}, icon)
 			});
-			return h$3("div", {
+			return h$4("div", {
 				key: command.id,
 				className: "dsh-ct-cmd-row",
 				title: insertable ? t("commands.insertHint") : t("commands.noActiveTerminal"),
 				onClick: () => {
 					onInsert(command.body);
 				}
-			}, h$3("div", {
+			}, h$4("div", {
 				key: "main",
 				className: "dsh-ct-cmd-main"
-			}, h$3("span", {
+			}, h$4("span", {
 				key: "body",
 				className: "dsh-ct-cmd-body"
-			}, command.body), command.description === "" ? h$3("span", {
+			}, command.body), command.description === "" ? h$4("span", {
 				key: "desc",
 				className: "dsh-ct-cmd-desc dsh-ct-cmd-desc-none"
-			}, t("commands.noDescription")) : h$3("span", {
+			}, t("commands.noDescription")) : h$4("span", {
 				key: "desc",
 				className: "dsh-ct-cmd-desc"
-			}, command.description)), h$3("div", {
+			}, command.description)), h$4("div", {
 				key: "actions",
 				className: "dsh-ct-cmd-actions"
-			}, action("edit", t("commands.edit"), false, () => onEdit(command), h$3(IconEdit, { key: "edit" })), action("copy", t("commands.copy"), false, () => onCopy(), h$3(IconCopy, { key: "copy" })), action("remove", t("commands.remove"), true, () => onRemove(command.id), h$3(IconTrash, { key: "remove" }))));
+			}, action("edit", t("commands.edit"), false, () => onEdit(command), h$4(IconEdit, { key: "edit" })), action("copy", t("commands.copy"), false, () => onCopy(), h$4(IconCopy, { key: "copy" })), action("remove", t("commands.remove"), true, () => onRemove(command.id), h$4(IconTrash, { key: "remove" }))));
 		}
 		/** The inline add/edit form: two inputs plus a right-aligned cancel / save row. */
 		function CommandForm(props) {
@@ -14805,7 +14805,7 @@ window.__ModuleLoader__.load({
 			const commit = () => {
 				if (canSave) onSave();
 			};
-			return h$3("div", { className: "dsh-ct-cmd-edit" }, h$3(Input, {
+			return h$4("div", { className: "dsh-ct-cmd-edit" }, h$4(Input, {
 				className: "dsh-ct-cmd-input",
 				value: editing.body,
 				placeholder: t("commands.bodyPlaceholder"),
@@ -14820,7 +14820,7 @@ window.__ModuleLoader__.load({
 				onKeyDown: (event) => {
 					if (event.key === "Enter") commit();
 				}
-			}), h$3(Input, {
+			}), h$4(Input, {
 				className: "dsh-ct-cmd-input",
 				value: editing.description,
 				placeholder: t("commands.descriptionPlaceholder"),
@@ -14831,14 +14831,14 @@ window.__ModuleLoader__.load({
 						description: event.target.value
 					});
 				}
-			}), h$3("div", {
+			}), h$4("div", {
 				key: "actions",
 				className: "dsh-ct-cmd-edit-actions"
-			}, h$3(_deepseek_ai_dsh_client_ui_primitives.Button, {
+			}, h$4(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				key: "cancel",
 				variant: "outline",
 				onClick: onCancel
-			}, t("commands.cancel")), h$3(_deepseek_ai_dsh_client_ui_primitives.Button, {
+			}, t("commands.cancel")), h$4(_deepseek_ai_dsh_client_ui_primitives.Button, {
 				key: "save",
 				variant: "primary",
 				disabled: !canSave,
@@ -14886,7 +14886,7 @@ window.__ModuleLoader__.load({
 			const renderList = () => {
 				/** The inline form in either of its slots: replacing a row, or the add
 				*  card at the top of the list. The two sites differ only in the key. */
-				const renderForm = (editing, key) => h$3(CommandForm, {
+				const renderForm = (editing, key) => h$4(CommandForm, {
 					key,
 					editing,
 					t,
@@ -14896,7 +14896,7 @@ window.__ModuleLoader__.load({
 				});
 				const rows = visible.map((command) => {
 					if (editing !== null && editing.id === command.id) return renderForm(editing, `edit-${command.id}`);
-					return h$3(CommandRow, {
+					return h$4(CommandRow, {
 						key: command.id,
 						command,
 						t,
@@ -14915,11 +14915,11 @@ window.__ModuleLoader__.load({
 				});
 				const adding = editing !== null && editing.id === null;
 				if (adding) rows.unshift(renderForm(editing, "add-form"));
-				if (!adding && rows.length === 0) return h$3("div", {
+				if (!adding && rows.length === 0) return h$4("div", {
 					key: "empty",
 					className: "dsh-ct-cmd-empty"
 				}, commands.length === 0 ? t("commands.empty") : t("commands.noMatch"));
-				return h$3(PanelShadow, {
+				return h$4(PanelShadow, {
 					key: "scroll",
 					className: "dsh-ct-cmd-list",
 					axis: "y",
@@ -14928,7 +14928,7 @@ window.__ModuleLoader__.load({
 					barOpacity: COMMAND_BAR_OPACITY
 				}, rows);
 			};
-			return h$3(react.Fragment, null, h$3(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+			return h$4(react.Fragment, null, h$4(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 				open,
 				onClose,
 				title: t("commands.title"),
@@ -14942,27 +14942,27 @@ window.__ModuleLoader__.load({
 						setEditing(null);
 					}
 				},
-				children: [h$3("div", {
+				children: [h$4("div", {
 					key: "toolbar",
 					className: "dsh-ct-cmd-toolbar"
-				}, h$3(Input, {
+				}, h$4(Input, {
 					key: "search",
 					className: "dsh-ct-cmd-search",
 					value: query,
 					placeholder: t("commands.search"),
 					"aria-label": t("commands.searchLabel"),
 					onChange: (event) => setQuery(event.target.value)
-				}), h$3(_deepseek_ai_dsh_client_ui_primitives.Button, {
+				}), h$4(_deepseek_ai_dsh_client_ui_primitives.Button, {
 					key: "add",
 					variant: "primary",
-					icon: h$3(IconPlus, { key: "plus" }),
+					icon: h$4(IconPlus, { key: "plus" }),
 					onClick: () => setEditing({
 						id: null,
 						body: "",
 						description: ""
 					})
 				}, t("commands.add"))), renderList()]
-			}), toast === null ? null : h$3(_deepseek_ai_dsh_client_ui_primitives.Toast, {
+			}), toast === null ? null : h$4(_deepseek_ai_dsh_client_ui_primitives.Toast, {
 				key: toast.stamp,
 				text: toast.text,
 				tone: "success",
@@ -15030,7 +15030,7 @@ window.__ModuleLoader__.load({
 		* opening. Keeping it here means typing a command re-renders only the dialog —
 		* not the sidebar, the consoles, and every xterm they hold.
 		*/
-		const h$2 = react.createElement;
+		const h$3 = react.createElement;
 		/**
 		* Render the Command autostart dialog.
 		* @param props - saved values, copy, and the close/save commands.
@@ -15043,29 +15043,29 @@ window.__ModuleLoader__.load({
 			const commit = () => {
 				onSave(command, autoRun);
 			};
-			return h$2(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+			return h$3(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 				open: true,
 				onClose,
 				title: t("terminal.startup"),
 				closeLabel: t("terminal.close"),
 				description: t("terminal.startupDescription"),
 				className: "dsh-ct-startup-dialog",
-				footer: h$2(react.Fragment, null, h$2(_deepseek_ai_dsh_client_ui_primitives.Button, {
+				footer: h$3(react.Fragment, null, h$3(_deepseek_ai_dsh_client_ui_primitives.Button, {
 					key: "cancel",
 					variant: "outline",
 					onClick: onClose
-				}, t("terminal.cancel")), h$2(_deepseek_ai_dsh_client_ui_primitives.Button, {
+				}, t("terminal.cancel")), h$3(_deepseek_ai_dsh_client_ui_primitives.Button, {
 					key: "save",
 					variant: "primary",
 					onClick: commit
 				}, t("terminal.save")))
-			}, h$2("div", {
+			}, h$3("div", {
 				key: "command",
 				className: "dsh-ct-startup-field"
-			}, h$2("span", {
+			}, h$3("span", {
 				key: "label",
 				className: "dsh-ct-startup-label"
-			}, t("terminal.startupCommand")), h$2(Input, {
+			}, t("terminal.startupCommand")), h$3(Input, {
 				key: "input",
 				className: "dsh-ct-startup-input",
 				value: command,
@@ -15077,13 +15077,13 @@ window.__ModuleLoader__.load({
 				onKeyDown: (event) => {
 					if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
 				}
-			})), h$2("div", {
+			})), h$3("div", {
 				key: "auto",
 				className: "dsh-ct-startup-auto"
-			}, h$2("span", {
+			}, h$3("span", {
 				key: "label",
 				className: "dsh-ct-startup-label"
-			}, t("terminal.startupAutoRun")), h$2(_deepseek_ai_dsh_client_ui_primitives.Switch, {
+			}, t("terminal.startupAutoRun")), h$3(_deepseek_ai_dsh_client_ui_primitives.Switch, {
 				key: "switch",
 				checked: autoRun,
 				label: t("terminal.startupAutoRun"),
@@ -15225,9 +15225,9 @@ window.__ModuleLoader__.load({
 		* The bar is the top seam of the terminal sidebar, above the scrolling
 		* workspace list. Its menu holds the column's workspace-level actions —
 		* creating a console (`New terminal`, with a workspace chooser as its second
-		* level) and which workspaces the list shows. The common-commands dialog keeps
-		* its own footer button at the bottom of the column, so the list owns the
-		* whole space between the two.
+		* level), which workspaces the list shows, and the link to this plugin's
+		* settings page. The common-commands dialog keeps its own footer button at the
+		* bottom of the column, so the list owns the whole space between the two.
 		*
 		* The menu itself is the shell's `Menu`: it owns the anchored card, the child
 		* card, the keyboard walk, Escape, and focus return, so this file only decides
@@ -15237,7 +15237,7 @@ window.__ModuleLoader__.load({
 		* The workspace filter is the only switch, so its row is the sole entry in
 		* `selectedIds` when it is in force.
 		*/
-		const h$1 = react.createElement;
+		const h$2 = react.createElement;
 		/** Menu id prefix for the "New terminal" child rows, so a workspace id can never collide with a sibling entry. */
 		const NEW_PREFIX = "new:";
 		/**
@@ -15247,7 +15247,7 @@ window.__ModuleLoader__.load({
 		* @returns the header element with its More menu.
 		*/
 		function SidebarHeader(props) {
-			const { t, groups, showAll, onShowAll, onNewTerminal } = props;
+			const { t, groups, showAll, onShowAll, onNewTerminal, showPluginSettings, onOpenPluginSettings } = props;
 			const [open, setOpen] = react.useState(false);
 			/** The trigger, named as the portaled card's CSS anchor. */
 			const anchor = react.useRef(null);
@@ -15270,13 +15270,20 @@ window.__ModuleLoader__.load({
 					label: t("sidebar.filter.all")
 				}
 			];
-			return h$1("div", { className: "dsh-ct-side-head" }, h$1("span", {
+			if (showPluginSettings) items.push({
+				type: "separator",
+				id: "before-settings"
+			}, {
+				id: "settings",
+				label: t("sidebar.menu.settings")
+			});
+			return h$2("div", { className: "dsh-ct-side-head" }, h$2("span", {
 				key: "title",
 				className: "dsh-ct-side-title"
-			}, t("sidebar.header")), h$1("span", {
+			}, t("sidebar.header")), h$2("span", {
 				key: "menu",
 				className: "dsh-ct-side-more"
-			}, h$1(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+			}, h$2(_deepseek_ai_dsh_client_ui_primitives.Menu, {
 				open,
 				items,
 				portal: true,
@@ -15288,9 +15295,10 @@ window.__ModuleLoader__.load({
 					setOpen(false);
 					if (id.startsWith(NEW_PREFIX)) onNewTerminal(id.slice(4));
 					else if (id === "show-all") onShowAll(!showAll);
+					else if (id === "settings") onOpenPluginSettings();
 				},
 				onClose: () => setOpen(false),
-				anchor: h$1("button", {
+				anchor: h$2("button", {
 					type: "button",
 					className: "dsh-ct-icon dsh-ct-side-more-btn",
 					title: t("terminal.more"),
@@ -15301,62 +15309,8 @@ window.__ModuleLoader__.load({
 						anchor.current = event.currentTarget;
 						setOpen((current) => !current);
 					}
-				}, h$1(IconMore))
+				}, h$2(IconMore))
 			})));
-		}
-		// src/client/sidebar-prefs.ts
-		/**
-		* The reader preference the sidebar's title bar sets: whether it lists every
-		* workspace or only the ones that hold a console.
-		*
-		* It is a window preference rather than workspace state — it says how this
-		* reader wants to see the column, not what the column contains — so it is kept
-		* in localStorage beside the sidebar width (see `layout.ts`), under this
-		* plugin's own key.
-		*
-		* Storage that refuses the write is not worth surfacing: the preference still
-		* holds for as long as the page is open, which is what `read*` falling back to
-		* the default already covers for the next load.
-		*/
-		/**
-		* Where the preference is remembered.
-		*
-		* The stored values are the two spellings this setting had as a two-way choice
-		* (`all` / `withTerminals`). They are kept deliberately: the setting is one
-		* checkbox now, but a reader who had already picked "hide empty workspaces"
-		* must not be silently flipped back on upgrade, and keeping the vocabulary
-		* means the rewrite is a no-op for them.
-		*/
-		const FILTER_KEY = "dsh-cool-terminal.filter.v1";
-		/** The stored token for each state. */
-		const STORED = {
-			showAll: "all",
-			hideEmpty: "withTerminals"
-		};
-		/**
-		* Read the preference: whether every workspace is listed.
-		*
-		* The default is on, and it matters more than a default usually does: with it
-		* off, a workspace that holds no console draws no row at all, and the row is
-		* where its own ＋ lives — so hiding empty workspaces by default would hide the
-		* one control a new user needs to create their first console. The title bar's
-		* `新增终端` still reaches every workspace either way, but the column should not
-		* start out looking emptier than it is.
-		*
-		* @returns true to list every workspace; false to hide the ones with no console.
-		*/
-		function readShowAll() {
-			try {
-				return window.localStorage.getItem(FILTER_KEY) !== STORED.hideEmpty;
-			} catch {
-				return true;
-			}
-		}
-		/** Remember the preference. Storage that refuses the write is not surfaced. */
-		function writeShowAll(showAll) {
-			try {
-				window.localStorage.setItem(FILTER_KEY, showAll ? STORED.showAll : STORED.hideEmpty);
-			} catch {}
 		}
 		/** A fresh line: nothing typed, nothing captured, nothing to distrust yet. */
 		function emptyLine() {
@@ -15965,7 +15919,7 @@ window.__ModuleLoader__.load({
 		* console into every group; groups now start empty and the user creates what
 		* they need.
 		*/
-		const STORAGE_KEY = "dsh-cool-terminal.terminals.v3";
+		const STORAGE_KEY$1 = "dsh-cool-terminal.terminals.v3";
 		/** Expanded group keys, in the sidebar's order of expansion. */
 		const EXPANDED_KEY = "dsh-cool-terminal.expanded.v1";
 		/** The console the page last showed; both seats share it, being the same page. */
@@ -16166,7 +16120,7 @@ window.__ModuleLoader__.load({
 		*/
 		function loadAccount() {
 			try {
-				const raw = window.localStorage.getItem(STORAGE_KEY);
+				const raw = window.localStorage.getItem(STORAGE_KEY$1);
 				if (raw === null) return {};
 				const parsed = JSON.parse(raw);
 				if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
@@ -16192,7 +16146,7 @@ window.__ModuleLoader__.load({
 		*/
 		function saveAccount(account) {
 			try {
-				window.localStorage.setItem(STORAGE_KEY, JSON.stringify(account));
+				window.localStorage.setItem(STORAGE_KEY$1, JSON.stringify(account));
 			} catch {}
 		}
 		/**
@@ -16377,7 +16331,7 @@ window.__ModuleLoader__.load({
 		* scrolling panes fade alike.
 		*/
 		const LIST_SHADE_SIZE = 28;
-		const h = react.createElement;
+		const h$1 = react.createElement;
 		/** Drop trailing line breaks and spaces from a message bound for the screen. */
 		function trimTail(text) {
 			return text.replace(/[\n\r ]+$/, "");
@@ -16664,9 +16618,13 @@ window.__ModuleLoader__.load({
 		* @param bridge - late-bound Workspace list source.
 		* @param t - translator for every string the tab renders, including the ones
 		*   written outside React (the failure banner, the exit status).
+		* @param pluginDetails - late-bound navigation to this plugin's details page.
+		* @param stateStore - shared workspace/console state across every surface.
+		* @param sync - primary/secondary geometry coordination for two visible surfaces.
+		* @param role - whether this surface owns the PTY geometry.
 		* @returns the Conversation View component plus a plugin-lifetime disposer.
 		*/
-		function createTerminalView(bridge, t) {
+		function createTerminalView(bridge, t, pluginDetails, stateStore, sync, role) {
 			/** Live consoles; survives this View being unmounted. */
 			const runtimes = /* @__PURE__ */ new Map();
 			/** Console ids whose screen element is mounted, in first-activation order. */
@@ -16709,6 +16667,14 @@ window.__ModuleLoader__.load({
 			function fitRuntime(runtime) {
 				const element = runtime.element;
 				if (element === void 0 || element.clientWidth === 0 || element.clientHeight === 0) return;
+				const secondary = role === "rightbar" && sync.isPrimaryActive();
+				if (secondary) {
+					const shared = sync.geometryOf(runtime.id);
+					if (shared !== void 0) {
+						applySharedGeometry(runtime, shared);
+						return;
+					}
+				}
 				const cols = runtime.term.cols;
 				const rows = runtime.term.rows;
 				try {
@@ -16716,9 +16682,24 @@ window.__ModuleLoader__.load({
 				} catch {
 					return;
 				}
+				if (role === "primary") sync.publishGeometry(runtime.id, {
+					cols: runtime.term.cols,
+					rows: runtime.term.rows
+				});
 				if (runtime.term.cols === cols && runtime.term.rows === rows) return;
+				if (secondary) return;
 				writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows);
 				if (runtime.terminalId !== void 0) scheduleResize(runtime);
+			}
+			/**
+			* Resize a secondary surface to the geometry the primary surface owns.
+			* @param runtime - the console's runtime on this surface.
+			* @param size - the shared grid size.
+			*/
+			function applySharedGeometry(runtime, size) {
+				if (runtime.term.cols === size.cols && runtime.term.rows === size.rows) return;
+				runtime.term.resize(size.cols, size.rows);
+				runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1));
 			}
 			/** Watch whichever screen element currently hosts this runtime's xterm. */
 			function observeScreen(runtime, element) {
@@ -16952,12 +16933,21 @@ window.__ModuleLoader__.load({
 				setStatus(runtime, "starting");
 				bumpView();
 				try {
-					try {
+					const secondary = role === "rightbar" && sync.isPrimaryActive();
+					const shared = secondary ? sync.geometryOf(runtime.id) : void 0;
+					if (shared !== void 0) applySharedGeometry(runtime, shared);
+					else try {
 						runtime.fit.fit();
 					} catch {}
 					const cols = runtime.term.cols;
 					const rows = runtime.term.rows;
-					writeGeometry(runtime.id, cols, rows);
+					if (!secondary) {
+						writeGeometry(runtime.id, cols, rows);
+						if (role === "primary") sync.publishGeometry(runtime.id, {
+							cols,
+							rows
+						});
+					}
 					const result = await openTerminal(sessionId, group.kind === "workspace" ? group.key : void 0, cols, rows, runtime.id, startup);
 					if (result.terminalId === void 0 || result.terminalId === "") {
 						const detail = result.error ?? t("terminal.unknown");
@@ -16968,7 +16958,7 @@ window.__ModuleLoader__.load({
 					}
 					runtime.terminalId = result.terminalId;
 					if (typeof result.shell === "string") runtime.shell = result.shell;
-					if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime);
+					if (!secondary && (runtime.term.cols !== cols || runtime.term.rows !== rows)) scheduleResize(runtime);
 					setStatus(runtime, "live");
 					attachStream(runtime);
 					bumpView();
@@ -16994,14 +16984,18 @@ window.__ModuleLoader__.load({
 			*/
 			function TerminalPage(props) {
 				const standalone = props?.standalone === true;
+				const rightbar = role === "rightbar" || props?.rightbar === true;
 				const sessionId = standalone || typeof props?.sessionId !== "string" ? void 0 : props.sessionId;
 				const snapshot = react.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot);
-				const [account, setAccount] = react.useState(() => loadAccount());
+				const pluginSettingsAvailable = react.useSyncExternalStore(pluginDetails.subscribe, pluginDetails.isAvailable, pluginDetails.isAvailable);
+				const { account, selection, expanded, showAll, commands } = react.useSyncExternalStore(stateStore.subscribe, stateStore.getSnapshot, stateStore.getSnapshot);
+				const { setAccount, setSelection, setExpanded, setShowAll, setCommands } = stateStore;
+				const primaryActive = react.useSyncExternalStore(sync.subscribePrimary, sync.isPrimaryActive, sync.isPrimaryActive);
+				const sharedGeometry = react.useSyncExternalStore(sync.subscribeGeometry, sync.geometrySnapshot, sync.geometrySnapshot);
 				/** Per-console phase and command preview; seeded from the Host and then
 				*  kept live by the shared activity stream. */
 				const [activities, setActivities] = react.useState(() => loadActivityCache());
 				const [sessionCwd, setSessionCwd] = react.useState("");
-				const [selection, setSelection] = react.useState(() => loadSelection());
 				const [renamingId, setRenamingId] = react.useState(null);
 				const [renameDraft, setRenameDraft] = react.useState("");
 				/** Console whose row overflow menu is open, if any. */
@@ -17022,11 +17016,6 @@ window.__ModuleLoader__.load({
 				/** The insertion slot the drag currently hovers, inside `drag.key`'s
 				*  group; null once the pointer leaves that group's list. */
 				const [slot, setSlot] = react.useState(null);
-				/** Groups the user expanded; anything absent is collapsed. */
-				const [expanded, setExpanded] = react.useState(() => loadExpanded());
-				/** Which workspaces the title bar's menu asks the list to show. */
-				/** Whether the column lists every workspace, or only the ones with a console. */
-				const [showAll, setShowAll] = react.useState(() => readShowAll());
 				const [version, setVersion] = react.useState(0);
 				const bump = react.useCallback(() => setVersion((value) => value + 1), []);
 				/** Escape unmounts the rename input, and the unmount fires blur; this
@@ -17042,6 +17031,27 @@ window.__ModuleLoader__.load({
 				* mid-gesture attribute the shared stylesheet reads.
 				*/
 				const pageRef = react.useRef(null);
+				/** Identity of a mounted primary surface, for the shared visibility flag. */
+				const primaryPageId = react.useRef(null);
+				if (role === "primary" && primaryPageId.current === null) primaryPageId.current = Symbol("terminal-page");
+				react.useEffect(() => {
+					if (role !== "primary" || primaryPageId.current === null) return;
+					const id = primaryPageId.current;
+					sync.setPrimary(id, true);
+					return () => sync.setPrimary(id, false);
+				}, []);
+				react.useEffect(() => {
+					if (role === "rightbar") {
+						if (primaryActive) for (const runtime of runtimes.values()) {
+							const size = sharedGeometry[runtime.id];
+							if (size !== void 0 && runtime.element !== void 0) applySharedGeometry(runtime, size);
+						}
+						else for (const runtime of runtimes.values()) if (runtime.element !== void 0) fitRuntime(runtime);
+						return;
+					}
+					if (!primaryActive) return;
+					for (const runtime of runtimes.values()) if (runtime.element !== void 0) fitRuntime(runtime);
+				}, [primaryActive, sharedGeometry]);
 				/**
 				* Whether the reader has picked a console in this seat.
 				*
@@ -17057,7 +17067,6 @@ window.__ModuleLoader__.load({
 				/** The common-commands dialog, and the commands it manages (persisted in
 				*  `commands.ts`; the dialog only renders and reports changes upward). */
 				const [commandsOpen, setCommandsOpen] = react.useState(false);
-				const [commands, setCommands] = react.useState(() => loadCommands());
 				/** Mirror of `commandsOpen` for effects that must not depend on it: the
 				*  dialog owns the keyboard while it is up, so a stream reconnect that
 				*  bumps `version` must not refocus the terminal out of its inputs. */
@@ -17090,6 +17099,21 @@ window.__ModuleLoader__.load({
 					return [...ids];
 				}, [account]);
 				const consoleIdsKey = consoleIds.join("\n");
+				react.useEffect(() => {
+					const live = new Set(consoleIds);
+					let removed = false;
+					for (const id of [...runtimes.keys()]) {
+						if (live.has(id)) continue;
+						const runtime = runtimes.get(id);
+						if (runtime !== void 0) disposeRuntime(runtime);
+						runtimes.delete(id);
+						screens.delete(id);
+						const index = openIds.indexOf(id);
+						if (index >= 0) openIds.splice(index, 1);
+						removed = true;
+					}
+					if (removed) bump();
+				}, [consoleIdsKey]);
 				react.useEffect(() => {
 					const context = {
 						commands: () => commandsRef.current,
@@ -17149,21 +17173,6 @@ window.__ModuleLoader__.load({
 					account,
 					showAll
 				]);
-				react.useEffect(() => {
-					saveAccount(account);
-				}, [account]);
-				react.useEffect(() => {
-					writeShowAll(showAll);
-				}, [showAll]);
-				react.useEffect(() => {
-					saveExpanded(expanded);
-				}, [expanded]);
-				react.useEffect(() => {
-					saveSelection(selection);
-				}, [selection]);
-				react.useEffect(() => {
-					saveCommands(commands);
-				}, [commands]);
 				react.useEffect(() => {
 					if (consoleIds.length === 0) return;
 					let cancelled = false;
@@ -17280,6 +17289,7 @@ window.__ModuleLoader__.load({
 							created.element = element;
 							runtimes.set(id, created);
 							observeScreen(created, element);
+							fitRuntime(created);
 							continue;
 						}
 						if (runtime.term.textarea !== void 0) runtime.term.textarea.setAttribute("aria-label", inputLabel);
@@ -17289,6 +17299,7 @@ window.__ModuleLoader__.load({
 						runtime.element = element;
 						runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1));
 						observeScreen(runtime, element);
+						fitRuntime(runtime);
 					}
 				});
 				const activeId = active?.id;
@@ -17438,7 +17449,7 @@ window.__ModuleLoader__.load({
 					setRenamingId(terminal.id);
 				};
 				/** The in-place rename field that replaces a console row's title. */
-				const renderRenameInput = (row, terminal) => h("input", {
+				const renderRenameInput = (row, terminal) => h$1("input", {
 					key: "rename",
 					className: "dsh-ct-rename",
 					value: renameDraft,
@@ -17482,12 +17493,12 @@ window.__ModuleLoader__.load({
 						{
 							id: "rename",
 							label: t("terminal.rename"),
-							icon: h(IconEdit, { key: "icon" })
+							icon: h$1(IconEdit, { key: "icon" })
 						},
 						{
 							id: "startup",
 							label: t("terminal.startup"),
-							icon: h(IconAutostart, { key: "icon" })
+							icon: h$1(IconAutostart, { key: "icon" })
 						},
 						{
 							type: "separator",
@@ -17496,14 +17507,14 @@ window.__ModuleLoader__.load({
 						{
 							id: "remove",
 							label: t("terminal.remove"),
-							icon: h(IconTrash, { key: "icon" }),
+							icon: h$1(IconTrash, { key: "icon" }),
 							danger: true
 						}
 					];
-					return h("span", {
+					return h$1("span", {
 						key: "actions",
 						className: wrapperClass
-					}, h(_deepseek_ai_dsh_client_ui_primitives.Menu, {
+					}, h$1(_deepseek_ai_dsh_client_ui_primitives.Menu, {
 						key: "menu",
 						open: menuId === terminal.id,
 						items: menuItems,
@@ -17526,7 +17537,7 @@ window.__ModuleLoader__.load({
 							});
 						},
 						onClose: () => setMenuId(null),
-						anchor: h("button", {
+						anchor: h$1("button", {
 							type: "button",
 							className: "dsh-ct-icon",
 							title: t("terminal.more"),
@@ -17536,7 +17547,7 @@ window.__ModuleLoader__.load({
 								menuAnchor.current = event.currentTarget;
 								setMenuId((current) => current === terminal.id ? null : terminal.id);
 							}
-						}, h(IconMore))
+						}, h$1(IconMore))
 					}));
 				};
 				const renderConsole = (row, terminal) => {
@@ -17553,13 +17564,13 @@ window.__ModuleLoader__.load({
 						`dsh-ct-term-title-${titleKind}`,
 						running ? "dsh-ct-term-title-running" : `dsh-ct-term-title-${activity.phase}`
 					].join(" ");
-					const title = running ? h(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
+					const title = running ? h$1(_deepseek_ai_dsh_client_ui_primitives.TextShimmer, {
 						key: "title",
 						active: true,
 						className: titleClass,
 						contentClassName: "dsh-ct-term-title-content",
 						children: titleText
-					}) : h("span", {
+					}) : h$1("span", {
 						key: "title",
 						className: titleClass,
 						lang: titleKind === "empty" ? "en" : void 0
@@ -17569,15 +17580,15 @@ window.__ModuleLoader__.load({
 						...command === void 0 ? [] : [command],
 						activityLabel
 					].join(" · ");
-					const children = [h("span", {
+					const children = [h$1("span", {
 						key: "state",
 						className: "dsh-ct-sr-only"
-					}, activityLabel), h("div", {
+					}, activityLabel), h$1("div", {
 						key: "line",
 						className: "dsh-ct-term-line"
 					}, isRenaming ? renderRenameInput(row, terminal) : title, isRenaming ? null : renderOverflowMenu(row, terminal, "dsh-ct-term-actions"))];
 					const menuOpen = menuId === terminal.id;
-					const rowElement = h("div", {
+					const rowElement = h$1("div", {
 						className: `dsh-ct-term${isActive ? " dsh-ct-term-active" : ""}${menuOpen ? " dsh-ct-term-menu-open" : ""}${drag?.id === terminal.id ? " dsh-ct-term-dragging" : ""}`,
 						"data-activity": activity.phase,
 						draggable: !isRenaming,
@@ -17594,7 +17605,7 @@ window.__ModuleLoader__.load({
 							select(row.key, terminal.id);
 						}
 					}, children);
-					return h(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
+					return h$1(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {
 						key: terminal.id,
 						label: hoverLabel,
 						side: "right",
@@ -17619,7 +17630,7 @@ window.__ModuleLoader__.load({
 				* @param rows - the rendered rows, in the same order as `list`.
 				* @returns the container element.
 				*/
-				const renderDragContainer = (row, list, extraClass, rows) => h("div", {
+				const renderDragContainer = (row, list, extraClass, rows) => h$1("div", {
 					key: "terms",
 					className: `dsh-ct-terms ${extraClass}`,
 					onDragOver: (event) => {
@@ -17645,7 +17656,7 @@ window.__ModuleLoader__.load({
 						if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
 						setSlot(null);
 					}
-				}, rows, drag?.key === row.key && slot !== null ? h("span", {
+				}, rows, drag?.key === row.key && slot !== null ? h$1("span", {
 					key: "drop-line",
 					className: "dsh-ct-drop-line",
 					style: {
@@ -17656,18 +17667,18 @@ window.__ModuleLoader__.load({
 				const renderGroup = (row) => {
 					const list = terminalsFor(account, row.key);
 					const isCollapsed = !expanded.includes(row.key);
-					const children = [h("div", {
+					const children = [h$1("div", {
 						key: "head",
 						className: "dsh-ct-ws-head",
 						title: row.path,
 						onClick: () => toggleExpanded(row.key)
-					}, h("span", {
+					}, h$1("span", {
 						key: "folder",
 						className: "dsh-ct-folder"
-					}, h(isCollapsed ? IconFolderClosed : IconFolderOpened)), h("span", {
+					}, h$1(isCollapsed ? IconFolderClosed : IconFolderOpened)), h$1("span", {
 						key: "title",
 						className: "dsh-ct-ws-title"
-					}, row.title), h("button", {
+					}, row.title), h$1("button", {
 						key: "add",
 						type: "button",
 						className: "dsh-ct-icon dsh-ct-ws-add",
@@ -17676,9 +17687,9 @@ window.__ModuleLoader__.load({
 							event.stopPropagation();
 							addConsole(row.key);
 						}
-					}, h(IconPlus)))];
+					}, h$1(IconPlus)))];
 					if (!isCollapsed && list.length > 0) children.push(renderDragContainer(row, list, "dsh-ct-terms-tree", list.map((terminal) => renderConsole(row, terminal))));
-					return h("div", {
+					return h$1("div", {
 						key: row.key,
 						className: "dsh-ct-ws"
 					}, children);
@@ -17696,24 +17707,24 @@ window.__ModuleLoader__.load({
 				* explains itself better than a sentence replacing them could.
 				*/
 				const renderListBody = () => {
-					if (rows.length === 0) return h("div", {
+					if (rows.length === 0) return h$1("div", {
 						key: "empty",
 						className: "dsh-ct-empty"
 					}, t("sidebar.empty"));
-					if (visibleRows.length === 0) return h("div", {
+					if (visibleRows.length === 0) return h$1("div", {
 						key: "empty",
 						className: "dsh-ct-empty"
 					}, t("sidebar.emptyFiltered"));
 					return visibleRows.map((row) => renderGroup(row));
 				};
-				const sidebar = h(ResizablePanel, {
+				const sidebar = h$1(ResizablePanel, {
 					key: "side",
 					className: "dsh-ct-side",
 					root: pageRef,
 					property: "--dsh-ct-side-width",
 					bounds: SIDE_BOUNDS,
 					store: SIDE_STORE
-				}, h(SidebarHeader, {
+				}, h$1(SidebarHeader, {
 					key: "head",
 					t,
 					groups: rows.map((row) => ({
@@ -17722,25 +17733,27 @@ window.__ModuleLoader__.load({
 					})),
 					showAll,
 					onShowAll: setShowAll,
-					onNewTerminal: addConsole
-				}), h(PanelShadow, {
+					onNewTerminal: addConsole,
+					showPluginSettings: pluginSettingsAvailable,
+					onOpenPluginSettings: () => pluginDetails.open()
+				}), h$1(PanelShadow, {
 					key: "list",
 					className: "dsh-ct-side-list",
 					axis: "y",
 					direction: "y",
 					barOpacity: LIST_BAR_OPACITY,
 					shadeSize: LIST_SHADE_SIZE
-				}, renderListBody()), h("footer", {
+				}, renderListBody()), h$1("footer", {
 					key: "footer",
 					className: "dsh-ct-side-footer"
-				}, h("button", {
+				}, h$1("button", {
 					key: "commands",
 					type: "button",
 					className: "dsh-ct-ghost-btn",
 					title: t("commands.title"),
 					"aria-label": t("commands.title"),
 					onClick: () => setCommandsOpen(true)
-				}, h(IconList, { key: "icon" }), h("span", { key: "label" }, t("commands.title")))));
+				}, h$1(IconList, { key: "icon" }), h$1("span", { key: "label" }, t("commands.title")))));
 				/**
 				* The completion popup, positioned against the caret inside its console's
 				* screen wrapper.
@@ -17771,7 +17784,7 @@ window.__ModuleLoader__.load({
 					const style = spaceBelow < 386 && spaceAbove > spaceBelow ? { bottom: aboveBottom } : { top: belowTop };
 					if (left + 420 > box.width - 4) style.right = 4;
 					else style.left = left;
-					const entries = view.items.map((command, index) => h("div", {
+					const entries = view.items.map((command, index) => h$1("div", {
 						key: command.id,
 						className: `dsh-ct-ac-row${index === view.selected ? " dsh-ct-ac-on" : ""}`,
 						role: "option",
@@ -17785,23 +17798,23 @@ window.__ModuleLoader__.load({
 						onClick: () => {
 							acceptCompletion(view.consoleId, command.body);
 						}
-					}, h("span", {
+					}, h$1("span", {
 						key: "body",
 						className: "dsh-ct-ac-body"
-					}, command.body), command.description === "" ? null : h("span", {
+					}, command.body), command.description === "" ? null : h$1("span", {
 						key: "desc",
 						className: "dsh-ct-ac-desc"
 					}, command.description)));
-					return h("div", {
+					return h$1("div", {
 						className: "dsh-ct-ac",
 						role: "listbox",
 						style
-					}, entries, h("div", {
+					}, entries, h$1("div", {
 						key: "foot",
 						className: "dsh-ct-ac-foot"
 					}, t("completion.footer")));
 				};
-				const screenNodes = openIds.map((id) => h("div", {
+				const screenNodes = openIds.map((id) => h$1("div", {
 					key: id,
 					className: `dsh-ct-screen${active !== void 0 && active.id === id ? " dsh-ct-screen-active" : ""}`,
 					ref: (element) => {
@@ -17809,17 +17822,17 @@ window.__ModuleLoader__.load({
 						else screens.set(id, element);
 					}
 				}, completion !== null && completion.consoleId === id ? renderCompletion(completion) : null));
-				const main = h("section", {
+				const main = h$1("section", {
 					key: "main",
 					className: "dsh-ct-main"
-				}, h("div", {
+				}, h$1("div", {
 					key: "out",
 					className: "dsh-ct-out"
-				}, screenNodes, active === void 0 ? h("div", {
+				}, screenNodes, active === void 0 ? h$1("div", {
 					key: "hint",
 					className: "dsh-ct-hint"
 				}, t(rows.length === 0 ? "main.hintNoWorkspace" : "main.hint")) : null));
-				const commandsDialog = h(CommandsDialog, {
+				const commandsDialog = h$1(CommandsDialog, {
 					key: "commands-dialog",
 					open: commandsOpen,
 					commands,
@@ -17829,18 +17842,18 @@ window.__ModuleLoader__.load({
 					onClose: () => setCommandsOpen(false),
 					insert: insertCommand
 				});
-				const removeDialog = h(_deepseek_ai_dsh_client_ui_primitives.Modal, {
+				const removeDialog = h$1(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 					key: "remove-dialog",
 					open: removeOpen,
 					onClose: () => setPendingRemove(null),
 					title: pendingRemove === null ? "" : t("terminal.removeTitle", { title: pendingRemove.title }),
 					closeLabel: t("terminal.cancel"),
 					description: t("terminal.removeWarning"),
-					footer: h(react.Fragment, null, h(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					footer: h$1(react.Fragment, null, h$1(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						key: "cancel",
 						variant: "outline",
 						onClick: () => setPendingRemove(null)
-					}, t("terminal.cancel")), h(_deepseek_ai_dsh_client_ui_primitives.Button, {
+					}, t("terminal.cancel")), h$1(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						key: "remove",
 						variant: "outline",
 						className: "dsh-ct-danger-outline",
@@ -17851,7 +17864,7 @@ window.__ModuleLoader__.load({
 						}
 					}, t("terminal.remove")))
 				});
-				const startupDialog = startupEdit === null ? null : h(StartupDialog, {
+				const startupDialog = startupEdit === null ? null : h$1(StartupDialog, {
 					key: startupEdit.id,
 					command: startupEdit.command,
 					autoRun: startupEdit.autoRun,
@@ -17859,16 +17872,17 @@ window.__ModuleLoader__.load({
 					onClose: () => setStartupEdit(null),
 					onSave: saveStartup
 				});
-				return h("div", {
+				return h$1("div", {
 					ref: pageRef,
-					className: "dsh-ct-root",
-					"data-conversation-composer-overlay": standalone ? void 0 : "",
-					"data-standalone": standalone ? "" : void 0
+					className: `dsh-ct-root${rightbar ? " dsh-ct-root-rightbar" : ""}`,
+					"data-conversation-composer-overlay": standalone || rightbar ? void 0 : "",
+					"data-standalone": standalone ? "" : void 0,
+					"data-rightbar": rightbar ? "" : void 0
 				}, sidebar, main, commandsDialog, removeDialog, startupDialog);
 			}
 			/** The `conversation.view` occupant: the page bound to its Session. */
 			function TerminalView(props) {
-				return h(TerminalPage, props);
+				return h$1(TerminalPage, props);
 			}
 			/**
 			* The `main` panel occupant: the same page outside any Session.
@@ -17879,14 +17893,22 @@ window.__ModuleLoader__.load({
 			* change shape if the Conversation ever stopped binding one.
 			*/
 			function TerminalPanel(props) {
-				return h(TerminalPage, {
+				return h$1(TerminalPage, {
 					...props,
 					standalone: true
+				});
+			}
+			/** The right-sidebar tab occupant: the same full page in a session. */
+			function TerminalRightbar(props) {
+				return h$1(TerminalPage, {
+					...props,
+					rightbar: true
 				});
 			}
 			return {
 				View: TerminalView,
 				Panel: TerminalPanel,
+				Rightbar: TerminalRightbar,
 				dispose() {
 					themeObserver?.disconnect();
 					themeObserver = void 0;
@@ -17938,6 +17960,370 @@ window.__ModuleLoader__.load({
 				}
 			}
 		}
+		// src/client/plugin-details.ts
+		/**
+		* Create the bridge for one package's details page.
+		* @param packageName - npm package name of this plugin.
+		* @returns a bridge safe to read before any service has attached.
+		*/
+		function createPluginDetailsBridge(packageName) {
+			let source;
+			const listeners = /* @__PURE__ */ new Set();
+			const notify = () => {
+				for (const listener of [...listeners]) listener();
+			};
+			return {
+				attach(next) {
+					source = next;
+					notify();
+					return () => {
+						if (source !== next) return;
+						source = void 0;
+						notify();
+					};
+				},
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => {
+						listeners.delete(listener);
+					};
+				},
+				isAvailable() {
+					return source !== void 0;
+				},
+				open() {
+					source?.openBundle(packageName);
+				}
+			};
+		}
+		// src/client/entry-prefs.ts
+		/** The storage key owned by this preference. */
+		const STORAGE_KEY = "dsh-cool-terminal.entries.v1";
+		/** Every location shown while nothing has been saved. */
+		const DEFAULT_ENTRY_PREFS = {
+			leftSidebar: true,
+			conversationTab: true,
+			rightSidebar: true
+		};
+		let snapshot;
+		const listeners = /* @__PURE__ */ new Set();
+		/** Read the stored switches, falling back per field for malformed data. */
+		function load() {
+			try {
+				const raw = window.localStorage.getItem(STORAGE_KEY);
+				if (raw === null) return DEFAULT_ENTRY_PREFS;
+				const parsed = JSON.parse(raw);
+				return {
+					leftSidebar: typeof parsed.leftSidebar === "boolean" ? parsed.leftSidebar : DEFAULT_ENTRY_PREFS.leftSidebar,
+					conversationTab: typeof parsed.conversationTab === "boolean" ? parsed.conversationTab : DEFAULT_ENTRY_PREFS.conversationTab,
+					rightSidebar: typeof parsed.rightSidebar === "boolean" ? parsed.rightSidebar : DEFAULT_ENTRY_PREFS.rightSidebar
+				};
+			} catch {
+				return DEFAULT_ENTRY_PREFS;
+			}
+		}
+		/**
+		* Read the current switches, loading them once.
+		* @returns the same object until a switch changes.
+		*/
+		function getEntryPrefs() {
+			if (snapshot === void 0) snapshot = load();
+			return snapshot;
+		}
+		/**
+		* Change one switch and persist the whole set.
+		* @param location - the switch to update.
+		* @param enabled - whether the entry should be shown there.
+		*/
+		function setEntryLocation(location, enabled) {
+			const current = getEntryPrefs();
+			if (current[location] === enabled) return;
+			snapshot = {
+				...current,
+				[location]: enabled
+			};
+			try {
+				window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			} catch {}
+			for (const listener of [...listeners]) listener();
+		}
+		/** Subscribe to switch changes. */
+		function subscribeEntryPrefs(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		}
+		// src/client/entry-settings.tsx
+		/**
+		* The plugin-entry settings rendered in the bundle details page, and the
+		* right-sidebar menu row the preference controls.
+		*/
+		const h = react.createElement;
+		/** The switches in the order the details page shows them. */
+		const OPTIONS = [
+			{
+				location: "leftSidebar",
+				key: "entry.settings.leftSidebar"
+			},
+			{
+				location: "conversationTab",
+				key: "entry.settings.conversationTab"
+			},
+			{
+				location: "rightSidebar",
+				key: "entry.settings.rightSidebar"
+			}
+		];
+		/**
+		* Build the bundle-details settings section.
+		* @param t - live translator for the settings copy.
+		* @returns the `plugins.bundle.config` component.
+		*/
+		function createEntrySettings(t) {
+			return function EntrySettings() {
+				const prefs = react.useSyncExternalStore(subscribeEntryPrefs, getEntryPrefs, getEntryPrefs);
+				return h("section", { className: "dsh-ct-entry-settings" }, h("div", {
+					key: "row",
+					className: "dsh-ct-entry-row"
+				}, h("div", {
+					key: "copy",
+					className: "dsh-ct-entry-copy"
+				}, h("span", {
+					key: "title",
+					className: "dsh-ct-entry-title"
+				}, t("entry.settings.title")), h("p", {
+					key: "description",
+					className: "dsh-ct-entry-desc"
+				}, t("entry.settings.description"))), h("div", {
+					key: "options",
+					className: "dsh-ct-entry-options",
+					role: "group",
+					"aria-label": t("entry.settings.title")
+				}, OPTIONS.map(({ location, key }) => h("label", {
+					key: location,
+					className: "dsh-ct-entry-option"
+				}, h("input", {
+					type: "checkbox",
+					className: "dsh-ct-entry-check",
+					checked: prefs[location],
+					onChange: (event) => {
+						setEntryLocation(location, event.currentTarget.checked);
+					}
+				}), h("span", null, t(key)))))));
+			};
+		}
+		// src/client/sidebar-prefs.ts
+		/**
+		* The reader preference the sidebar's title bar sets: whether it lists every
+		* workspace or only the ones that hold a console.
+		*
+		* It is a window preference rather than workspace state — it says how this
+		* reader wants to see the column, not what the column contains — so it is kept
+		* in localStorage beside the sidebar width (see `layout.ts`), under this
+		* plugin's own key.
+		*
+		* Storage that refuses the write is not worth surfacing: the preference still
+		* holds for as long as the page is open, which is what `read*` falling back to
+		* the default already covers for the next load.
+		*/
+		/**
+		* Where the preference is remembered.
+		*
+		* The stored values are the two spellings this setting had as a two-way choice
+		* (`all` / `withTerminals`). They are kept deliberately: the setting is one
+		* checkbox now, but a reader who had already picked "hide empty workspaces"
+		* must not be silently flipped back on upgrade, and keeping the vocabulary
+		* means the rewrite is a no-op for them.
+		*/
+		const FILTER_KEY = "dsh-cool-terminal.filter.v1";
+		/** The stored token for each state. */
+		const STORED = {
+			showAll: "all",
+			hideEmpty: "withTerminals"
+		};
+		/**
+		* Read the preference: whether every workspace is listed.
+		*
+		* The default is on, and it matters more than a default usually does: with it
+		* off, a workspace that holds no console draws no row at all, and the row is
+		* where its own ＋ lives — so hiding empty workspaces by default would hide the
+		* one control a new user needs to create their first console. The title bar's
+		* `新增终端` still reaches every workspace either way, but the column should not
+		* start out looking emptier than it is.
+		*
+		* @returns true to list every workspace; false to hide the ones with no console.
+		*/
+		function readShowAll() {
+			try {
+				return window.localStorage.getItem(FILTER_KEY) !== STORED.hideEmpty;
+			} catch {
+				return true;
+			}
+		}
+		/** Remember the preference. Storage that refuses the write is not surfaced. */
+		function writeShowAll(showAll) {
+			try {
+				window.localStorage.setItem(FILTER_KEY, showAll ? STORED.showAll : STORED.hideEmpty);
+			} catch {}
+		}
+		// src/client/terminal-state.ts
+		/**
+		* Terminal state shared by every surface of the plugin.
+		*
+		* The Conversation tab, the global panel, and the right-sidebar tab are three
+		* views of one account. Keeping the workspace consoles, selection, expansion,
+		* filter, and saved commands in one external store is what makes a change in
+		* one surface visible in the others without a reload.
+		*/
+		/**
+		* Create one store over the persisted terminal preferences.
+		* @returns the store every surface shares for this plugin lifetime.
+		*/
+		function createTerminalStateStore() {
+			let snapshot = {
+				account: loadAccount(),
+				selection: loadSelection(),
+				expanded: loadExpanded(),
+				showAll: readShowAll(),
+				commands: loadCommands()
+			};
+			const listeners = /* @__PURE__ */ new Set();
+			const publish = (next) => {
+				snapshot = next;
+				for (const listener of [...listeners]) listener();
+			};
+			return {
+				getSnapshot: () => snapshot,
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => {
+						listeners.delete(listener);
+					};
+				},
+				setAccount(next) {
+					const current = snapshot.account;
+					const value = typeof next === "function" ? next(current) : next;
+					if (value === current) return;
+					saveAccount(value);
+					publish({
+						...snapshot,
+						account: value
+					});
+				},
+				setSelection(next) {
+					const current = snapshot.selection;
+					const value = typeof next === "function" ? next(current) : next;
+					if (value === current) return;
+					saveSelection(value);
+					publish({
+						...snapshot,
+						selection: value
+					});
+				},
+				setExpanded(next) {
+					const current = snapshot.expanded;
+					const value = typeof next === "function" ? next(current) : next;
+					if (value === current) return;
+					saveExpanded(value);
+					publish({
+						...snapshot,
+						expanded: value
+					});
+				},
+				setShowAll(next) {
+					const current = snapshot.showAll;
+					const value = typeof next === "function" ? next(current) : next;
+					if (value === current) return;
+					writeShowAll(value);
+					publish({
+						...snapshot,
+						showAll: value
+					});
+				},
+				setCommands(next) {
+					const current = snapshot.commands;
+					const value = typeof next === "function" ? next(current) : next;
+					if (value === current) return;
+					saveCommands(value);
+					publish({
+						...snapshot,
+						commands: value
+					});
+				}
+			};
+		}
+		// src/client/terminal-sync.ts
+		/**
+		* Create the coordination store shared by the main and rightbar terminal views.
+		* @returns the store used for the plugin lifetime.
+		*/
+		function createTerminalViewSync() {
+			const primaryPages = /* @__PURE__ */ new Set();
+			let primaryActive = false;
+			let geometry = {};
+			const primaryListeners = /* @__PURE__ */ new Set();
+			const geometryListeners = /* @__PURE__ */ new Set();
+			return {
+				setPrimary(id, active) {
+					const before = primaryPages.size > 0;
+					if (active) primaryPages.add(id);
+					else primaryPages.delete(id);
+					const after = primaryPages.size > 0;
+					if (after === before) return;
+					primaryActive = after;
+					for (const listener of [...primaryListeners]) listener();
+				},
+				isPrimaryActive: () => primaryActive,
+				subscribePrimary(listener) {
+					primaryListeners.add(listener);
+					return () => {
+						primaryListeners.delete(listener);
+					};
+				},
+				publishGeometry(id, size) {
+					const current = geometry[id];
+					if (current !== void 0 && current.cols === size.cols && current.rows === size.rows) return;
+					geometry = {
+						...geometry,
+						[id]: size
+					};
+					for (const listener of [...geometryListeners]) listener();
+				},
+				geometryOf: (id) => geometry[id],
+				geometrySnapshot: () => geometry,
+				subscribeGeometry(listener) {
+					geometryListeners.add(listener);
+					return () => {
+						geometryListeners.delete(listener);
+					};
+				}
+			};
+		}
+		// src/client/plugin-icon.tsx
+		/**
+		* The plugin's own artwork for places that render a guide-entry icon.
+		*
+		* The browser half ships as one script, so the SVG is embedded at build time
+		* instead of resolving the package's `icon.svg` at runtime.
+		*/
+		const ICON_URL = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzQ1NV8zMykiPgo8cGF0aCBkPSJNMjUgOEMyNS43OTU2IDggMjYuNTU4NyA4LjMxNjA3IDI3LjEyMTMgOC44Nzg2OEMyNy42ODM5IDkuNDQxMjkgMjggMTAuMjA0NCAyOCAxMVYyNUMyOCAyNS43OTU2IDI3LjY4MzkgMjYuNTU4NyAyNy4xMjEzIDI3LjEyMTNDMjYuNTU4NyAyNy42ODM5IDI1Ljc5NTYgMjggMjUgMjhIMTFDMTAuMjA0NCAyOCA5LjQ0MTI5IDI3LjY4MzkgOC44Nzg2OCAyNy4xMjEzQzguMzE2MDcgMjYuNTU4NyA4IDI1Ljc5NTYgOCAyNVYxMUM4IDEwLjIwNDQgOC4zMTYwNyA5LjQ0MTI5IDguODc4NjggOC44Nzg2OEM5LjQ0MTI5IDguMzE2MDcgMTAuMjA0NCA4IDExIDhIMjVaTTE3IDE4QzE2LjczNDggMTggMTYuNDgwNCAxOC4xMDU0IDE2LjI5MjkgMTguMjkyOUMxNi4xMDU0IDE4LjQ4MDQgMTYgMTguNzM0OCAxNiAxOUMxNiAxOS4yNjUyIDE2LjEwNTQgMTkuNTE5NiAxNi4yOTI5IDE5LjcwNzFDMTYuNDgwNCAxOS44OTQ2IDE2LjczNDggMjAgMTcgMjBIMjFDMjEuMjY1MiAyMCAyMS41MTk2IDE5Ljg5NDYgMjEuNzA3MSAxOS43MDcxQzIxLjg5NDYgMTkuNTE5NiAyMiAxOS4yNjUyIDIyIDE5QzIyIDE4LjczNDggMjEuODk0NiAxOC40ODA0IDIxLjcwNzEgMTguMjkyOUMyMS41MTk2IDE4LjEwNTQgMjEuMjY1MiAxOCAyMSAxOEgxN1pNMTMuNzA3IDEyLjI5M0MxMy42MTQ4IDEyLjE5NzUgMTMuNTA0NCAxMi4xMjEzIDEzLjM4MjQgMTIuMDY4OUMxMy4yNjA0IDEyLjAxNjUgMTMuMTI5MiAxMS45ODg5IDEyLjk5NjQgMTEuOTg3N0MxMi44NjM2IDExLjk4NjYgMTIuNzMxOSAxMi4wMTE5IDEyLjYwOSAxMi4wNjIyQzEyLjQ4NjEgMTIuMTEyNSAxMi4zNzQ1IDEyLjE4NjcgMTIuMjgwNiAxMi4yODA2QzEyLjE4NjcgMTIuMzc0NSAxMi4xMTI1IDEyLjQ4NjEgMTIuMDYyMiAxMi42MDlDMTIuMDExOSAxMi43MzE5IDExLjk4NjYgMTIuODYzNiAxMS45ODc3IDEyLjk5NjRDMTEuOTg4OSAxMy4xMjkyIDEyLjAxNjUgMTMuMjYwNCAxMi4wNjg5IDEzLjM4MjRDMTIuMTIxMyAxMy41MDQ0IDEyLjE5NzUgMTMuNjE0OCAxMi4yOTMgMTMuNzA3TDEzLjU4NiAxNUwxMi4yOTMgMTYuMjkzQzEyLjE5NzUgMTYuMzg1MiAxMi4xMjEzIDE2LjQ5NTYgMTIuMDY4OSAxNi42MTc2QzEyLjAxNjUgMTYuNzM5NiAxMS45ODg5IDE2Ljg3MDggMTEuOTg3NyAxNy4wMDM2QzExLjk4NjYgMTcuMTM2NCAxMi4wMTE5IDE3LjI2ODEgMTIuMDYyMiAxNy4zOTFDMTIuMTEyNSAxNy41MTM4IDEyLjE4NjcgMTcuNjI1NSAxMi4yODA2IDE3LjcxOTRDMTIuMzc0NSAxNy44MTMzIDEyLjQ4NjEgMTcuODg3NSAxMi42MDkgMTcuOTM3OEMxMi43MzE5IDE3Ljk4ODEgMTIuODYzNiAxOC4wMTM0IDEyLjk5NjQgMTguMDEyMkMxMy4xMjkyIDE4LjAxMTEgMTMuMjYwNCAxNy45ODM1IDEzLjM4MjQgMTcuOTMxMUMxMy41MDQ0IDE3Ljg3ODcgMTMuNjE0OCAxNy44MDI1IDEzLjcwNyAxNy43MDdMMTUuNzA3IDE1LjcwN0MxNS44OTQ1IDE1LjUxOTUgMTUuOTk5OCAxNS4yNjUyIDE1Ljk5OTggMTVDMTUuOTk5OCAxNC43MzQ4IDE1Ljg5NDUgMTQuNDgwNSAxNS43MDcgMTQuMjkzTDEzLjcwNyAxMi4yOTNaIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzQ1NV8zMykiLz4KPC9nPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzQ1NV8zMyIgeDE9IjE4IiB5MT0iOCIgeDI9IjE4IiB5Mj0iMjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjEwMDk2MiIgc3RvcC1jb2xvcj0iIzhGRThFOCIvPgo8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iIzdEOEZGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3RDhGRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGNsaXBQYXRoIGlkPSJjbGlwMF80NTVfMzMiPgo8cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIGZpbGw9IndoaXRlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==";
+		/**
+		* Render the terminal plugin's original gradient artwork.
+		* @param props - canvas size and layout class supplied by the guide.
+		* @returns an image of the package icon.
+		*/
+		function TerminalArtworkIcon({ size = 36, className, title }) {
+			return react.createElement("img", {
+				src: ICON_URL,
+				width: size,
+				height: size,
+				className,
+				alt: title ?? "",
+				"aria-hidden": title === void 0 ? true : void 0,
+				draggable: false
+			});
+		}
 		// src/client/styles.ts
 		/**
 		* Package-owned stylesheet for the terminal tab.
@@ -17967,13 +18353,14 @@ window.__ModuleLoader__.load({
 				declarations: "border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;"
 			}),
 			".dsh-ct-root[data-resizing=col],.dsh-ct-root[data-resizing=col] *{user-select:none;cursor:col-resize}",
-			".dsh-ct-side-head{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 12px;border-bottom:.5px solid var(--dsw-alias-border-l3)}",
+			".dsh-ct-side-head{flex:none;display:flex;align-items:center;gap:6px;height:37.5px;padding:0 6px 0 12px;border-bottom:.5px solid var(--dsw-alias-border-l3)}",
 			".dsh-ct-side-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600}",
 			".dsh-ct-side-more{flex:none;display:inline-flex;align-items:center}",
 			".dsh-ct-icon.dsh-ct-side-more-btn{width:24px;height:24px}",
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]{position:relative;padding-right:30px}",
 			".dsh-ct-side-menu.dsh-ct-side-menu [role=\"menuitem\"]>svg{position:absolute;right:8px;top:50%;translate:0 -50%}",
 			".dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}",
+			".dsh-ct-root[data-rightbar] .dsh-ct-side-list{padding-top:2px}",
 			".dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}",
 			".dsh-ct-side-footer{flex:none;box-sizing:border-box;padding:4px 8px 10px 8px}",
 			".dsh-ct-ghost-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;height:44px;padding:0 12px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;user-select:none}",
@@ -18038,6 +18425,7 @@ window.__ModuleLoader__.load({
 			".dsh-ct-danger-outline.dsh-ct-danger-outline{color:var(--dsw-alias-state-error-primary);--dsh-button-outline-color:var(--dsw-alias-state-error-primary)}",
 			".dsh-ct-main{flex:1;box-sizing:border-box;min-width:0;display:flex;flex-direction:column;min-height:0;background:transparent}",
 			".dsh-ct-out{position:relative;flex:1;min-height:0;overflow:hidden;padding:6px 8px 8px}",
+			".dsh-ct-root-rightbar .dsh-ct-out{overflow:auto}",
 			".dsh-ct-screen{position:absolute;top:6px;left:8px;right:8px;bottom:8px;display:none}",
 			".dsh-ct-screen-active{display:block}",
 			".dsh-ct-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);font-size:12px;text-align:center;padding:0 32px}",
@@ -18052,6 +18440,14 @@ window.__ModuleLoader__.load({
 			".dsh-ct-ac-body{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code),ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:18px}",
 			".dsh-ct-ac-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:14px}",
 			".dsh-ct-ac-foot{display:flex;align-items:center;height:22px;margin-top:2px;padding:0 8px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-dimmed);font-size:10.5px;user-select:none}",
+			".dsh-ct-entry-settings{display:flex;flex-direction:column;min-width:0}",
+			".dsh-ct-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}",
+			".dsh-ct-entry-copy{display:flex;flex-direction:column;gap:10px;min-width:0}",
+			".dsh-ct-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}",
+			".dsh-ct-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}",
+			".dsh-ct-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}",
+			".dsh-ct-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}",
+			".dsh-ct-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}",
 			composerSeatCss("dsh-ct-root")
 		].join("\n");
 		/**
@@ -18195,6 +18591,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "新建终端",
 			"sidebar.menu.new": "新增终端",
 			"sidebar.filter.all": "显示所有工作区",
+			"sidebar.menu.settings": "设置",
+			"entry.settings.title": "插件入口",
+			"entry.settings.description": "自定义插件入口位置（支持多选）",
+			"entry.settings.leftSidebar": "左侧边栏",
+			"entry.settings.conversationTab": "会话标签页",
+			"entry.settings.rightSidebar": "右侧边栏",
+			"rightbar.description": "在右侧边栏运行终端",
 			"main.hint": "请在左侧工作区点击 ＋ 新建一个终端",
 			"main.hintNoWorkspace": "先在 DSH 侧栏新建一个工作区，再回到这里点击 ＋ 打开终端",
 			"terminal.rename": "重命名",
@@ -18253,6 +18656,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "New terminal",
 			"sidebar.menu.new": "New terminal",
 			"sidebar.filter.all": "Show all workspaces",
+			"sidebar.menu.settings": "Settings",
+			"entry.settings.title": "Plugin entry points",
+			"entry.settings.description": "Customize where the plugin entry appears (multiple choices allowed)",
+			"entry.settings.leftSidebar": "Left sidebar",
+			"entry.settings.conversationTab": "Conversation tabs",
+			"entry.settings.rightSidebar": "Right sidebar",
+			"rightbar.description": "Run a terminal in the right sidebar",
 			"main.hint": "Click ＋ on a workspace on the left to open a terminal",
 			"main.hintNoWorkspace": "Create a workspace in the DSH sidebar first, then come back and click ＋ to open a terminal",
 			"terminal.rename": "Rename",
@@ -18311,6 +18721,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "新しいターミナル",
 			"sidebar.menu.new": "ターミナルを追加",
 			"sidebar.filter.all": "すべてのワークスペースを表示",
+			"sidebar.menu.settings": "設定",
+			"entry.settings.title": "プラグインの入口",
+			"entry.settings.description": "プラグインの入口の表示場所をカスタマイズ（複数選択可）",
+			"entry.settings.leftSidebar": "左サイドバー",
+			"entry.settings.conversationTab": "会話タブ",
+			"entry.settings.rightSidebar": "右サイドバー",
+			"rightbar.description": "右サイドバーでターミナルを実行",
 			"main.hint": "左のワークスペースの ＋ をクリックしてターミナルを開きます",
 			"main.hintNoWorkspace": "先に DSH のサイドバーでワークスペースを作成し、戻って ＋ をクリックするとターミナルを開けます",
 			"terminal.rename": "名前を変更",
@@ -18369,6 +18786,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "Nueva terminal",
 			"sidebar.menu.new": "Añadir terminal",
 			"sidebar.filter.all": "Mostrar todos los espacios de trabajo",
+			"sidebar.menu.settings": "Ajustes",
+			"entry.settings.title": "Entrada del plugin",
+			"entry.settings.description": "Personaliza dónde aparece la entrada del plugin (selección múltiple)",
+			"entry.settings.leftSidebar": "Barra lateral izquierda",
+			"entry.settings.conversationTab": "Pestañas de conversación",
+			"entry.settings.rightSidebar": "Barra lateral derecha",
+			"rightbar.description": "Ejecuta una terminal en la barra lateral derecha",
 			"main.hint": "Haz clic en ＋ de un espacio de trabajo a la izquierda para abrir una terminal",
 			"main.hintNoWorkspace": "Crea primero un espacio de trabajo en la barra lateral de DSH; luego vuelve y haz clic en ＋ para abrir una terminal",
 			"terminal.rename": "Renombrar",
@@ -18427,6 +18851,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "Nouveau terminal",
 			"sidebar.menu.new": "Ajouter un terminal",
 			"sidebar.filter.all": "Afficher tous les espaces de travail",
+			"sidebar.menu.settings": "Paramètres",
+			"entry.settings.title": "Entrée du greffon",
+			"entry.settings.description": "Personnalisez l'emplacement de l'entrée du greffon (sélection multiple)",
+			"entry.settings.leftSidebar": "Barre latérale gauche",
+			"entry.settings.conversationTab": "Onglets de conversation",
+			"entry.settings.rightSidebar": "Barre latérale droite",
+			"rightbar.description": "Exécuter un terminal dans la barre latérale droite",
 			"main.hint": "Cliquez sur ＋ sur un espace de travail à gauche pour ouvrir un terminal",
 			"main.hintNoWorkspace": "Créez d'abord un espace de travail dans la barre latérale de DSH, puis revenez et cliquez sur ＋ pour ouvrir un terminal",
 			"terminal.rename": "Renommer",
@@ -18485,6 +18916,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "Neues Terminal",
 			"sidebar.menu.new": "Terminal hinzufügen",
 			"sidebar.filter.all": "Alle Arbeitsbereiche anzeigen",
+			"sidebar.menu.settings": "Einstellungen",
+			"entry.settings.title": "Plugin-Einstieg",
+			"entry.settings.description": "Einstiegsposition des Plugins anpassen (Mehrfachauswahl möglich)",
+			"entry.settings.leftSidebar": "Linke Seitenleiste",
+			"entry.settings.conversationTab": "Gesprächs-Tabs",
+			"entry.settings.rightSidebar": "Rechte Seitenleiste",
+			"rightbar.description": "Terminal in der rechten Seitenleiste ausführen",
 			"main.hint": "Klicke links in einem Arbeitsbereich auf ＋, um ein Terminal zu öffnen",
 			"main.hintNoWorkspace": "Lege zuerst einen Arbeitsbereich in der DSH-Seitenleiste an und klicke dann hier auf ＋, um ein Terminal zu öffnen",
 			"terminal.rename": "Umbenennen",
@@ -18543,6 +18981,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "Новый терминал",
 			"sidebar.menu.new": "Добавить терминал",
 			"sidebar.filter.all": "Показать все рабочие пространства",
+			"sidebar.menu.settings": "Настройки",
+			"entry.settings.title": "Вход в плагин",
+			"entry.settings.description": "Настройте расположение входа в плагин (можно выбрать несколько)",
+			"entry.settings.leftSidebar": "Левая боковая панель",
+			"entry.settings.conversationTab": "Вкладки чата",
+			"entry.settings.rightSidebar": "Правая боковая панель",
+			"rightbar.description": "Запустить терминал в правой боковой панели",
 			"main.hint": "Нажмите ＋ в рабочем пространстве слева, чтобы открыть терминал",
 			"main.hintNoWorkspace": "Сначала создайте рабочее пространство в боковой панели DSH, затем вернитесь и нажмите ＋, чтобы открыть терминал",
 			"terminal.rename": "Переименовать",
@@ -18601,6 +19046,13 @@ window.__ModuleLoader__.load({
 			"sidebar.new": "Novo terminal",
 			"sidebar.menu.new": "Adicionar terminal",
 			"sidebar.filter.all": "Mostrar todos os espaços de trabalho",
+			"sidebar.menu.settings": "Configurações",
+			"entry.settings.title": "Entrada do plugin",
+			"entry.settings.description": "Personalize onde a entrada do plugin aparece (várias opções permitidas)",
+			"entry.settings.leftSidebar": "Barra lateral esquerda",
+			"entry.settings.conversationTab": "Abas de conversa",
+			"entry.settings.rightSidebar": "Barra lateral direita",
+			"rightbar.description": "Executar um terminal na barra lateral direita",
 			"main.hint": "Clique em ＋ em um espaço de trabalho à esquerda para abrir um terminal",
 			"main.hintNoWorkspace": "Crie primeiro um espaço de trabalho na barra lateral do DSH; depois volte e clique em ＋ para abrir um terminal",
 			"terminal.rename": "Renomear",
@@ -18737,6 +19189,33 @@ window.__ModuleLoader__.load({
 		* Plugins and Automated Tasks instead of replacing either of them.
 		*/
 		const PANEL_ID = "cool-terminal";
+		/** The right-sidebar tab type and the guide card that opens it. */
+		const RIGHTBAR_TAB_ID = "dsh-cool-terminal";
+		const RIGHTBAR_TAB_KIND = "cool-terminal";
+		/**
+		* Keep one slot registration alive while its entry-location switch is on.
+		* @param location - the preference that decides whether the entry exists.
+		* @param register - install the registration and return its disposer.
+		* @returns a disposer that removes both the subscription and the entry.
+		*/
+		function bindEntry(location, register) {
+			let dispose;
+			const sync = () => {
+				if (getEntryPrefs()[location]) {
+					if (dispose === void 0) dispose = register();
+				} else if (dispose !== void 0) {
+					dispose();
+					dispose = void 0;
+				}
+			};
+			const unsubscribe = subscribeEntryPrefs(sync);
+			sync();
+			return () => {
+				unsubscribe();
+				dispose?.();
+				dispose = void 0;
+			};
+		}
 		function apply(ctx) {
 			const slots = ctx.get("slots");
 			if (slots === void 0) return;
@@ -18754,13 +19233,34 @@ window.__ModuleLoader__.load({
 			});
 			const t = (key, params) => translate(key, params);
 			const bridge = createWorkspaceBridge();
-			if (typeof ctx.inject === "function") ctx.inject(["workspaces"], (workspaceCtx) => {
-				const workspaces = workspaceCtx.get("workspaces");
-				if (workspaces === void 0 || workspaces.list === void 0) return;
-				workspaceCtx.effect(() => bridge.attach(workspaces.list), "dsh-cool-terminal: workspace subscription");
-			});
-			const { View, Panel, dispose } = createTerminalView(bridge, t);
-			ctx.effect(() => () => dispose(), "dsh-cool-terminal: terminal teardown");
+			const pluginDetails = createPluginDetailsBridge("dsh-cool-terminal");
+			if (typeof ctx.inject === "function") {
+				ctx.inject(["workspaces"], (workspaceCtx) => {
+					const workspaces = workspaceCtx.get("workspaces");
+					if (workspaces === void 0 || workspaces.list === void 0) return;
+					workspaceCtx.effect(() => bridge.attach(workspaces.list), "dsh-cool-terminal: workspace subscription");
+				});
+				ctx.inject(["pluginNavigation"], (navigationCtx) => {
+					const navigation = navigationCtx.get("pluginNavigation");
+					if (navigation === void 0) return;
+					navigationCtx.effect(() => pluginDetails.attach(navigation), "dsh-cool-terminal: plugin details navigation");
+				});
+			}
+			const terminalState = createTerminalStateStore();
+			const terminalSync = createTerminalViewSync();
+			const mainTerminal = createTerminalView(bridge, t, pluginDetails, terminalState, terminalSync, "primary");
+			const rightbarTerminal = createTerminalView(bridge, t, pluginDetails, terminalState, terminalSync, "rightbar");
+			ctx.effect(() => () => {
+				mainTerminal.dispose();
+				rightbarTerminal.dispose();
+			}, "dsh-cool-terminal: terminal teardown");
+			const { View, Panel } = mainTerminal;
+			const entrySettings = {
+				name: "plugins.bundle.config",
+				key: "dsh-cool-terminal"
+			};
+			if (locale !== void 0) entrySettings.locale = NS;
+			slots.inject("plugins.bundle.config", () => slots.register(entrySettings, createEntrySettings(t)));
 			startAutostartConsoles();
 			const entry = {
 				name: "conversation.view",
@@ -18769,7 +19269,7 @@ window.__ModuleLoader__.load({
 				label: () => t("view.tab")
 			};
 			if (locale !== void 0) entry.locale = NS;
-			slots.inject("conversation.view", () => slots.register(entry, View));
+			ctx.effect(() => bindEntry("conversationTab", () => slots.inject("conversation.view", () => slots.register(entry, View))), "dsh-cool-terminal: conversation view entry");
 			const panelEntry = {
 				name: "main",
 				key: PANEL_ID
@@ -18783,7 +19283,43 @@ window.__ModuleLoader__.load({
 				label: () => t("view.tab")
 			};
 			if (locale !== void 0) rowEntry.locale = NS;
-			slots.inject("sidebar.panellist", () => slots.register(rowEntry, TerminalPanelIcon));
+			ctx.effect(() => bindEntry("leftSidebar", () => slots.inject("sidebar.panellist", () => slots.register(rowEntry, TerminalPanelIcon))), "dsh-cool-terminal: left sidebar entry");
+			if (typeof ctx.inject === "function") ctx.inject(["sidebarRight", "sidebarRightTabs"], (rightbarCtx) => {
+				const sidebarRight = rightbarCtx.get("sidebarRight");
+				const rightbarTabs = rightbarCtx.get("sidebarRightTabs");
+				const rightbarSlots = rightbarCtx.get("slots");
+				if (sidebarRight === void 0 || rightbarTabs === void 0 || rightbarSlots === void 0) return;
+				rightbarCtx.effect(() => bindEntry("rightSidebar", () => {
+					const disposers = [];
+					disposers.push(rightbarTabs.register({
+						id: RIGHTBAR_TAB_ID,
+						kind: RIGHTBAR_TAB_KIND,
+						keepMounted: true,
+						title: () => t("view.tab"),
+						guide: [{
+							id: "terminal",
+							order: 40,
+							title: () => t("view.tab"),
+							description: () => t("rightbar.description"),
+							icon: TerminalArtworkIcon
+						}]
+					}));
+					const bodyEntry = {
+						name: "sidebar.right.pane.tab",
+						key: RIGHTBAR_TAB_ID
+					};
+					if (locale !== void 0) bodyEntry.locale = NS;
+					disposers.push(rightbarSlots.inject("sidebar.right.pane.tab", () => rightbarSlots.register(bodyEntry, rightbarTerminal.Rightbar)));
+					return () => {
+						try {
+							if (typeof sidebarRight.closeIn === "function") {
+								for (const open of sidebarRight.openTabs.getSnapshot()) if (open.kind === RIGHTBAR_TAB_KIND) sidebarRight.closeIn(open.sessionId, open.tabId);
+							}
+						} catch {}
+						for (const dispose of disposers.reverse()) dispose();
+					};
+				}), "dsh-cool-terminal: right sidebar entries");
+			});
 			const probeMain = () => {
 				try {
 					return slots.entries("main").some((candidate) => candidate.options.key === PANEL_ID);

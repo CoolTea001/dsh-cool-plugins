@@ -4,9 +4,9 @@
  * The bar is the top seam of the terminal sidebar, above the scrolling
  * workspace list. Its menu holds the column's workspace-level actions —
  * creating a console (`New terminal`, with a workspace chooser as its second
- * level) and which workspaces the list shows. The common-commands dialog keeps
- * its own footer button at the bottom of the column, so the list owns the
- * whole space between the two.
+ * level), which workspaces the list shows, and the link to this plugin's
+ * settings page. The common-commands dialog keeps its own footer button at the
+ * bottom of the column, so the list owns the whole space between the two.
  *
  * The menu itself is the shell's `Menu`: it owns the anchored card, the child
  * card, the keyboard walk, Escape, and focus return, so this file only decides
@@ -33,6 +33,10 @@ export interface SidebarHeaderProps {
     readonly onShowAll: (next: boolean) => void;
     /** Create a console in one workspace and reveal it. */
     readonly onNewTerminal: (key: string) => void;
+    /** Whether DSH exposes its plugin navigation service. */
+    readonly showPluginSettings: boolean;
+    /** Open this plugin's details page in the Plugins panel. */
+    readonly onOpenPluginSettings: () => void;
 }
 /**
  * Render the sidebar's title bar.

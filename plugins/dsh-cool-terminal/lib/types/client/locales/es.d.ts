@@ -9,6 +9,13 @@ export declare const es: {
     'sidebar.new': string;
     'sidebar.menu.new': string;
     'sidebar.filter.all': string;
+    'sidebar.menu.settings': string;
+    'entry.settings.title': string;
+    'entry.settings.description': string;
+    'entry.settings.leftSidebar': string;
+    'entry.settings.conversationTab': string;
+    'entry.settings.rightSidebar': string;
+    'rightbar.description': string;
     'main.hint': string;
     'main.hintNoWorkspace': string;
     'terminal.rename': string;

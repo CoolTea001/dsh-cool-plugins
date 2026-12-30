@@ -62,12 +62,14 @@ import {
 import { CommandsDialog } from './commands-dialog.js'
 import { attachClipboardShortcuts } from './clipboard.js'
 import { StartupDialog } from './startup-dialog.js'
-import { loadCommands, saveCommands, type CommandDef } from './commands.js'
+import type { CommandDef } from './commands.js'
 import { writeGeometry } from './geometry.js'
 import { ResizablePanel } from '@dsh-cool/ui'
 import { SIDE_BOUNDS, SIDE_STORE } from './layout.js'
 import { SidebarHeader } from './sidebar-header.js'
-import { readShowAll, writeShowAll } from './sidebar-prefs.js'
+import type { PluginDetailsBridge } from './plugin-details.js'
+import type { TerminalStateStore } from './terminal-state.js'
+import type { TerminalSize, TerminalViewSync } from './terminal-sync.js'
 import {
   anchorOf,
   classify,
@@ -97,22 +99,14 @@ import {
 import {
   SESSION_KEY,
   addTerminal,
-  loadAccount,
-  loadExpanded,
-  loadSelection,
   moveTerminal,
   removeTerminal,
   renameTerminal,
-  saveAccount,
-  saveExpanded,
-  saveSelection,
   setTerminalStartup,
   startupCommand,
   terminalsFor,
   withTerminalList,
-  type TerminalAccount,
   type TerminalDef,
-  type TerminalSelection,
   type WorkspaceBridge,
 } from './terminals.js'
 import type { Translate } from './locales.js'
@@ -617,6 +611,8 @@ export interface TerminalViewHandle {
    * never drawn in two places at once.
    */
   readonly Panel: React.ComponentType<any>
+  /** The right-sidebar page form, with its own runtime map and storage scope. */
+  readonly Rightbar: React.ComponentType<any>
   /** Close every PTY and dispose every xterm instance. */
   dispose(): void
 }
@@ -626,9 +622,20 @@ export interface TerminalViewHandle {
  * @param bridge - late-bound Workspace list source.
  * @param t - translator for every string the tab renders, including the ones
  *   written outside React (the failure banner, the exit status).
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @param stateStore - shared workspace/console state across every surface.
+ * @param sync - primary/secondary geometry coordination for two visible surfaces.
+ * @param role - whether this surface owns the PTY geometry.
  * @returns the Conversation View component plus a plugin-lifetime disposer.
  */
-export function createTerminalView(bridge: WorkspaceBridge, t: Translate): TerminalViewHandle {
+export function createTerminalView(
+  bridge: WorkspaceBridge,
+  t: Translate,
+  pluginDetails: PluginDetailsBridge,
+  stateStore: TerminalStateStore,
+  sync: TerminalViewSync,
+  role: 'primary' | 'rightbar',
+): TerminalViewHandle {
   /** Live consoles; survives this View being unmounted. */
   const runtimes = new Map<string, Runtime>()
   /** Console ids whose screen element is mounted, in first-activation order. */
@@ -675,6 +682,14 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
   function fitRuntime(runtime: Runtime): void {
     const element = runtime.element
     if (element === undefined || element.clientWidth === 0 || element.clientHeight === 0) return
+    const secondary = role === 'rightbar' && sync.isPrimaryActive()
+    if (secondary) {
+      const shared = sync.geometryOf(runtime.id)
+      if (shared !== undefined) {
+        applySharedGeometry(runtime, shared)
+        return
+      }
+    }
     const cols = runtime.term.cols
     const rows = runtime.term.rows
     try {
@@ -682,9 +697,24 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     } catch {
       return
     }
+    if (role === 'primary') {
+      sync.publishGeometry(runtime.id, { cols: runtime.term.cols, rows: runtime.term.rows })
+    }
     if (runtime.term.cols === cols && runtime.term.rows === rows) return
+    if (secondary) return
     writeGeometry(runtime.id, runtime.term.cols, runtime.term.rows)
     if (runtime.terminalId !== undefined) scheduleResize(runtime)
+  }
+
+  /**
+   * Resize a secondary surface to the geometry the primary surface owns.
+   * @param runtime - the console's runtime on this surface.
+   * @param size - the shared grid size.
+   */
+  function applySharedGeometry(runtime: Runtime, size: TerminalSize): void {
+    if (runtime.term.cols === size.cols && runtime.term.rows === size.rows) return
+    runtime.term.resize(size.cols, size.rows)
+    runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1))
   }
 
   /** Watch whichever screen element currently hosts this runtime's xterm. */
@@ -1006,16 +1036,25 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     setStatus(runtime, 'starting')
     bumpView()
     try {
+      const secondary = role === 'rightbar' && sync.isPrimaryActive()
+      const shared = secondary ? sync.geometryOf(runtime.id) : undefined
       // A hidden or zero-sized screen cannot be measured; fit() then keeps the
       // current geometry rather than collapsing the terminal.
-      try {
-        runtime.fit.fit()
-      } catch {
-        /* measurement is best-effort */
+      if (shared !== undefined) {
+        applySharedGeometry(runtime, shared)
+      } else {
+        try {
+          runtime.fit.fit()
+        } catch {
+          /* measurement is best-effort */
+        }
       }
       const cols = runtime.term.cols
       const rows = runtime.term.rows
-      writeGeometry(runtime.id, cols, rows)
+      if (!secondary) {
+        writeGeometry(runtime.id, cols, rows)
+        if (role === 'primary') sync.publishGeometry(runtime.id, { cols, rows })
+      }
       const workspaceId = group.kind === 'workspace' ? group.key : undefined
       // `runtime.id` is the console id; the Host uses it to hand back a shell
       // this console already owns, which is what survives a page reload.
@@ -1036,7 +1075,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       }
       runtime.terminalId = result.terminalId
       if (typeof result.shell === 'string') runtime.shell = result.shell
-      if (runtime.term.cols !== cols || runtime.term.rows !== rows) scheduleResize(runtime)
+      if (!secondary && (runtime.term.cols !== cols || runtime.term.rows !== rows)) scheduleResize(runtime)
       setStatus(runtime, 'live')
       attachStream(runtime)
       bumpView()
@@ -1063,9 +1102,23 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
    */
   function TerminalPage(props: any): React.ReactElement {
     const standalone = props?.standalone === true
+    const rightbar = role === 'rightbar' || props?.rightbar === true
     const sessionId = standalone || typeof props?.sessionId !== 'string' ? undefined : props.sessionId
     const snapshot = React.useSyncExternalStore(bridge.subscribe, bridge.getSnapshot, bridge.getSnapshot)
-    const [account, setAccount] = React.useState<TerminalAccount>(() => loadAccount())
+    const pluginSettingsAvailable = React.useSyncExternalStore(
+      pluginDetails.subscribe,
+      pluginDetails.isAvailable,
+      pluginDetails.isAvailable,
+    )
+    const state = React.useSyncExternalStore(stateStore.subscribe, stateStore.getSnapshot, stateStore.getSnapshot)
+    const { account, selection, expanded, showAll, commands } = state
+    const { setAccount, setSelection, setExpanded, setShowAll, setCommands } = stateStore
+    const primaryActive = React.useSyncExternalStore(sync.subscribePrimary, sync.isPrimaryActive, sync.isPrimaryActive)
+    const sharedGeometry = React.useSyncExternalStore(
+      sync.subscribeGeometry,
+      sync.geometrySnapshot,
+      sync.geometrySnapshot,
+    )
     /** Per-console phase and command preview; seeded from the Host and then
      *  kept live by the shared activity stream. */
     const [activities, setActivities] = React.useState<Record<string, TerminalActivity>>(
@@ -1076,7 +1129,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     // moves between them expects the same shell, not two independent ones. The
     // tab's session group is the one asymmetry, and a selection naming it is
     // simply not drawable in the panel — the repair effect below replaces it.
-    const [selection, setSelection] = React.useState<TerminalSelection | null>(() => loadSelection())
     const [renamingId, setRenamingId] = React.useState<string | null>(null)
     const [renameDraft, setRenameDraft] = React.useState('')
     /** Console whose row overflow menu is open, if any. */
@@ -1097,11 +1149,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     /** The insertion slot the drag currently hovers, inside `drag.key`'s
      *  group; null once the pointer leaves that group's list. */
     const [slot, setSlot] = React.useState<number | null>(null)
-    /** Groups the user expanded; anything absent is collapsed. */
-    const [expanded, setExpanded] = React.useState<readonly string[]>(() => loadExpanded())
-    /** Which workspaces the title bar's menu asks the list to show. */
-    /** Whether the column lists every workspace, or only the ones with a console. */
-    const [showAll, setShowAll] = React.useState<boolean>(() => readShowAll())
     const [version, setVersion] = React.useState(0)
     const bump = React.useCallback((): void => setVersion((value) => value + 1), [])
     /** Escape unmounts the rename input, and the unmount fires blur; this
@@ -1117,6 +1164,36 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
      * mid-gesture attribute the shared stylesheet reads.
      */
     const pageRef = React.useRef<HTMLDivElement | null>(null)
+    /** Identity of a mounted primary surface, for the shared visibility flag. */
+    const primaryPageId = React.useRef<symbol | null>(null)
+    if (role === 'primary' && primaryPageId.current === null) {
+      primaryPageId.current = Symbol('terminal-page')
+    }
+    React.useEffect(() => {
+      if (role !== 'primary' || primaryPageId.current === null) return
+      const id = primaryPageId.current
+      sync.setPrimary(id, true)
+      return () => sync.setPrimary(id, false)
+    }, [])
+    React.useEffect(() => {
+      if (role === 'rightbar') {
+        if (primaryActive) {
+          for (const runtime of runtimes.values()) {
+            const size = sharedGeometry[runtime.id]
+            if (size !== undefined && runtime.element !== undefined) applySharedGeometry(runtime, size)
+          }
+        } else {
+          for (const runtime of runtimes.values()) {
+            if (runtime.element !== undefined) fitRuntime(runtime)
+          }
+        }
+        return
+      }
+      if (!primaryActive) return
+      for (const runtime of runtimes.values()) {
+        if (runtime.element !== undefined) fitRuntime(runtime)
+      }
+    }, [primaryActive, sharedGeometry])
     /**
      * Whether the reader has picked a console in this seat.
      *
@@ -1132,7 +1209,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     /** The common-commands dialog, and the commands it manages (persisted in
      *  `commands.ts`; the dialog only renders and reports changes upward). */
     const [commandsOpen, setCommandsOpen] = React.useState(false)
-    const [commands, setCommands] = React.useState<CommandDef[]>(() => loadCommands())
     /** Mirror of `commandsOpen` for effects that must not depend on it: the
      *  dialog owns the keyboard while it is up, so a stream reconnect that
      *  bumps `version` must not refocus the terminal out of its inputs. */
@@ -1168,6 +1244,25 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       return [...ids]
     }, [account])
     const consoleIdsKey = consoleIds.join('\n')
+
+    // A console can be deleted from another surface now that every surface
+    // shares one account. Dispose this surface's stale xterm as well instead of
+    // leaving an orphaned screen behind after the shared list shrinks.
+    React.useEffect(() => {
+      const live = new Set(consoleIds)
+      let removed = false
+      for (const id of [...runtimes.keys()]) {
+        if (live.has(id)) continue
+        const runtime = runtimes.get(id)
+        if (runtime !== undefined) disposeRuntime(runtime)
+        runtimes.delete(id)
+        screens.delete(id)
+        const index = openIds.indexOf(id)
+        if (index >= 0) openIds.splice(index, 1)
+        removed = true
+      }
+      if (removed) bump()
+    }, [consoleIdsKey])
 
     // Hand this mount's context to everything in the plugin closure that
     // outlives it — the keystroke path and the SSE handlers (see
@@ -1232,28 +1327,6 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       () => (showAll ? rows : rows.filter((row) => terminalsFor(account, row.key).length > 0)),
       [rows, account, showAll],
     )
-
-    React.useEffect(() => {
-      saveAccount(account)
-    }, [account])
-
-    React.useEffect(() => {
-      writeShowAll(showAll)
-    }, [showAll])
-
-    React.useEffect(() => {
-      saveExpanded(expanded)
-    }, [expanded])
-
-    // Remember the active console: the next page load reopens this one rather
-    // than the first console of the first group.
-    React.useEffect(() => {
-      saveSelection(selection)
-    }, [selection])
-
-    React.useEffect(() => {
-      saveCommands(commands)
-    }, [commands])
 
     // Ask the Host for the current phase of every console this page knows. A
     // cached value is only a first paint; this response, followed by the live
@@ -1415,6 +1488,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
           created.element = element
           runtimes.set(id, created)
           observeScreen(created, element)
+          fitRuntime(created)
           continue
         }
         if (runtime.term.textarea !== undefined) runtime.term.textarea.setAttribute('aria-label', inputLabel)
@@ -1424,6 +1498,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         runtime.element = element
         runtime.term.refresh(0, Math.max(0, runtime.term.rows - 1))
         observeScreen(runtime, element)
+        fitRuntime(runtime)
       }
     })
 
@@ -1947,6 +2022,8 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
         showAll,
         onShowAll: setShowAll,
         onNewTerminal: addConsole,
+        showPluginSettings: pluginSettingsAvailable,
+        onOpenPluginSettings: () => pluginDetails.open(),
       }),
       // `y` only: a console name is elided, never reached by scrolling
       // sideways, so a horizontal bar here would advertise a gesture with
@@ -2133,7 +2210,7 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
 
     return h('div', {
       ref: pageRef,
-      className: 'dsh-ct-root',
+      className: `dsh-ct-root${rightbar ? ' dsh-ct-root-rightbar' : ''}`,
       // No `data-resizing` here: the shared panel sets that attribute on this
       // very element for the length of a drag, so the page's cursor and its
       // selection lock follow the gesture without this View re-rendering.
@@ -2142,12 +2219,15 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
       // area instead of the transcript's content column. Only the tab form
       // declares it: the standalone panel has no transcript around it, and the
       // attribute's own rule would then be answering a question nothing asked.
-      'data-conversation-composer-overlay': standalone ? undefined : '',
+      'data-conversation-composer-overlay': standalone || rightbar ? undefined : '',
       // Selects the standalone form of the page. Among other things the
       // stylesheet keys the sidebar column's window-strip inset on it (see the
       // top-clearance rules in `styles.ts`); the tab sits below the
       // Conversation's own header and must not take that padding too.
       'data-standalone': standalone ? '' : undefined,
+      // Selects the rightbar form, whose pane already supplies the sidebar
+      // chrome and therefore must not take the standalone frame inset.
+      'data-rightbar': rightbar ? '' : undefined,
     }, sidebar, main, commandsDialog, removeDialog, startupDialog)
   }
 
@@ -2168,9 +2248,15 @@ export function createTerminalView(bridge: WorkspaceBridge, t: Translate): Termi
     return h(TerminalPage, { ...props, standalone: true })
   }
 
+  /** The right-sidebar tab occupant: the same full page in a session. */
+  function TerminalRightbar(props: any): React.ReactElement {
+    return h(TerminalPage, { ...props, rightbar: true })
+  }
+
   return {
     View: TerminalView,
     Panel: TerminalPanel,
+    Rightbar: TerminalRightbar,
     dispose(): void {
       themeObserver?.disconnect()
       themeObserver = undefined

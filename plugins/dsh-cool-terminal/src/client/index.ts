@@ -10,6 +10,16 @@
 import { createTerminalView } from './terminal.js'
 import { startAutostartConsoles } from './autostart.js'
 import { createWorkspaceBridge } from './terminals.js'
+import { createPluginDetailsBridge } from './plugin-details.js'
+import { createEntrySettings } from './entry-settings.js'
+import {
+  getEntryPrefs,
+  subscribeEntryPrefs,
+  type EntryLocation,
+} from './entry-prefs.js'
+import { createTerminalStateStore } from './terminal-state.js'
+import { createTerminalViewSync } from './terminal-sync.js'
+import { TerminalArtworkIcon } from './plugin-icon.js'
 import { insertTerminalStyles } from './styles.js'
 import { TerminalPanelIcon } from './panel-icon.js'
 import { installTerminalShortcut } from './shortcut.js'
@@ -33,6 +43,35 @@ export const inject = ['slots']
  * Plugins and Automated Tasks instead of replacing either of them.
  */
 const PANEL_ID = 'cool-terminal'
+
+/** The right-sidebar tab type and the guide card that opens it. */
+const RIGHTBAR_TAB_ID = 'dsh-cool-terminal'
+const RIGHTBAR_TAB_KIND = 'cool-terminal'
+
+/**
+ * Keep one slot registration alive while its entry-location switch is on.
+ * @param location - the preference that decides whether the entry exists.
+ * @param register - install the registration and return its disposer.
+ * @returns a disposer that removes both the subscription and the entry.
+ */
+function bindEntry(location: EntryLocation, register: () => () => void): () => void {
+  let dispose: (() => void) | undefined
+  const sync = (): void => {
+    if (getEntryPrefs()[location]) {
+      if (dispose === undefined) dispose = register()
+    } else if (dispose !== undefined) {
+      dispose()
+      dispose = undefined
+    }
+  }
+  const unsubscribe = subscribeEntryPrefs(sync)
+  sync()
+  return () => {
+    unsubscribe()
+    dispose?.()
+    dispose = undefined
+  }
+}
 
 export function apply(ctx: any) {
   const slots = ctx.get('slots')
@@ -77,6 +116,7 @@ export function apply(ctx: any) {
   const t: Translate = (key, params) => translate(key, params)
 
   const bridge = createWorkspaceBridge()
+  const pluginDetails = createPluginDetailsBridge('dsh-cool-terminal')
   // Optional collaborator: a client runtime without `ctx.inject` keeps the tab
   // and simply shows no workspace groups.
   if (typeof ctx.inject === 'function') {
@@ -86,6 +126,16 @@ export function apply(ctx: any) {
       workspaceCtx.effect(
         () => bridge.attach(workspaces.list),
         'dsh-cool-terminal: workspace subscription',
+      )
+    })
+    // The plugin manager provides this only while the current Peer may read
+    // the plugin inventory, so the menu row appears and disappears with it.
+    ctx.inject(['pluginNavigation'], (navigationCtx: any) => {
+      const navigation = navigationCtx.get('pluginNavigation')
+      if (navigation === undefined) return
+      navigationCtx.effect(
+        () => pluginDetails.attach(navigation),
+        'dsh-cool-terminal: plugin details navigation',
       )
     })
   }
@@ -107,8 +157,23 @@ export function apply(ctx: any) {
   // The view owns real PTYs and xterm instances held outside React's tree, so
   // unloading this plugin (reload or HMR) closes every shell instead of
   // orphaning it.
-  const { View, Panel, dispose } = createTerminalView(bridge, t)
-  ctx.effect(() => () => dispose(), 'dsh-cool-terminal: terminal teardown')
+  const terminalState = createTerminalStateStore()
+  const terminalSync = createTerminalViewSync()
+  const mainTerminal = createTerminalView(bridge, t, pluginDetails, terminalState, terminalSync, 'primary')
+  const rightbarTerminal = createTerminalView(bridge, t, pluginDetails, terminalState, terminalSync, 'rightbar')
+  ctx.effect(() => () => {
+    mainTerminal.dispose()
+    rightbarTerminal.dispose()
+  }, 'dsh-cool-terminal: terminal teardown')
+  const { View, Panel } = mainTerminal
+
+  // The details page reads the same switches the entry registrations follow.
+  const entrySettings: Record<string, unknown> = {
+    name: 'plugins.bundle.config',
+    key: 'dsh-cool-terminal',
+  }
+  if (locale !== undefined) entrySettings.locale = NS
+  slots.inject('plugins.bundle.config', () => slots.register(entrySettings, createEntrySettings(t)))
 
   // Command autostart: `apply` runs when the page boots, while the Terminal
   // tab (and therefore any console's PTY) exists only after it is selected.
@@ -128,7 +193,10 @@ export function apply(ctx: any) {
   // probe above saw the service that installs the face — see the comment there.
   if (locale !== undefined) entry.locale = NS
 
-  slots.inject('conversation.view', () => slots.register(entry, View))
+  ctx.effect(
+    () => bindEntry('conversationTab', () => slots.inject('conversation.view', () => slots.register(entry, View))),
+    'dsh-cool-terminal: conversation view entry',
+  )
 
   // The panel form of the same page: the sidebar row and the main panel it
   // opens. Both carry one id, because the row addresses the panel by it, and a
@@ -160,7 +228,62 @@ export function apply(ctx: any) {
     label: () => t('view.tab'),
   }
   if (locale !== undefined) rowEntry.locale = NS
-  slots.inject('sidebar.panellist', () => slots.register(rowEntry, TerminalPanelIcon))
+  ctx.effect(
+    () => bindEntry('leftSidebar', () => slots.inject('sidebar.panellist', () => slots.register(rowEntry, TerminalPanelIcon))),
+    'dsh-cool-terminal: left sidebar entry',
+  )
+
+  // The right sidebar gets the same full workspace page over the shared state
+  // store, with its own runtime map. It can sit beside a Conversation terminal
+  // tab, so the two surfaces keep separate xterm instances and coordinate the
+  // PTY geometry through the shared view sync.
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['sidebarRight', 'sidebarRightTabs'], (rightbarCtx: any) => {
+      const sidebarRight = rightbarCtx.get('sidebarRight')
+      const rightbarTabs = rightbarCtx.get('sidebarRightTabs')
+      const rightbarSlots = rightbarCtx.get('slots')
+      if (sidebarRight === undefined || rightbarTabs === undefined || rightbarSlots === undefined) return
+      rightbarCtx.effect(() => bindEntry('rightSidebar', () => {
+        const disposers: (() => void)[] = []
+        disposers.push(rightbarTabs.register({
+          id: RIGHTBAR_TAB_ID,
+          kind: RIGHTBAR_TAB_KIND,
+          keepMounted: true,
+          title: () => t('view.tab'),
+          guide: [{
+            id: 'terminal',
+            order: 40,
+            title: () => t('view.tab'),
+            description: () => t('rightbar.description'),
+            icon: TerminalArtworkIcon,
+          }],
+        }))
+        const bodyEntry: Record<string, unknown> = {
+          name: 'sidebar.right.pane.tab',
+          key: RIGHTBAR_TAB_ID,
+        }
+        if (locale !== undefined) bodyEntry.locale = NS
+        disposers.push(rightbarSlots.inject(
+          'sidebar.right.pane.tab',
+          () => rightbarSlots.register(bodyEntry, rightbarTerminal.Rightbar),
+        ))
+        return () => {
+          // Hiding the entry should not leave its already-open tabs behind
+          // without a registered type. closeIn is optional on older sidebars.
+          try {
+            if (typeof sidebarRight.closeIn === 'function') {
+              for (const open of sidebarRight.openTabs.getSnapshot()) {
+                if (open.kind === RIGHTBAR_TAB_KIND) sidebarRight.closeIn(open.sessionId, open.tabId)
+              }
+            }
+          } catch {
+            /* the rightbar inventory may be unavailable while tearing down */
+          }
+          for (const dispose of disposers.reverse()) dispose()
+        }
+      }), 'dsh-cool-terminal: right sidebar entries')
+    })
+  }
 
   // The keyboard route to the same panel: `⌘J` / `Ctrl+J` opens it, and closes
   // it again on a second press. See `shortcut.ts` for why no Web defaults are

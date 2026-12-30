@@ -18,6 +18,9 @@
  * than captured from whichever mount happened to create them.
  */
 import * as React from 'react';
+import type { PluginDetailsBridge } from './plugin-details.js';
+import type { TerminalStateStore } from './terminal-state.js';
+import type { TerminalViewSync } from './terminal-sync.js';
 import { type WorkspaceBridge } from './terminals.js';
 import type { Translate } from './locales.js';
 /** The result of {@link createTerminalView}. */
@@ -33,6 +36,8 @@ export interface TerminalViewHandle {
      * never drawn in two places at once.
      */
     readonly Panel: React.ComponentType<any>;
+    /** The right-sidebar page form, with its own runtime map and storage scope. */
+    readonly Rightbar: React.ComponentType<any>;
     /** Close every PTY and dispose every xterm instance. */
     dispose(): void;
 }
@@ -41,7 +46,11 @@ export interface TerminalViewHandle {
  * @param bridge - late-bound Workspace list source.
  * @param t - translator for every string the tab renders, including the ones
  *   written outside React (the failure banner, the exit status).
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @param stateStore - shared workspace/console state across every surface.
+ * @param sync - primary/secondary geometry coordination for two visible surfaces.
+ * @param role - whether this surface owns the PTY geometry.
  * @returns the Conversation View component plus a plugin-lifetime disposer.
  */
-export declare function createTerminalView(bridge: WorkspaceBridge, t: Translate): TerminalViewHandle;
+export declare function createTerminalView(bridge: WorkspaceBridge, t: Translate, pluginDetails: PluginDetailsBridge, stateStore: TerminalStateStore, sync: TerminalViewSync, role: 'primary' | 'rightbar'): TerminalViewHandle;
 //# sourceMappingURL=terminal.d.ts.map

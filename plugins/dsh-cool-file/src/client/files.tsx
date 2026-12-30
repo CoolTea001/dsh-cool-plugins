@@ -2293,10 +2293,6 @@ export function FilesView(props: { readonly sessionId?: unknown; readonly t: Tra
       ref={page}
       className={FILES_ROOT_CLASS}
       data-dsh-cool-file="view"
-      // The shell's full-bleed opt-in, the hook the trajectory and terminal
-      // views declare: the shell then drops the transcript width handles and
-      // gives this View the whole conversation body.
-      data-conversation-composer-overlay=""
       // No `data-resizing` here: the shared panel sets that attribute on this
       // very element for the length of a drag, so the page's cursor and its
       // selection lock follow the gesture without this View re-rendering.
