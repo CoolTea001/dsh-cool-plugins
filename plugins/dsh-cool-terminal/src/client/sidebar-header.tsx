@@ -4,9 +4,9 @@
  * The bar is the top seam of the terminal sidebar, above the scrolling
  * workspace list. Its menu holds the column's workspace-level actions —
  * creating a console (`New terminal`, with a workspace chooser as its second
- * level) and which workspaces the list shows. The common-commands dialog keeps
- * its own footer button at the bottom of the column, so the list owns the
- * whole space between the two.
+ * level), which workspaces the list shows, and the link to this plugin's
+ * settings page. The common-commands dialog keeps its own footer button at the
+ * bottom of the column, so the list owns the whole space between the two.
  *
  * The menu itself is the shell's `Menu`: it owns the anchored card, the child
  * card, the keyboard walk, Escape, and focus return, so this file only decides
@@ -44,6 +44,10 @@ export interface SidebarHeaderProps {
   readonly onShowAll: (next: boolean) => void
   /** Create a console in one workspace and reveal it. */
   readonly onNewTerminal: (key: string) => void
+  /** Whether DSH exposes its plugin navigation service. */
+  readonly showPluginSettings: boolean
+  /** Open this plugin's details page in the Plugins panel. */
+  readonly onOpenPluginSettings: () => void
 }
 
 /**
@@ -53,7 +57,7 @@ export interface SidebarHeaderProps {
  * @returns the header element with its More menu.
  */
 export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
-  const { t, groups, showAll, onShowAll, onNewTerminal } = props
+  const { t, groups, showAll, onShowAll, onNewTerminal, showPluginSettings, onOpenPluginSettings } = props
   const [open, setOpen] = React.useState(false)
   /** The trigger, named as the portaled card's CSS anchor. */
   const anchor = React.useRef<HTMLButtonElement | null>(null)
@@ -68,7 +72,7 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
   // a glyph beside one of them would make it look like a different kind of row
   // than the rest. The chevron on the submenu parent and the trailing check on
   // the one switch are the only marks, and they carry meaning.
-  const items: readonly MenuEntry[] = [
+  const items: MenuEntry[] = [
     {
       id: 'new',
       label: t('sidebar.menu.new'),
@@ -82,6 +86,12 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
     // made the reader compare two sentences to learn one fact.
     { id: 'show-all', label: t('sidebar.filter.all') },
   ]
+  if (showPluginSettings) {
+    items.push(
+      { type: 'separator', id: 'before-settings' },
+      { id: 'settings', label: t('sidebar.menu.settings') },
+    )
+  }
 
   return h('div', { className: 'dsh-ct-side-head' },
     h('span', { key: 'title', className: 'dsh-ct-side-title' }, t('sidebar.header')),
@@ -104,6 +114,7 @@ export function SidebarHeader(props: SidebarHeaderProps): React.ReactElement {
           setOpen(false)
           if (id.startsWith(NEW_PREFIX)) onNewTerminal(id.slice(NEW_PREFIX.length))
           else if (id === 'show-all') onShowAll(!showAll)
+          else if (id === 'settings') onOpenPluginSettings()
         },
         onClose: () => setOpen(false),
         anchor: h('button', {

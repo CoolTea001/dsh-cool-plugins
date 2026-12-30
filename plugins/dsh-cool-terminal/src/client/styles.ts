@@ -104,7 +104,7 @@ export const TERMINAL_CSS = [
   // Sidebar title bar: the column's name and its one More menu, over the
   // scrolling list. The hairline under it is what separates the bar from the
   // rows; the bar itself paints nothing, like the rest of the column.
-  '.dsh-ct-side-head{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 12px;border-bottom:.5px solid var(--dsw-alias-border-l3)}',
+  '.dsh-ct-side-head{flex:none;display:flex;align-items:center;gap:6px;height:37.5px;padding:0 6px 0 12px;border-bottom:.5px solid var(--dsw-alias-border-l3)}',
   '.dsh-ct-side-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);font-size:12.5px;font-weight:600}',
   // The menu's seat: it must not be stretched by the bar's own flex row, and it
   // must not shrink when the heading elides.
@@ -155,6 +155,10 @@ export const TERMINAL_CSS = [
   // bar and the footer — and its inset. The edge fade is the shared mask
   // `PanelShadow` draws, not a rule in this sheet.
   '.dsh-ct-side-list{flex:1;min-height:0;padding:8px 6px 10px}',
+  // The rightbar strip (38px) plus this sidebar's header (36px) ends two
+  // pixels above the Conversation content start (76px). Keep the rightbar
+  // list on that same content line instead of adding a second header inset.
+  '.dsh-ct-root[data-rightbar] .dsh-ct-side-list{padding-top:2px}',
   '.dsh-ct-empty{padding:16px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:center}',
 
   // Sidebar footer: the fixed bar under the scrolling workspace list. A
@@ -342,6 +346,9 @@ export const TERMINAL_CSS = [
   // alive; only the active one is visible, so switching Views keeps scrollback
   // and the shell's own state exactly where they were.
   '.dsh-ct-out{position:relative;flex:1;min-height:0;overflow:hidden;padding:6px 8px 8px}',
+  // A rightbar mirror follows the primary terminal's grid, which can be wider
+  // than the narrow rightbar pane; scrolling is preferable to clipping output.
+  '.dsh-ct-root-rightbar .dsh-ct-out{overflow:auto}',
   '.dsh-ct-screen{position:absolute;top:6px;left:8px;right:8px;bottom:8px;display:none}',
   '.dsh-ct-screen-active{display:block}',
   // xterm paints its own background from the theme object; the wrapper only
@@ -417,6 +424,16 @@ export const TERMINAL_CSS = [
   // 0.5px l2, not 1px l1: the dropdown pins its own footer hairline on l2 for
   // the same reason — l1 is near-invisible against this surface.
   '.dsh-ct-ac-foot{display:flex;align-items:center;height:22px;margin-top:2px;padding:0 8px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-dimmed);font-size:10.5px;user-select:none}',
+
+  // Bundle details page: one row of independent entry-location checkboxes.
+  '.dsh-ct-entry-settings{display:flex;flex-direction:column;min-width:0}',
+  '.dsh-ct-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}',
+  '.dsh-ct-entry-copy{display:flex;flex-direction:column;gap:10px;min-width:0}',
+  '.dsh-ct-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}',
+  '.dsh-ct-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}',
+  '.dsh-ct-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}',
+  '.dsh-ct-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
+  '.dsh-ct-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
 
   // The conversation shell keeps its composer seat mounted for every View. The
   // sanctioned overlay attribute (on the root below, the one ui-trajectory

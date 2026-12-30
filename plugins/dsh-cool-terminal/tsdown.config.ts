@@ -18,6 +18,7 @@ const PACKAGE_ID = 'dsh-cool-terminal'
  */
 const require = createRequire(import.meta.url)
 const XTERM_CSS = readFileSync(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')
+const ICON_URL = `data:image/svg+xml;base64,${readFileSync(new URL('./icon.svg', import.meta.url)).toString('base64')}`
 
 export default dshPlugin({
   packageId: PACKAGE_ID,
@@ -30,5 +31,6 @@ export default dshPlugin({
   quietBundledDeps: true,
   clientDefine: {
     __DSH_CT_XTERM_CSS__: JSON.stringify(XTERM_CSS),
+    __DSH_CT_ICON_URL__: JSON.stringify(ICON_URL),
   },
 })
