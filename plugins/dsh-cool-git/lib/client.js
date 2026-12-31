@@ -4853,22 +4853,6 @@ window.__ModuleLoader__.load({
 			return ref.replace(/^HEAD -> /, "").replace(/^tag: /, "");
 		}
 		/**
-		* One header's text: its label, and how many rows it is showing.
-		*
-		* The count is part of the line rather than a badge of its own, so the header
-		* reads as one sentence and stays one line however narrow the sidebar gets —
-		* the whole thing truncates as a unit instead of the count leaving first. It is
-		* written even at zero, because a pane or group that is empty and one the page
-		* never filled are two different states and only the count tells them apart.
-		*
-		* @param label - the header's name, already worded by the page's dictionary.
-		* @param count - the rows under it.
-		* @returns the header's text.
-		*/
-		function headText(label, count) {
-			return `${label} · ${count}`;
-		}
-		/**
 		* The busy glyph: the package's open ring, turned by the stylesheet.
 		*
 		* A control that can wait on the network for minutes cannot look the same as an
@@ -6022,7 +6006,7 @@ window.__ModuleLoader__.load({
 									className: "dsh-cg-head",
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: "dsh-cg-head-title",
-										children: headText(t("pane.history"), commits.length)
+										children: t("pane.history")
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 										className: "dsh-cg-tools",
 										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RemoteControl, {
@@ -8455,13 +8439,13 @@ window.__ModuleLoader__.load({
 				rows.push({
 					key: `file:${rowKey(side, file.path)}`,
 					top: offset,
-					height: 26,
+					height: 28,
 					kind: "file",
 					side,
 					depth,
 					file
 				});
-				offset += 26;
+				offset += 28;
 			};
 			const pushFolder = (folder, depth) => {
 				const key = rowKey(side, folder.path);
@@ -8469,7 +8453,7 @@ window.__ModuleLoader__.load({
 				rows.push({
 					key: `folder:${key}`,
 					top: offset,
-					height: 24,
+					height: 26,
 					kind: "folder",
 					side,
 					depth,
@@ -8478,7 +8462,7 @@ window.__ModuleLoader__.load({
 					untracked: folder.untracked,
 					folder
 				});
-				offset += 24;
+				offset += 26;
 				if (!open) return;
 				for (const child of folder.folders) pushFolder(child, depth + 1);
 				for (const file of folder.files) pushFile(file, depth + 1);

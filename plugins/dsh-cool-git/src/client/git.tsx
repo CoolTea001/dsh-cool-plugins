@@ -155,6 +155,7 @@ import type { MessageKey, Translate } from './locales.js'
 import {
   CHANGE_FILE_HEIGHT,
   CHANGE_FOLDER_HEIGHT,
+  CHANGE_ROW_GAP,
   GIT_ROOT_CLASS,
 } from './styles.js'
 import {
@@ -1037,23 +1038,6 @@ function treeDepth(depth: number): CSSProperties {
  */
 function refLabel(ref: string): string {
   return ref.replace(/^HEAD -> /, '').replace(/^tag: /, '')
-}
-
-/**
- * One header's text: its label, and how many rows it is showing.
- *
- * The count is part of the line rather than a badge of its own, so the header
- * reads as one sentence and stays one line however narrow the sidebar gets —
- * the whole thing truncates as a unit instead of the count leaving first. It is
- * written even at zero, because a pane or group that is empty and one the page
- * never filled are two different states and only the count tells them apart.
- *
- * @param label - the header's name, already worded by the page's dictionary.
- * @param count - the rows under it.
- * @returns the header's text.
- */
-function headText(label: string, count: number): string {
-  return `${label} · ${count}`
 }
 
 /**
@@ -2280,7 +2264,7 @@ export function GitView(props: {
 
         <section className="dsh-cg-pane dsh-cg-history">
           <header className="dsh-cg-head">
-            <span className="dsh-cg-head-title">{headText(t('pane.history'), commits.length)}</span>
+            <span className="dsh-cg-head-title">{t('pane.history')}</span>
             {/* The header's own right-hand group, holding the one operation that
                 moves what is listed under it. */}
             <div className="dsh-cg-tools">
@@ -5232,13 +5216,13 @@ function buildChangeLayout(
     rows.push({
       key: `file:${rowKey(side, file.path)}`,
       top: offset,
-      height: CHANGE_FILE_HEIGHT,
+      height: CHANGE_FILE_HEIGHT + CHANGE_ROW_GAP,
       kind: 'file',
       side,
       depth,
       file,
     })
-    offset += CHANGE_FILE_HEIGHT
+    offset += CHANGE_FILE_HEIGHT + CHANGE_ROW_GAP
   }
 
   const pushFolder = (folder: FileTreeFolder, depth: number): void => {
@@ -5247,7 +5231,7 @@ function buildChangeLayout(
     rows.push({
       key: `folder:${key}`,
       top: offset,
-      height: CHANGE_FOLDER_HEIGHT,
+      height: CHANGE_FOLDER_HEIGHT + CHANGE_ROW_GAP,
       kind: 'folder',
       side,
       depth,
@@ -5256,7 +5240,7 @@ function buildChangeLayout(
       untracked: folder.untracked,
       folder,
     })
-    offset += CHANGE_FOLDER_HEIGHT
+    offset += CHANGE_FOLDER_HEIGHT + CHANGE_ROW_GAP
     if (!open) return
     for (const child of folder.folders) pushFolder(child, depth + 1)
     for (const file of folder.files) pushFile(file, depth + 1)
