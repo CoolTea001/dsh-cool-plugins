@@ -33,7 +33,11 @@
  */
 
 import { composerSeatCss, insertPluginStyles, resizablePanelCss, wallpaperCss } from '@dsh-cool/ui'
-import { FILES_BOUNDS, SIDE_BOUNDS } from './layout.js'
+import {
+  FILES_BOUNDS,
+  RIGHTBAR_SIDE_BOUNDS,
+  SIDE_BOUNDS,
+} from './layout.js'
 
 /** Build-time define from tsdown.config.ts: the id the loader registers this bundle under. */
 declare const __DSH_CG_PLUGIN_ID__: string
@@ -85,6 +89,13 @@ const GIT_CSS = [
   resizablePanelCss('.dsh-cg-side', {
     property: '--dsh-cg-side-width',
     bounds: SIDE_BOUNDS,
+    declarations: 'border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;',
+  }),
+  // The right sidebar is narrower than a Conversation tab, so its copy of the
+  // same panel has its own floor and ceiling while the separator stays shared.
+  resizablePanelCss('.dsh-cg-root[data-rightbar] .dsh-cg-side', {
+    property: '--dsh-cg-side-width',
+    bounds: RIGHTBAR_SIDE_BOUNDS,
     declarations: 'border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;',
   }),
   // The two panes are shares of the column rather than fixed heights: the split is
@@ -504,14 +515,30 @@ const GIT_CSS = [
   // below): the card's body scrolls, so a panel drawn inside it would be clipped
   // by that scrollport, while one drawn at the body's level never is. Its list is
   // bounded, so a large catalog scrolls rather than stretching the page.
-  '.dsh-cg-settings-dialog{width:min(620px,100%)}',
-  '.dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0}',
+  '.dsh-cg-settings-detail{display:flex;flex-direction:column;gap:16px;min-width:0}',
+  '.dsh-cg-settings-error{margin:0;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}',
+  // Bundle details: one row of independent entry-location checkboxes above the
+  // model and prompt fields.
+  '.dsh-cg-entry-settings{display:flex;flex-direction:column;gap:8px;min-width:0}',
+  '.dsh-cg-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}',
+  '.dsh-cg-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}',
+  '.dsh-cg-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}',
+  '.dsh-cg-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}',
+  '.dsh-cg-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
+  '.dsh-cg-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+  '.dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+  '.dsh-cg-settings-loading{margin:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.7}',
   '.dsh-cg-settings-field{display:flex;flex-direction:column;gap:8px;min-width:0}',
+  '.dsh-cg-settings-model-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;min-width:0}',
+  '.dsh-cg-settings-model-copy{display:flex;flex-direction:column;gap:8px;flex:1 1 180px;min-width:0}',
+  '.dsh-cg-settings-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+  '.dsh-cg-settings-field-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}',
+  '.dsh-cg-settings-prompt-field{padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
   '.dsh-cg-settings-label{color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}',
   // The trigger repeats the prompt frame's material — the half-pixel border, the
   // layer fill, and the business token on focus — because the two are the
   // dialog's two fields. The value is the part that gives ground to the chevron.
-  '.dsh-cg-settings-picker{display:flex;flex-direction:column;min-width:0}',
+  '.dsh-cg-settings-picker{display:flex;flex-direction:column;flex:0 1 420px;width:420px;max-width:100%;min-width:240px}',
   '.dsh-cg-settings-picker-trigger{anchor-name:var(--dsh-cg-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}',
   '.dsh-cg-settings-picker-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}',
   '.dsh-cg-settings-picker-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}',
@@ -616,11 +643,9 @@ const GIT_CSS = [
   '.dsh-cg-settings-prompt-frame{display:block;box-sizing:border-box;width:100%;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2)}',
   '.dsh-cg-settings-prompt-frame:focus-within{border-color:var(--dsw-alias-state-business-primary)}',
   '.dsh-cg-settings-prompt{display:block;box-sizing:border-box;width:100%;height:250px;padding:8px 10px;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.6;resize:none}',
-  // The hint and the restore control share the row under the field: the hint is
-  // the part that gives ground, because it is a sentence and the control is a
-  // word. The control is a bare text button rather than the platform's Button so
-  // it does not compete with the footer's two actions.
-  '.dsh-cg-settings-prompt-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}',
+  // The restore control sits at the row's right end beside the field's label. It
+  // is a bare text button rather than the platform's Button so it stays quiet
+  // beside the field it restores.
   '.dsh-cg-settings-note{margin:0;flex:1 1 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.5}',
   '.dsh-cg-settings-reset{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;line-height:1.5;cursor:pointer}',
   '.dsh-cg-settings-reset:hover:not(:disabled){text-decoration:underline}',

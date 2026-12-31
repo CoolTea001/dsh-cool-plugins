@@ -59,6 +59,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactElement,
@@ -143,15 +144,19 @@ import {
   IconUndo2 as IconDiscard,
 } from '@dsh-cool/icons'
 import { displayPath, parsePatch, type DiffDoc, type DiffFile, type DiffLine } from './diff.js'
+import { createEntrySettings } from './entry-settings.js'
 import {
   FILES_BOUNDS,
   FILES_STORE,
+  RIGHTBAR_SIDE_BOUNDS,
+  RIGHTBAR_SIDE_STORE,
   SIDE_BOUNDS,
   SIDE_STORE,
   shareOf,
   trackHeight,
 } from './layout.js'
 import type { MessageKey, Translate } from './locales.js'
+import type { PluginDetailsBridge } from './plugin-details.js'
 import {
   CHANGE_FILE_HEIGHT,
   CHANGE_FOLDER_HEIGHT,
@@ -1060,8 +1065,17 @@ const SPINNER_ICON = <IconLoaderCircle />
 export function GitView(props: {
   readonly sessionId?: unknown
   readonly t: Translate
+  readonly pluginDetails: PluginDetailsBridge
+  readonly rightbar?: boolean
 }): ReactElement {
-  const { t } = props
+  const { t, pluginDetails, rightbar = false } = props
+  const sideBounds = rightbar ? RIGHTBAR_SIDE_BOUNDS : SIDE_BOUNDS
+  const sideStore = rightbar ? RIGHTBAR_SIDE_STORE : SIDE_STORE
+  const pluginSettingsAvailable = useSyncExternalStore(
+    pluginDetails.subscribe,
+    pluginDetails.isAvailable,
+    pluginDetails.isAvailable,
+  )
   const page = useRef<HTMLDivElement | null>(null)
   /** The changed-path pane at the top of the sidebar: the split's own box. */
   const filesPane = useRef<HTMLElement | null>(null)
@@ -2156,12 +2170,13 @@ export function GitView(props: {
   return (
     <div
       ref={page}
-      className={GIT_ROOT_CLASS}
+      className={rightbar ? `${GIT_ROOT_CLASS} dsh-cg-root-rightbar` : GIT_ROOT_CLASS}
       data-dsh-cool-git="view"
+      data-rightbar={rightbar ? '' : undefined}
       // The shell's full-bleed opt-in, the hook the trajectory and terminal views
       // declare: the shell then drops the transcript width handles and gives
       // this View the whole conversation body.
-      data-conversation-composer-overlay=""
+      data-conversation-composer-overlay={rightbar ? undefined : ''}
       // No `data-resizing` here: the boundaries set that attribute on this very
       // element for the length of a drag, so the page's cursor and its selection
       // lock follow the gesture without this View re-rendering.
@@ -2174,8 +2189,8 @@ export function GitView(props: {
         root={page}
         paneRef={column}
         property="--dsh-cg-side-width"
-        bounds={SIDE_BOUNDS}
-        store={SIDE_STORE}
+        bounds={sideBounds}
+        store={sideStore}
       >
         <SideHead
           t={t}
@@ -2202,6 +2217,8 @@ export function GitView(props: {
           onCommitScope={handleScopeChange}
           undoing={undoing}
           onUndoCommit={handleUndoCommit}
+          showPluginSettings={pluginSettingsAvailable}
+          onOpenPluginSettings={() => pluginDetails.open()}
         />
         {/* The commit form is the sidebar's own third row, under the toolbar and
             above both panes: what it commits is the changed-path pane's list, but
@@ -2320,6 +2337,40 @@ export function GitView(props: {
       <ErrorDialog t={t} error={error} onClose={() => setError(null)} />
     </div>
   )
+}
+
+/**
+ * Bind the details-page navigation bridge to the conversation view.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the conversation-View component.
+ */
+export function createGitView(pluginDetails: PluginDetailsBridge): (props: {
+  readonly sessionId?: unknown
+  readonly t: Translate
+}) => ReactElement {
+  return function GitPage(props): ReactElement {
+    return <GitView {...props} pluginDetails={pluginDetails} />
+  }
+}
+
+/**
+ * Bind the details-page navigation bridge to the right-sidebar view.
+ *
+ * The right sidebar has no Conversation shell around it, so the root omits the
+ * composer-overlay opt-in and the stylesheet's rightbar rules replace the tab
+ * page's full-bleed assumptions.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the right-sidebar tab component.
+ */
+export function createGitRightbar(pluginDetails: PluginDetailsBridge): (props: {
+  readonly sessionId?: unknown
+  readonly t: Translate
+}) => ReactElement {
+  return function GitRightbar(props): ReactElement {
+    return <GitView {...props} pluginDetails={pluginDetails} rightbar />
+  }
 }
 
 /**
@@ -2505,7 +2556,7 @@ const PICKER_Z_STEP = 10
  */
 interface PickerLayout {
   readonly width: number
-  /** Above every layer the modal put over the page (mask and card). */
+  /** Above every layer surrounding the trigger on the details page. */
   readonly zIndex: number
   /** Below the field when there is room, above it when there is not. */
   readonly side: 'bottom' | 'top'
@@ -2542,8 +2593,8 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
 }
 
 /**
- * The Settings dialog: the model and prompt that write this Workspace's commit
- * messages.
+ * The plugin-details settings form: the model and prompt that write a
+ * Workspace's commit messages.
  *
  * The two settings are asked together because they describe one call: Generate
  * sends the changes to this model, told to answer in this prompt's terms, and a
@@ -2551,7 +2602,7 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * too. Save writes both; the page reads both on every Generate, so nothing has
  * to be refreshed or reloaded for the next generated message to use them.
  *
- * The model list is the deployment's catalog, read when the dialog opens rather
+ * The model list is the deployment's catalog, read when the form loads rather
  * than at mount: models appear, disappear, and become available as providers are
  * configured, and a list cached before a sign-in would offer routes the Host
  * cannot call. It is drawn as the plugin's own picker rather than a native
@@ -2564,8 +2615,8 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * keeps it against the field while the page scrolls or resizes, the platform's
  * outside-pointer rule closes it on a click elsewhere (restated below, because
  * the effort menu's portaled rows are the panel's own business), and
- * `useModalLayer` puts it on the same layer stack as the dialog — so Escape
- * closes the list before the dialog, Tab stays inside the open list, and focus
+ * `useModalLayer` puts it on the page's layer stack — so Escape closes the list
+ * first, Tab stays inside the open list, and focus
  * returns to the field when the list closes. The panel is portaled to
  * `document.body` because the dialog's body is a scrollport that would clip it.
  *
@@ -2585,7 +2636,7 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * they never look at. The ids are shown as the adapter spells them (`high`,
  * `medium`, …) because that is exactly what a saved route stores.
  *
- * The field speaks the effective route: the saved one, or — while this Workspace
+ * The field speaks the effective route: the saved one, or — while the plugin
  * has saved none — DSH's current default model, the one the user last chose in a
  * session. The list holds only routes that can be saved, so it has no row for
  * "the default" itself: choosing a model is what pins one, and until a reader does
@@ -2602,29 +2653,28 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * retyping it — is how a later revision of the default reaches this Workspace.
  * "Restore default" fills the box back in with today's text.
  *
- * The dialog is the platform's Modal, which owns the portal, the mask, Escape,
- * focus return, and the two buttons' placement; the body is this plugin's own
- * because the picker and the multi-line prompt field have no primitive here.
- * Failures are the page's error dialog, not this card's body: the card is a
- * form, and a request that never arrived is not one of its fields.
+ * The form lives on this plugin's details page rather than in a Modal. Both
+ * fields are written automatically: choosing a model saves at once, and a prompt
+ * edit saves shortly after typing stops and on blur. The form therefore has no
+ * Save control, and a failed write is stated in the form itself so the draft
+ * stays where it is for a retry.
  *
- * @param props.t - the page's translate seat.
- * @param props.open - whether the dialog is showing.
- * @param props.sessionId - the session whose Workspace these choices belong to.
- * @param props.onClose - called by Cancel, the close button, Escape, or the mask.
- * @param props.onError - called with the failure to state in the error dialog.
- * @returns the dialog element.
+ * @param t - the plugin's translate seat.
+ * @returns the component registered in `plugins.bundle.config`.
  */
-function SettingsDialog(props: {
+export function createGitSettings(t: Translate): () => ReactElement {
+  return function GitSettings(): ReactElement {
+    return <SettingsPanel t={t} />
+  }
+}
+
+function SettingsPanel(props: {
   readonly t: Translate
-  readonly open: boolean
-  readonly sessionId: string | undefined
-  readonly onClose: () => void
-  readonly onError: (error: GitError) => void
 }): ReactElement {
-  const { t, open, sessionId, onClose, onError } = props
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const { t } = props
+  const EntrySettings = useMemo(() => createEntrySettings(t), [t])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [groups, setGroups] = useState<readonly MessageModelGroup[]>([])
   const [defaultModel, setDefaultModel] = useState<MessageModel | null>(null)
   const [defaultPrompt, setDefaultPrompt] = useState('')
@@ -2665,18 +2715,73 @@ function SettingsDialog(props: {
   const thumbRef = useRef<HTMLSpanElement | null>(null)
   /** Model keys whose effort list has been asked for, so one row asks once. */
   const effortsAsked = useRef<Set<string>>(new Set())
+  /** The latest answer a save must carry; updated synchronously by its handlers. */
+  const latest = useRef<{ selection: MessageModel | null; prompt: string }>({
+    selection: null,
+    prompt: '',
+  })
+  const alive = useRef(true)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
 
-  // A fresh read on every open. The cleanup discards a late answer and a save in
-  // flight, so reopening the dialog after closing it mid-request starts from the
-  // Host's state rather than from a response the previous opening asked for. The
-  // picker's transient state — what is open, what was searched for, which effort
-  // lists were already read — starts over with it, because the catalog the next
-  // opening reads need not have the same rows.
+  /**
+   * Write both fields to the plugin-wide settings, serialized behind earlier
+   * writes so a quick model change and a prompt edit cannot land out of order.
+   */
+  const persist = useCallback((nextSelection: MessageModel | null, nextPrompt: string): void => {
+    saveQueue.current = saveQueue.current.then(async () => {
+      const result = await saveSettings(nextSelection, nextPrompt)
+      if (!alive.current) return
+      if (result?.ok !== true) {
+        setError(failureLine(t, 'label.settings', result ?? {}, 'fallback.settings'))
+        return
+      }
+      setError(null)
+    })
+  }, [t])
+
+  const cancelPromptSave = useCallback((): void => {
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+  }, [])
+
+  /** Debounce prompt typing, so a long edit writes once after it settles. */
+  const queuePromptSave = useCallback((): void => {
+    cancelPromptSave()
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      persist(latest.current.selection, latest.current.prompt)
+    }, 500)
+  }, [cancelPromptSave, persist])
+
+  /** Write a pending prompt edit at once, on blur or when leaving the page. */
+  const flushPromptSave = useCallback((): void => {
+    if (saveTimer.current === null) return
+    cancelPromptSave()
+    persist(latest.current.selection, latest.current.prompt)
+  }, [cancelPromptSave, persist])
+
   useEffect(() => {
-    if (!open) return
+    alive.current = true
+    return () => {
+      if (saveTimer.current !== null) {
+        cancelPromptSave()
+        persist(latest.current.selection, latest.current.prompt)
+      }
+      alive.current = false
+    }
+  }, [cancelPromptSave, persist])
+
+  // A fresh read on mount. The cleanup discards a late answer. The picker's
+  // transient state — what is open, what was searched for, which effort lists
+  // were already read — starts empty because the catalog read here need not
+  // have the same rows as an earlier mount's.
+  useEffect(() => {
     let cancelled = false
     setLoading(true)
-    setSaving(false)
+    setError(null)
     setPickerOpen(false)
     setQuery('')
     setEffortOpen(null)
@@ -2684,38 +2789,28 @@ function SettingsDialog(props: {
     setEffortFailures([])
     setEffortLoading([])
     effortsAsked.current.clear()
-    void fetchSettings(sessionId).then(result => {
+    void fetchSettings().then(result => {
       if (cancelled) return
       setLoading(false)
       if (result?.ok !== true) {
-        onClose()
-        onError({
-          title: t('title.settingsRead'),
-          lines: [failureLine(t, 'label.settingsRead', result ?? {}, 'fallback.settingsRead')],
-        })
+        setError(failureLine(t, 'label.settingsRead', result ?? {}, 'fallback.settingsRead'))
         return
       }
       const nextGroups = Array.isArray(result.groups) ? result.groups : []
       const builtIn = typeof result.defaultPrompt === 'string' ? result.defaultPrompt : ''
+      const nextPrompt = typeof result.prompt === 'string' ? result.prompt : builtIn
+      const nextSelection = result.model ?? null
       setGroups(nextGroups)
       setDefaultModel(result.defaultModel ?? null)
       setDefaultPrompt(builtIn)
-      setPrompt(typeof result.prompt === 'string' ? result.prompt : builtIn)
-      setSelection(result.model ?? null)
+      setPrompt(nextPrompt)
+      setSelection(nextSelection)
+      latest.current = { selection: nextSelection, prompt: nextPrompt }
     })
     return () => {
       cancelled = true
     }
-  }, [open, sessionId, onClose, onError, t])
-
-  // The model field is the dialog's first answer and the one the reader is most
-  // likely to change, so the keyboard lands there once the read has filled it.
-  // The Modal's own autofocus runs before that answer arrives, which is why this
-  // effect exists rather than a marker on the field.
-  useEffect(() => {
-    if (!open || loading) return
-    modelField.current?.focus()
-  }, [open, loading])
+  }, [t])
 
   /**
    * Close the list and forget what was typed into it.
@@ -2787,7 +2882,7 @@ function SettingsDialog(props: {
   // it would be clipped by that scrollport — so its layer is read off the
   // trigger's own ancestors rather than guessed at.
   useLayoutEffect(() => {
-    if (!open || !pickerOpen) return
+    if (!pickerOpen) return
     const measure = (): void => {
       const trigger = modelField.current
       if (trigger === null) return
@@ -2829,7 +2924,7 @@ function SettingsDialog(props: {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', followScroll, true)
     }
-  }, [open, pickerOpen])
+  }, [pickerOpen])
 
   // The platform's own popover plumbing, minus the position hook it used to
   // expose: `useAnchoredPosition` was removed from
@@ -2911,16 +3006,19 @@ function SettingsDialog(props: {
   /**
    * Take one route and close the list.
    *
-   * Choosing a route is what pins it for this Workspace. The list has no row for
-   * "the default", so a Workspace that has saved nothing keeps following DSH
+   * Choosing a route is what pins it for the plugin. The list has no row for
+   * "the default", so a plugin that has saved nothing keeps following DSH
    * until a model is actually chosen. Focus is the platform's: the layer this
    * panel registered returns it to the field the list hung from when that layer
    * closes.
    */
   const choose = useCallback((next: MessageModel): void => {
     setSelection(next)
+    latest.current = { selection: next, prompt: latest.current.prompt }
     closePicker()
-  }, [closePicker])
+    cancelPromptSave()
+    persist(next, latest.current.prompt)
+  }, [cancelPromptSave, closePicker, persist])
 
   /** Fold one provider's models away, or bring them back. */
   const toggleGroup = (provider: string): void => {
@@ -2966,41 +3064,6 @@ function SettingsDialog(props: {
     setEffortOpen(key)
     loadEfforts(route)
   }
-
-  /**
-   * Close the dialog unless a save is in flight.
-   *
-   * The wrapper is stable because the platform's Modal takes `onClose` in its
-   * own effects: an inline function would re-register its layer on every
-   * keystroke and could pull focus back to the close button while the reader is
-   * editing the prompt.
-   */
-  const requestClose = useCallback((): void => {
-    if (!saving) onClose()
-  }, [onClose, saving])
-
-  /**
-   * Store both answers and close on success.
-   *
-   * A failed write leaves the dialog open: the reason is in the page's error
-   * dialog, and the form still holds the choice that failed to save, so the
-   * reader can retry without reconstructing it.
-   */
-  const submit = useCallback((): void => {
-    if (loading || saving) return
-    setSaving(true)
-    void saveSettings(sessionId, selection, prompt).then(result => {
-      setSaving(false)
-      if (result?.ok !== true) {
-        onError({
-          title: t('title.settings'),
-          lines: [failureLine(t, 'label.settings', result ?? {}, 'fallback.settings')],
-        })
-        return
-      }
-      onClose()
-    })
-  }, [loading, onClose, onError, prompt, saving, selection, sessionId, t])
 
   /**
    * Draw one model row and the effort control that row owns.
@@ -3092,29 +3155,19 @@ function SettingsDialog(props: {
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={requestClose}
-      title={t('settings.title')}
-      description={t('settings.description')}
-      closeLabel={t('dialog.close')}
-      className="dsh-cg-settings-dialog"
-      footer={(
-        <>
-          <Button variant="outline" disabled={saving} onClick={requestClose}>{t('settings.cancel')}</Button>
-          <Button variant="primary" disabled={loading || saving} onClick={submit}>
-            {saving ? t('settings.saving') : t('settings.save')}
-          </Button>
-        </>
-      )}
-    >
+    <section className="dsh-cg-settings-detail">
+      <EntrySettings />
       {loading
-        ? <p className="dsh-cg-dialog-hint">{t('settings.loading')}</p>
+        ? <p className="dsh-cg-settings-loading">{t('settings.loading')}</p>
         : (
           <div className="dsh-cg-settings-body">
-            <div className="dsh-cg-settings-field">
-              <label className="dsh-cg-settings-label" htmlFor={modelId}>{t('settings.model')}</label>
-              <div className="dsh-cg-settings-picker">
+            <div className="dsh-cg-settings-field dsh-cg-settings-model-field">
+              <div className="dsh-cg-settings-model-row">
+                <div className="dsh-cg-settings-model-copy">
+                  <label className="dsh-cg-settings-label" htmlFor={modelId}>{t('settings.model')}</label>
+                  <p className="dsh-cg-settings-hint">{t('settings.modelHint')}</p>
+                </div>
+                <div className="dsh-cg-settings-picker">
                 <button
                   ref={modelField}
                   id={modelId}
@@ -3123,7 +3176,6 @@ function SettingsDialog(props: {
                   style={pickerAnchorStyle}
                   aria-expanded={pickerOpen}
                   aria-controls={pickerId}
-                  disabled={saving}
                   onClick={() => {
                     setPickerOpen(current => !current)
                     setQuery('')
@@ -3234,39 +3286,50 @@ function SettingsDialog(props: {
               {groups.length === 0
                 ? <p className="dsh-cg-settings-note">{t('settings.modelEmpty')}</p>
                 : null}
+              </div>
             </div>
 
-            <div className="dsh-cg-settings-field">
-              <label className="dsh-cg-settings-label" htmlFor={promptId}>{t('settings.prompt')}</label>
+            <div className="dsh-cg-settings-field dsh-cg-settings-prompt-field">
+              <div className="dsh-cg-settings-field-head">
+                <label className="dsh-cg-settings-label" htmlFor={promptId}>{t('settings.prompt')}</label>
+                <button
+                  type="button"
+                  className="dsh-cg-settings-reset"
+                  disabled={defaultPrompt === '' || prompt === defaultPrompt}
+                  onClick={() => {
+                    cancelPromptSave()
+                    setPrompt(defaultPrompt)
+                    latest.current = { selection: latest.current.selection, prompt: defaultPrompt }
+                    persist(latest.current.selection, defaultPrompt)
+                  }}
+                >
+                  {t('settings.promptReset')}
+                </button>
+              </div>
               <span className="dsh-cg-settings-prompt-frame">
                 <textarea
                   id={promptId}
                   className="dsh-cg-settings-prompt"
                   value={prompt}
-                  disabled={saving}
                   // The Host refuses a prompt beyond this bound rather than
                   // storing a file; the field stops the typing at the same place
-                  // so a long paste cannot turn Save into a refusal.
+                  // so a long paste cannot turn an auto-save into a refusal.
                   maxLength={MAX_PROMPT_LENGTH}
                   spellCheck={false}
-                  onChange={event => setPrompt(event.target.value)}
+                  onChange={event => {
+                    const value = event.target.value
+                    setPrompt(value)
+                    latest.current = { selection: latest.current.selection, prompt: value }
+                    queuePromptSave()
+                  }}
+                  onBlur={flushPromptSave}
                 />
               </span>
-              <div className="dsh-cg-settings-prompt-foot">
-                <span className="dsh-cg-settings-note">{t('settings.promptHint')}</span>
-                <button
-                  type="button"
-                  className="dsh-cg-settings-reset"
-                  disabled={saving || defaultPrompt === '' || prompt === defaultPrompt}
-                  onClick={() => setPrompt(defaultPrompt)}
-                >
-                  {t('settings.promptReset')}
-                </button>
-              </div>
             </div>
           </div>
         )}
-    </Modal>
+      {error === null ? null : <p className="dsh-cg-settings-error" role="alert">{error}</p>}
+    </section>
   )
 }
 
@@ -3283,8 +3346,8 @@ function SettingsDialog(props: {
  *
  * The menu is read top to bottom as one sentence about the repository: the two
  * rows that only re-read it (Refresh, Fetch) above the first rule, the two halves
- * of the remote round trip taken on their own (Pull, Push) above the second, the
- * branch rows (create, delete) above the third, and the merge under the last.
+ * of the remote round trip taken on their own (Pull, Push) above the second, and
+ * the three branch operations (merge, create, delete) under the third.
  * Fetch sits with Refresh rather than with Pull because that is what it is — a
  * read of the remotes, whose whole effect is that the numbers beside Sync and the
  * remote branches in the picker become true — while Pull and Push sit apart from
@@ -3334,6 +3397,8 @@ function SettingsDialog(props: {
  * @param props.onError - called with the failure to state in the error dialog.
  * @param props.undoing - whether the last commit is being taken off the branch.
  * @param props.onUndoCommit - called to take the last commit off the branch.
+ * @param props.showPluginSettings - whether DSH exposes plugin navigation.
+ * @param props.onOpenPluginSettings - opens this plugin's details page.
  * @returns the header row.
  */
 function SideHead(props: {
@@ -3363,11 +3428,15 @@ function SideHead(props: {
   /** Whether the menu's undo of the last commit is in flight. */
   readonly undoing: boolean
   readonly onUndoCommit: () => void
+  /** Whether DSH exposes its plugin navigation service. */
+  readonly showPluginSettings: boolean
+  /** Open this plugin's details page in the Plugins panel. */
+  readonly onOpenPluginSettings: () => void
 }): ReactElement {
   const {
     t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting,
     busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError,
-    commitScope, onCommitScope, undoing, onUndoCommit,
+    commitScope, onCommitScope, undoing, onUndoCommit, showPluginSettings, onOpenPluginSettings,
   } = props
   /** Whether the More menu is showing. */
   const [menuOpen, setMenuOpen] = useState(false)
@@ -3375,8 +3444,6 @@ function SideHead(props: {
   const [pick, setPick] = useState<BranchPick | null>(null)
   /** Whether the delete dialog is showing. */
   const [deleteOpen, setDeleteOpen] = useState(false)
-  /** Whether the Settings dialog is showing. */
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const onBranch = status?.ok === true
   const detached = status?.detached === true
@@ -3402,11 +3469,6 @@ function SideHead(props: {
   /** Close the delete dialog without deleting anything. */
   const closeDelete = useCallback((): void => {
     setDeleteOpen(false)
-  }, [])
-
-  /** Close the Settings dialog without saving anything. */
-  const closeSettings = useCallback((): void => {
-    setSettingsOpen(false)
   }, [])
 
   /**
@@ -3464,14 +3526,14 @@ function SideHead(props: {
     else if (id === 'branch-create') setPick('create')
     else if (id === 'branch-delete') setDeleteOpen(true)
     else if (id === 'merge-from') setPick('merge-from')
-    else if (id === 'settings') setSettingsOpen(true)
-  }, [onRefresh, onFetch, onPull, onPush, onCommitScope, onUndoCommit])
+    else if (id === 'settings') onOpenPluginSettings()
+  }, [onRefresh, onFetch, onPull, onPush, onCommitScope, onUndoCommit, onOpenPluginSettings])
 
   // The rows, in the order a reader meets them: the two that only re-read the
   // repository and then run at once, the two halves of the remote round trip,
   // the two that set what the commit button commits and the one that takes the
-  // last commit back off the branch, the two that move branches, then the one
-  // that merges them. Each rule says which of the five groups the rows under it
+  // last commit back off the branch, then the three operations on branches as
+  // one group. Each rule says which of the five groups the rows under it
   // belong to, so the grouping is argued in the order alone. No row carries a
   // glyph: the words are the whole of what each row does, and icons in a 144px
   // card would only take width from them. No row carries a trailing ellipsis
@@ -3500,7 +3562,9 @@ function SideHead(props: {
   //
   // Settings is set apart under the last rule rather than filed with the
   // repository rows above it: every other row acts on the repository, while this
-  // one only decides how a message about it is written.
+  // one leaves the page for the plugin details form. The row exists only while
+  // `pluginNavigation` is available, the same condition the details page itself
+  // is reached under.
   const menuItems = [
     { id: 'refresh', label: t('head.refresh') },
     { id: 'fetch', label: t('head.fetch') },
@@ -3514,16 +3578,15 @@ function SideHead(props: {
     // quieter than a row that opens a dialog only to say so.
     { id: 'commit-undo', label: t('head.undoCommit'), disabled: status?.hasHead !== true },
     { type: 'separator' as const, id: 'branches' },
+    { id: 'merge-from', label: t('head.mergeFrom') },
     { id: 'branch-create', label: t('head.branchCreate') },
     { id: 'branch-delete', label: t('head.branchDelete') },
-    { type: 'separator' as const, id: 'merge' },
-    { id: 'merge-from', label: t('head.mergeFrom') },
-    { type: 'separator' as const, id: 'settings-separator' },
-    // Settings is about the message this page generates for a repository, so
-    // there is nothing to configure until a repository has answered. A disabled
-    // row is quieter than a dialog that opens only to report that the directory
-    // is not one.
-    { id: 'settings', label: t('head.settings'), disabled: !onBranch },
+    ...(showPluginSettings
+      ? [
+          { type: 'separator' as const, id: 'settings-separator' },
+          { id: 'settings', label: t('head.settings') },
+        ]
+      : []),
   ]
 
   const label = detached
@@ -3602,13 +3665,6 @@ function SideHead(props: {
         busy={deleting}
         onClose={closeDelete}
         onConfirm={confirmDelete}
-        onError={onError}
-      />
-      <SettingsDialog
-        t={t}
-        open={settingsOpen}
-        sessionId={sessionId}
-        onClose={closeSettings}
         onError={onError}
       />
       <div className="dsh-cg-tools">

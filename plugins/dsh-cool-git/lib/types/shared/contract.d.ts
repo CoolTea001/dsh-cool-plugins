@@ -861,8 +861,6 @@ export interface SettingsPayload {
     /** The coded refusal, which the page words in the active locale. */
     readonly failure?: Failure;
     readonly reason?: 'no-repo' | 'error';
-    /** The Workspace the choices belong to, when the Host can name it. */
-    readonly workspace?: WorkspaceInfo;
     /** The saved model override, or null while the default model is in use. */
     readonly model?: MessageModel | null;
     /** The saved prompt override, or null while the built-in prompt is in use. */

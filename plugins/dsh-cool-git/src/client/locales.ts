@@ -86,8 +86,6 @@ type UiKey =
   | 'title.branchCreate'
   | 'title.branchDelete'
   | 'title.message'
-  | 'title.settings'
-  | 'title.settingsRead'
   | 'title.resolve'
   | 'title.resolveDone'
   | 'title.completeMerge'
@@ -116,9 +114,8 @@ type UiKey =
   /** The menu's last row, and the dialog it opens. */
   | 'head.settings'
   /** The settings dialog: the model and prompt that write commit messages. */
-  | 'settings.title'
-  | 'settings.description'
   | 'settings.model'
+  | 'settings.modelHint'
   | 'settings.modelDefaultUnknown'
   | 'settings.modelEmpty'
   | 'settings.modelUnavailable'
@@ -127,12 +124,15 @@ type UiKey =
   | 'settings.effort'
   | 'settings.effortReadFailed'
   | 'settings.prompt'
-  | 'settings.promptHint'
   | 'settings.promptReset'
   | 'settings.loading'
-  | 'settings.cancel'
-  | 'settings.save'
-  | 'settings.saving'
+  /** The plugin-details switches for where this plugin appears. */
+  | 'entry.settings.title'
+  | 'entry.settings.description'
+  | 'entry.settings.conversationTab'
+  | 'entry.settings.rightSidebar'
+  /** The right-sidebar guide card's one-line description. */
+  | 'rightbar.description'
   /** The remote control in the history pane's header. */
   | 'remote.publish'
   | 'remote.sync'
@@ -378,8 +378,6 @@ export const en = {
   'title.branchCreate': 'Could not create the branch',
   'title.branchDelete': 'Could not delete every branch',
   'title.message': 'Could not generate a commit message',
-  'title.settings': 'Could not save the settings',
-  'title.settingsRead': 'Could not read the settings',
   'title.resolve': 'Could not resolve the conflict',
   'title.resolveDone': 'Could not mark the file resolved',
   'title.completeMerge': 'Could not finish the merge',
@@ -405,9 +403,8 @@ export const en = {
   'head.undoCommit': 'Undo Last Commit',
   'head.settings': 'Settings',
 
-  'settings.title': 'Settings',
-  'settings.description': 'Set the message generation model and prompt',
-  'settings.model': 'Message generation model',
+  'settings.model': 'Generation model',
+  'settings.modelHint': 'Used to generate commit messages',
   'settings.modelDefaultUnknown': 'DSH default model',
   'settings.modelEmpty': 'No models are available',
   'settings.modelUnavailable': '{model} (unavailable)',
@@ -415,13 +412,15 @@ export const en = {
   'settings.searchEmpty': 'No model matches the search',
   'settings.effort': 'Reasoning effort',
   'settings.effortReadFailed': 'Could not read the effort list',
-  'settings.prompt': 'Message generation prompt',
-  'settings.promptHint': 'Each Workspace has its own prompt. Leave the field empty to use the built-in prompt.',
+  'settings.prompt': 'Message prompt',
   'settings.promptReset': 'Restore default',
   'settings.loading': 'Loading…',
-  'settings.cancel': 'Cancel',
-  'settings.save': 'Save',
-  'settings.saving': 'Saving…',
+
+  'entry.settings.title': 'Plugin entry points',
+  'entry.settings.description': 'Customize where the plugin entry appears (multiple choice)',
+  'entry.settings.conversationTab': 'Conversation tab',
+  'entry.settings.rightSidebar': 'Right sidebar',
+  'rightbar.description': 'View the Git panel in the right sidebar',
 
   'remote.publish': 'Publish branch',
   'remote.sync': 'Sync · {behind} to pull · {ahead} to push',
@@ -710,8 +709,6 @@ export const zh: typeof en = {
   'title.branchCreate': '创建分支失败',
   'title.branchDelete': '删除分支失败',
   'title.message': '生成提交信息失败',
-  'title.settings': '保存设置失败',
-  'title.settingsRead': '读取设置失败',
   'title.resolve': '解决冲突失败',
   'title.resolveDone': '标记冲突已解决失败',
   'title.completeMerge': '完成合并失败',
@@ -753,9 +750,8 @@ export const zh: typeof en = {
   'head.undoCommit': '撤销最后一次提交',
   'head.settings': '设置',
 
-  'settings.title': '设置',
-  'settings.description': '设置生成模型和提示词',
-  'settings.model': 'Message 生成模型',
+  'settings.model': '生成模型',
+  'settings.modelHint': '用于自动生成 Message',
   'settings.modelDefaultUnknown': 'DSH 默认模型',
   'settings.modelEmpty': '没有可用的模型',
   'settings.modelUnavailable': '{model}（不可用）',
@@ -763,13 +759,15 @@ export const zh: typeof en = {
   'settings.searchEmpty': '没有匹配的模型',
   'settings.effort': '思考强度',
   'settings.effortReadFailed': '读取思考强度失败',
-  'settings.prompt': 'Message 生成提示词',
-  'settings.promptHint': '每个工作区单独保存提示词，留空则使用内置提示词。',
+  'settings.prompt': 'Message 提示词',
   'settings.promptReset': '恢复默认',
   'settings.loading': '加载中…',
-  'settings.cancel': '取消',
-  'settings.save': '保存',
-  'settings.saving': '保存中…',
+
+  'entry.settings.title': '插件入口',
+  'entry.settings.description': '自定义插件入口位置（支持多选）',
+  'entry.settings.conversationTab': '会话标签页',
+  'entry.settings.rightSidebar': '右侧边栏',
+  'rightbar.description': '在右侧边栏查看 Git 面板',
 
   'remote.publish': '发布分支',
   'remote.sync': '同步变更 · 待拉取 {behind} · 待推送 {ahead}',

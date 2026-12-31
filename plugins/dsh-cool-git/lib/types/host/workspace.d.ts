@@ -27,19 +27,4 @@ import type { WorkspaceInfo } from '../shared/contract.js';
  * @returns the Workspace, or undefined when none can be named.
  */
 export declare function resolveWorkspace(ctx: any, sessionId: unknown, directory: string): Promise<WorkspaceInfo | undefined>;
-/**
- * The key one Workspace's saved choices are stored under.
- *
- * The registry's canonical path when it can name a Workspace — that is the path
- * every session attached to it resolves to, a session opened from a subdirectory
- * included — and the repository root otherwise, because a deployment without the
- * registry still has a directory to key by. The Settings route and the message
- * writer both call this: a save under one key and a read under another would
- * leave the dialog looking like it never stored anything.
- *
- * @param workspace - the Workspace, when the registry named one.
- * @param root - the repository root, as the fallback identity.
- * @returns the settings key.
- */
-export declare function workspaceSettingsKey(workspace: WorkspaceInfo | undefined, root: string): string;
 //# sourceMappingURL=workspace.d.ts.map

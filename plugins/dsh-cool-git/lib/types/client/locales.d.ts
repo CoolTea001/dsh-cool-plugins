@@ -38,7 +38,7 @@ type UiKey =
 /** What that line says when the answer gave no reason at all. */
  | 'fallback.status' | 'fallback.log' | 'fallback.diff' | 'fallback.branches' | 'fallback.message' | 'fallback.settings' | 'fallback.settingsRead'
 /** The heading over each failure the page can report. */
- | 'title.switchBranch' | 'title.refresh' | 'title.fetch' | 'title.mergeFrom' | 'title.pull' | 'title.push' | 'title.publish' | 'title.commit' | 'title.undoCommit' | 'title.stage' | 'title.unstage' | 'title.stageFolder' | 'title.unstageFolder' | 'title.stageAll' | 'title.unstageAll' | 'title.discardAll' | 'title.discard' | 'title.diff' | 'title.branches' | 'title.branchCreate' | 'title.branchDelete' | 'title.message' | 'title.settings' | 'title.settingsRead' | 'title.resolve' | 'title.resolveDone' | 'title.completeMerge'
+ | 'title.switchBranch' | 'title.refresh' | 'title.fetch' | 'title.mergeFrom' | 'title.pull' | 'title.push' | 'title.publish' | 'title.commit' | 'title.undoCommit' | 'title.stage' | 'title.unstage' | 'title.stageFolder' | 'title.unstageFolder' | 'title.stageAll' | 'title.unstageAll' | 'title.discardAll' | 'title.discard' | 'title.diff' | 'title.branches' | 'title.branchCreate' | 'title.branchDelete' | 'title.message' | 'title.resolve' | 'title.resolveDone' | 'title.completeMerge'
 /** The error dialog's own two controls. */
  | 'dialog.close' | 'dialog.ok'
 /** The sidebar's first row. */
@@ -60,7 +60,11 @@ type UiKey =
 /** The menu's last row, and the dialog it opens. */
  | 'head.settings'
 /** The settings dialog: the model and prompt that write commit messages. */
- | 'settings.title' | 'settings.description' | 'settings.model' | 'settings.modelDefaultUnknown' | 'settings.modelEmpty' | 'settings.modelUnavailable' | 'settings.modelSearch' | 'settings.searchEmpty' | 'settings.effort' | 'settings.effortReadFailed' | 'settings.prompt' | 'settings.promptHint' | 'settings.promptReset' | 'settings.loading' | 'settings.cancel' | 'settings.save' | 'settings.saving'
+ | 'settings.model' | 'settings.modelHint' | 'settings.modelDefaultUnknown' | 'settings.modelEmpty' | 'settings.modelUnavailable' | 'settings.modelSearch' | 'settings.searchEmpty' | 'settings.effort' | 'settings.effortReadFailed' | 'settings.prompt' | 'settings.promptReset' | 'settings.loading'
+/** The plugin-details switches for where this plugin appears. */
+ | 'entry.settings.title' | 'entry.settings.description' | 'entry.settings.conversationTab' | 'entry.settings.rightSidebar'
+/** The right-sidebar guide card's one-line description. */
+ | 'rightbar.description'
 /** The remote control in the history pane's header. */
  | 'remote.publish' | 'remote.sync'
 /** The history pane's header, followed by its row count. */
@@ -175,8 +179,6 @@ export declare const en: {
     'title.branchCreate': string;
     'title.branchDelete': string;
     'title.message': string;
-    'title.settings': string;
-    'title.settingsRead': string;
     'title.resolve': string;
     'title.resolveDone': string;
     'title.completeMerge': string;
@@ -194,9 +196,8 @@ export declare const en: {
     'head.branchDelete': string;
     'head.undoCommit': string;
     'head.settings': string;
-    'settings.title': string;
-    'settings.description': string;
     'settings.model': string;
+    'settings.modelHint': string;
     'settings.modelDefaultUnknown': string;
     'settings.modelEmpty': string;
     'settings.modelUnavailable': string;
@@ -205,12 +206,13 @@ export declare const en: {
     'settings.effort': string;
     'settings.effortReadFailed': string;
     'settings.prompt': string;
-    'settings.promptHint': string;
     'settings.promptReset': string;
     'settings.loading': string;
-    'settings.cancel': string;
-    'settings.save': string;
-    'settings.saving': string;
+    'entry.settings.title': string;
+    'entry.settings.description': string;
+    'entry.settings.conversationTab': string;
+    'entry.settings.rightSidebar': string;
+    'rightbar.description': string;
     'remote.publish': string;
     'remote.sync': string;
     'pane.history': string;

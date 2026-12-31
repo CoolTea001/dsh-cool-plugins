@@ -4,7 +4,29 @@ window.__ModuleLoader__.load({
 		var module = { exports: {} };
 		var exports = module.exports;
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+		// \0rolldown/runtime.js
+		var __create = Object.create;
+		var __defProp = Object.defineProperty;
+		var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+		var __getOwnPropNames = Object.getOwnPropertyNames;
+		var __getProtoOf = Object.getPrototypeOf;
+		var __hasOwnProp = Object.prototype.hasOwnProperty;
+		var __copyProps = (to, from, except, desc) => {
+			if (from && typeof from === "object" || typeof from === "function") for (var keys = __getOwnPropNames(from), i = 0, n = keys.length, key; i < n; i++) {
+				key = keys[i];
+				if (!__hasOwnProp.call(to, key) && key !== except) __defProp(to, key, {
+					get: ((k) => from[k]).bind(null, key),
+					enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
+				});
+			}
+			return to;
+		};
+		var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule || !__hasOwnProp.call(mod, "default") ? __defProp(target, "default", {
+			value: mod,
+			enumerable: true
+		}) : target, mod));
 		let react = require("react");
+		react = __toESM(react, 1);
 		let react_dom = require("react-dom");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		let react_jsx_runtime = require("react/jsx-runtime");
@@ -66,8 +88,6 @@ window.__ModuleLoader__.load({
 			"title.branchCreate": "Could not create the branch",
 			"title.branchDelete": "Could not delete every branch",
 			"title.message": "Could not generate a commit message",
-			"title.settings": "Could not save the settings",
-			"title.settingsRead": "Could not read the settings",
 			"title.resolve": "Could not resolve the conflict",
 			"title.resolveDone": "Could not mark the file resolved",
 			"title.completeMerge": "Could not finish the merge",
@@ -85,9 +105,8 @@ window.__ModuleLoader__.load({
 			"head.branchDelete": "Branch delete",
 			"head.undoCommit": "Undo Last Commit",
 			"head.settings": "Settings",
-			"settings.title": "Settings",
-			"settings.description": "Set the message generation model and prompt",
-			"settings.model": "Message generation model",
+			"settings.model": "Generation model",
+			"settings.modelHint": "Used to generate commit messages",
 			"settings.modelDefaultUnknown": "DSH default model",
 			"settings.modelEmpty": "No models are available",
 			"settings.modelUnavailable": "{model} (unavailable)",
@@ -95,13 +114,14 @@ window.__ModuleLoader__.load({
 			"settings.searchEmpty": "No model matches the search",
 			"settings.effort": "Reasoning effort",
 			"settings.effortReadFailed": "Could not read the effort list",
-			"settings.prompt": "Message generation prompt",
-			"settings.promptHint": "Each Workspace has its own prompt. Leave the field empty to use the built-in prompt.",
+			"settings.prompt": "Message prompt",
 			"settings.promptReset": "Restore default",
 			"settings.loading": "Loading…",
-			"settings.cancel": "Cancel",
-			"settings.save": "Save",
-			"settings.saving": "Saving…",
+			"entry.settings.title": "Plugin entry points",
+			"entry.settings.description": "Customize where the plugin entry appears (multiple choice)",
+			"entry.settings.conversationTab": "Conversation tab",
+			"entry.settings.rightSidebar": "Right sidebar",
+			"rightbar.description": "View the Git panel in the right sidebar",
 			"remote.publish": "Publish branch",
 			"remote.sync": "Sync · {behind} to pull · {ahead} to push",
 			"pane.history": "Commit history",
@@ -356,8 +376,6 @@ window.__ModuleLoader__.load({
 			"title.branchCreate": "创建分支失败",
 			"title.branchDelete": "删除分支失败",
 			"title.message": "生成提交信息失败",
-			"title.settings": "保存设置失败",
-			"title.settingsRead": "读取设置失败",
 			"title.resolve": "解决冲突失败",
 			"title.resolveDone": "标记冲突已解决失败",
 			"title.completeMerge": "完成合并失败",
@@ -375,9 +393,8 @@ window.__ModuleLoader__.load({
 			"head.branchDelete": "删除分支",
 			"head.undoCommit": "撤销最后一次提交",
 			"head.settings": "设置",
-			"settings.title": "设置",
-			"settings.description": "设置生成模型和提示词",
-			"settings.model": "Message 生成模型",
+			"settings.model": "生成模型",
+			"settings.modelHint": "用于自动生成 Message",
 			"settings.modelDefaultUnknown": "DSH 默认模型",
 			"settings.modelEmpty": "没有可用的模型",
 			"settings.modelUnavailable": "{model}（不可用）",
@@ -385,13 +402,14 @@ window.__ModuleLoader__.load({
 			"settings.searchEmpty": "没有匹配的模型",
 			"settings.effort": "思考强度",
 			"settings.effortReadFailed": "读取思考强度失败",
-			"settings.prompt": "Message 生成提示词",
-			"settings.promptHint": "每个工作区单独保存提示词，留空则使用内置提示词。",
+			"settings.prompt": "Message 提示词",
 			"settings.promptReset": "恢复默认",
 			"settings.loading": "加载中…",
-			"settings.cancel": "取消",
-			"settings.save": "保存",
-			"settings.saving": "保存中…",
+			"entry.settings.title": "插件入口",
+			"entry.settings.description": "自定义插件入口位置（支持多选）",
+			"entry.settings.conversationTab": "会话标签页",
+			"entry.settings.rightSidebar": "右侧边栏",
+			"rightbar.description": "在右侧边栏查看 Git 面板",
 			"remote.publish": "发布分支",
 			"remote.sync": "同步变更 · 待拉取 {behind} · 待推送 {ahead}",
 			"pane.history": "提交历史",
@@ -591,6 +609,62 @@ window.__ModuleLoader__.load({
 			"error.model-truncated": "模型在写出提交信息前就把输出预算用在了思考上，请重试或降低默认推理强度",
 			"error.empty-message": "模型未返回提交信息"
 		};
+		// src/client/entry-prefs.ts
+		/** The storage key owned by this preference. */
+		const STORAGE_KEY = "dsh-cool-git.entries.v1";
+		/** Every location shown while nothing has been saved. */
+		const DEFAULT_ENTRY_PREFS = {
+			conversationTab: true,
+			rightSidebar: true
+		};
+		let snapshot;
+		const listeners = /* @__PURE__ */ new Set();
+		/** Read the stored switches, falling back per field for malformed data. */
+		function load() {
+			try {
+				const raw = window.localStorage.getItem(STORAGE_KEY);
+				if (raw === null) return DEFAULT_ENTRY_PREFS;
+				const parsed = JSON.parse(raw);
+				return {
+					conversationTab: typeof parsed.conversationTab === "boolean" ? parsed.conversationTab : DEFAULT_ENTRY_PREFS.conversationTab,
+					rightSidebar: typeof parsed.rightSidebar === "boolean" ? parsed.rightSidebar : DEFAULT_ENTRY_PREFS.rightSidebar
+				};
+			} catch {
+				return DEFAULT_ENTRY_PREFS;
+			}
+		}
+		/**
+		* Read the current switches, loading them once.
+		* @returns the same object until a switch changes.
+		*/
+		function getEntryPrefs() {
+			if (snapshot === void 0) snapshot = load();
+			return snapshot;
+		}
+		/**
+		* Change one switch and persist the whole set.
+		* @param location - the switch to update.
+		* @param enabled - whether the entry should be shown there.
+		*/
+		function setEntryLocation(location, enabled) {
+			const current = getEntryPrefs();
+			if (current[location] === enabled) return;
+			snapshot = {
+				...current,
+				[location]: enabled
+			};
+			try {
+				window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			} catch {}
+			for (const listener of [...listeners]) listener();
+		}
+		/** Subscribe to switch changes. */
+		function subscribeEntryPrefs(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		}
 		// ../../packages/ui/src/styles/inject.ts
 		/**
 		* Hand one sheet to the shell's styles service.
@@ -2472,36 +2546,31 @@ window.__ModuleLoader__.load({
 			});
 		}
 		/**
-		* Ask the Host what this Workspace has chosen for generated messages.
+		* Ask the Host what the plugin has chosen for generated messages.
 		*
-		* Read when the Settings dialog opens rather than cached: which models exist and
+		* Read when the Settings page loads rather than cached: which models exist and
 		* which one DSH currently defaults to change with the rest of the app, and a
-		* dialog opened after a model switch must say what that switch now means. The
+		* page opened after a model switch must say what that switch now means. The
 		* answer also carries the built-in prompt, so the field can open on the text the
 		* default actually uses.
 		*
-		* @param sessionId - the session whose Workspace these choices belong to.
 		* @returns the settings payload.
 		*/
-		function fetchSettings(sessionId) {
-			return postJson(ROUTES.settings, { sessionId });
+		function fetchSettings() {
+			return postJson(ROUTES.settings, {});
 		}
 		/**
-		* Store this Workspace's choices for generated messages.
+		* Store the plugin's global choices for generated messages.
 		*
-		* Both fields are sent every time, because the dialog's Save is one answer to
-		* both questions: a null model or a blank prompt is how it asks for the default
-		* back. The Host keys the write by the session's own Workspace, never by
-		* anything the caller names, so one Workspace cannot write another's choices.
+		* Both fields are sent every time, because one save is one answer to both
+		* questions: a null model or a blank prompt is how it asks for the default back.
 		*
-		* @param sessionId - the session whose Workspace these choices belong to.
 		* @param model - the model to use, or null for DSH's current default.
 		* @param prompt - the system prompt to use, or null for the built-in one.
 		* @returns the save payload.
 		*/
-		function saveSettings(sessionId, model, prompt) {
+		function saveSettings(model, prompt) {
 			return postJson(ROUTES.settingsSave, {
-				sessionId,
 				model,
 				prompt
 			});
@@ -3404,6 +3473,54 @@ window.__ModuleLoader__.load({
 			if (file.oldPath !== "" && file.oldPath !== "/dev/null") return file.oldPath;
 			return file.header.replace(/^diff --git /, "");
 		}
+		// src/client/entry-settings.tsx
+		/**
+		* The plugin-entry switches rendered above the model and prompt controls.
+		*/
+		const h = react.createElement;
+		/** The switches in the order the details page shows them. */
+		const OPTIONS = [{
+			location: "conversationTab",
+			key: "entry.settings.conversationTab"
+		}, {
+			location: "rightSidebar",
+			key: "entry.settings.rightSidebar"
+		}];
+		/**
+		* Build the bundle-details entry settings section.
+		* @param t - live translator for the settings copy.
+		* @returns the section rendered above the model and prompt fields.
+		*/
+		function createEntrySettings(t) {
+			return function EntrySettings() {
+				const prefs = react.useSyncExternalStore(subscribeEntryPrefs, getEntryPrefs, getEntryPrefs);
+				return h("section", { className: "dsh-cg-entry-settings" }, h("div", {
+					key: "row",
+					className: "dsh-cg-entry-row"
+				}, h("span", {
+					key: "title",
+					className: "dsh-cg-entry-title"
+				}, t("entry.settings.title")), h("div", {
+					key: "options",
+					className: "dsh-cg-entry-options",
+					role: "group",
+					"aria-label": t("entry.settings.title")
+				}, OPTIONS.map(({ location, key }) => h("label", {
+					key: location,
+					className: "dsh-cg-entry-option"
+				}, h("input", {
+					type: "checkbox",
+					className: "dsh-cg-entry-check",
+					checked: prefs[location],
+					onChange: (event) => {
+						setEntryLocation(location, event.currentTarget.checked);
+					}
+				}), h("span", null, t(key)))))), h("p", {
+					key: "description",
+					className: "dsh-cg-entry-desc"
+				}, t("entry.settings.description")));
+			};
+		}
 		// src/client/layout.tsx
 		/**
 		* The Git page's two resizable boundaries, and the sizes they remember.
@@ -3468,6 +3585,18 @@ window.__ModuleLoader__.load({
 			mainMin: DIFF_MIN
 		};
 		/**
+		* The right sidebar's copy of the same boundary.
+		*
+		* That surface is much narrower than a Conversation tab, so its floor and
+		* diff-pane minimum are smaller and its width is remembered separately.
+		*/
+		const RIGHTBAR_SIDE_BOUNDS = {
+			fallback: 200,
+			min: 150,
+			max: 340,
+			mainMin: 150
+		};
+		/**
 		* The split's bounds.
 		*
 		* `fallback` and `max` are shares, because that is the unit that is saved;
@@ -3486,6 +3615,11 @@ window.__ModuleLoader__.load({
 		const SIDE_STORE = {
 			key: LAYOUT_KEY,
 			field: "sideWidth"
+		};
+		/** Where the right sidebar's narrower panel width is remembered. */
+		const RIGHTBAR_SIDE_STORE = {
+			key: LAYOUT_KEY,
+			field: "rightbarSideWidth"
 		};
 		/** Where the split's share is remembered. */
 		const FILES_STORE = {
@@ -3575,6 +3709,11 @@ window.__ModuleLoader__.load({
 				bounds: SIDE_BOUNDS,
 				declarations: "border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;"
 			}),
+			resizablePanelCss(".dsh-cg-root[data-rightbar] .dsh-cg-side", {
+				property: "--dsh-cg-side-width",
+				bounds: RIGHTBAR_SIDE_BOUNDS,
+				declarations: "border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;"
+			}),
 			`.dsh-cg-pane{display:flex;flex-direction:column;flex:1 1 0;min-height:${FILES_BOUNDS.min}px}`,
 			".dsh-cg-files{position:relative;flex-grow:var(--dsh-cg-files-grow,1)}",
 			".dsh-cg-history{flex-grow:var(--dsh-cg-history-grow,1)}",
@@ -3658,11 +3797,25 @@ window.__ModuleLoader__.load({
 			".dsh-cg-branch-list-wrap+.dsh-cg-dialog-hint{margin-top:8px}",
 			".dsh-cg-dialog-body{display:flex;flex-direction:column;gap:8px}",
 			".dsh-cg-dialog-text{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);white-space:pre-wrap;word-break:break-word}",
-			".dsh-cg-settings-dialog{width:min(620px,100%)}",
-			".dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0}",
+			".dsh-cg-settings-detail{display:flex;flex-direction:column;gap:16px;min-width:0}",
+			".dsh-cg-settings-error{margin:0;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}",
+			".dsh-cg-entry-settings{display:flex;flex-direction:column;gap:8px;min-width:0}",
+			".dsh-cg-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}",
+			".dsh-cg-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}",
+			".dsh-cg-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}",
+			".dsh-cg-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}",
+			".dsh-cg-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}",
+			".dsh-cg-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}",
+			".dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}",
+			".dsh-cg-settings-loading{margin:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.7}",
 			".dsh-cg-settings-field{display:flex;flex-direction:column;gap:8px;min-width:0}",
+			".dsh-cg-settings-model-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;min-width:0}",
+			".dsh-cg-settings-model-copy{display:flex;flex-direction:column;gap:8px;flex:1 1 180px;min-width:0}",
+			".dsh-cg-settings-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}",
+			".dsh-cg-settings-field-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}",
+			".dsh-cg-settings-prompt-field{padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-cg-settings-label{color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}",
-			".dsh-cg-settings-picker{display:flex;flex-direction:column;min-width:0}",
+			".dsh-cg-settings-picker{display:flex;flex-direction:column;flex:0 1 420px;width:420px;max-width:100%;min-width:240px}",
 			".dsh-cg-settings-picker-trigger{anchor-name:var(--dsh-cg-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}",
 			".dsh-cg-settings-picker-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}",
 			".dsh-cg-settings-picker-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}",
@@ -3707,7 +3860,6 @@ window.__ModuleLoader__.load({
 			".dsh-cg-settings-prompt-frame{display:block;box-sizing:border-box;width:100%;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2)}",
 			".dsh-cg-settings-prompt-frame:focus-within{border-color:var(--dsw-alias-state-business-primary)}",
 			".dsh-cg-settings-prompt{display:block;box-sizing:border-box;width:100%;height:250px;padding:8px 10px;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.6;resize:none}",
-			".dsh-cg-settings-prompt-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}",
 			".dsh-cg-settings-note{margin:0;flex:1 1 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.5}",
 			".dsh-cg-settings-reset{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;line-height:1.5;cursor:pointer}",
 			".dsh-cg-settings-reset:hover:not(:disabled){text-decoration:underline}",
@@ -4869,7 +5021,10 @@ window.__ModuleLoader__.load({
 		* @returns the Git page element.
 		*/
 		function GitView(props) {
-			const { t } = props;
+			const { t, pluginDetails, rightbar = false } = props;
+			const sideBounds = rightbar ? RIGHTBAR_SIDE_BOUNDS : SIDE_BOUNDS;
+			const sideStore = rightbar ? RIGHTBAR_SIDE_STORE : SIDE_STORE;
+			const pluginSettingsAvailable = (0, react.useSyncExternalStore)(pluginDetails.subscribe, pluginDetails.isAvailable, pluginDetails.isAvailable);
 			const page = (0, react.useRef)(null);
 			/** The changed-path pane at the top of the sidebar: the split's own box. */
 			const filesPane = (0, react.useRef)(null);
@@ -5924,17 +6079,18 @@ window.__ModuleLoader__.load({
 			const current = doc !== null && doc.key === selectionKey(selection) ? doc : null;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				ref: page,
-				className: GIT_ROOT_CLASS,
+				className: rightbar ? `${GIT_ROOT_CLASS} dsh-cg-root-rightbar` : GIT_ROOT_CLASS,
 				"data-dsh-cool-git": "view",
-				"data-conversation-composer-overlay": "",
+				"data-rightbar": rightbar ? "" : void 0,
+				"data-conversation-composer-overlay": rightbar ? void 0 : "",
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ResizablePanel, {
 						className: "dsh-cg-side",
 						root: page,
 						paneRef: column,
 						property: "--dsh-cg-side-width",
-						bounds: SIDE_BOUNDS,
-						store: SIDE_STORE,
+						bounds: sideBounds,
+						store: sideStore,
 						children: [
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(SideHead, {
 								t,
@@ -5960,7 +6116,9 @@ window.__ModuleLoader__.load({
 								commitScope,
 								onCommitScope: handleScopeChange,
 								undoing,
-								onUndoCommit: handleUndoCommit
+								onUndoCommit: handleUndoCommit,
+								showPluginSettings: pluginSettingsAvailable,
+								onOpenPluginSettings: () => pluginDetails.open()
 							}),
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitBar, {
 								t,
@@ -6065,6 +6223,39 @@ window.__ModuleLoader__.load({
 					})
 				]
 			});
+		}
+		/**
+		* Bind the details-page navigation bridge to the conversation view.
+		*
+		* @param pluginDetails - late-bound navigation to this plugin's details page.
+		* @returns the conversation-View component.
+		*/
+		function createGitView(pluginDetails) {
+			return function GitPage(props) {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GitView, {
+					...props,
+					pluginDetails
+				});
+			};
+		}
+		/**
+		* Bind the details-page navigation bridge to the right-sidebar view.
+		*
+		* The right sidebar has no Conversation shell around it, so the root omits the
+		* composer-overlay opt-in and the stylesheet's rightbar rules replace the tab
+		* page's full-bleed assumptions.
+		*
+		* @param pluginDetails - late-bound navigation to this plugin's details page.
+		* @returns the right-sidebar tab component.
+		*/
+		function createGitRightbar(pluginDetails) {
+			return function GitRightbar(props) {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GitView, {
+					...props,
+					pluginDetails,
+					rightbar: true
+				});
+			};
 		}
 		/**
 		* The page's only error report.
@@ -6243,8 +6434,8 @@ window.__ModuleLoader__.load({
 			return `${group?.name ?? selection.provider} / ${model?.name ?? selection.model}`;
 		}
 		/**
-		* The Settings dialog: the model and prompt that write this Workspace's commit
-		* messages.
+		* The plugin-details settings form: the model and prompt that write a
+		* Workspace's commit messages.
 		*
 		* The two settings are asked together because they describe one call: Generate
 		* sends the changes to this model, told to answer in this prompt's terms, and a
@@ -6252,7 +6443,7 @@ window.__ModuleLoader__.load({
 		* too. Save writes both; the page reads both on every Generate, so nothing has
 		* to be refreshed or reloaded for the next generated message to use them.
 		*
-		* The model list is the deployment's catalog, read when the dialog opens rather
+		* The model list is the deployment's catalog, read when the form loads rather
 		* than at mount: models appear, disappear, and become available as providers are
 		* configured, and a list cached before a sign-in would offer routes the Host
 		* cannot call. It is drawn as the plugin's own picker rather than a native
@@ -6265,8 +6456,8 @@ window.__ModuleLoader__.load({
 		* keeps it against the field while the page scrolls or resizes, the platform's
 		* outside-pointer rule closes it on a click elsewhere (restated below, because
 		* the effort menu's portaled rows are the panel's own business), and
-		* `useModalLayer` puts it on the same layer stack as the dialog — so Escape
-		* closes the list before the dialog, Tab stays inside the open list, and focus
+		* `useModalLayer` puts it on the page's layer stack — so Escape closes the list
+		* first, Tab stays inside the open list, and focus
 		* returns to the field when the list closes. The panel is portaled to
 		* `document.body` because the dialog's body is a scrollport that would clip it.
 		*
@@ -6286,7 +6477,7 @@ window.__ModuleLoader__.load({
 		* they never look at. The ids are shown as the adapter spells them (`high`,
 		* `medium`, …) because that is exactly what a saved route stores.
 		*
-		* The field speaks the effective route: the saved one, or — while this Workspace
+		* The field speaks the effective route: the saved one, or — while the plugin
 		* has saved none — DSH's current default model, the one the user last chose in a
 		* session. The list holds only routes that can be saved, so it has no row for
 		* "the default" itself: choosing a model is what pins one, and until a reader does
@@ -6303,23 +6494,25 @@ window.__ModuleLoader__.load({
 		* retyping it — is how a later revision of the default reaches this Workspace.
 		* "Restore default" fills the box back in with today's text.
 		*
-		* The dialog is the platform's Modal, which owns the portal, the mask, Escape,
-		* focus return, and the two buttons' placement; the body is this plugin's own
-		* because the picker and the multi-line prompt field have no primitive here.
-		* Failures are the page's error dialog, not this card's body: the card is a
-		* form, and a request that never arrived is not one of its fields.
+		* The form lives on this plugin's details page rather than in a Modal. Both
+		* fields are written automatically: choosing a model saves at once, and a prompt
+		* edit saves shortly after typing stops and on blur. The form therefore has no
+		* Save control, and a failed write is stated in the form itself so the draft
+		* stays where it is for a retry.
 		*
-		* @param props.t - the page's translate seat.
-		* @param props.open - whether the dialog is showing.
-		* @param props.sessionId - the session whose Workspace these choices belong to.
-		* @param props.onClose - called by Cancel, the close button, Escape, or the mask.
-		* @param props.onError - called with the failure to state in the error dialog.
-		* @returns the dialog element.
+		* @param t - the plugin's translate seat.
+		* @returns the component registered in `plugins.bundle.config`.
 		*/
-		function SettingsDialog(props) {
-			const { t, open, sessionId, onClose, onError } = props;
-			const [loading, setLoading] = (0, react.useState)(false);
-			const [saving, setSaving] = (0, react.useState)(false);
+		function createGitSettings(t) {
+			return function GitSettings() {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(SettingsPanel, { t });
+			};
+		}
+		function SettingsPanel(props) {
+			const { t } = props;
+			const EntrySettings = (0, react.useMemo)(() => createEntrySettings(t), [t]);
+			const [loading, setLoading] = (0, react.useState)(true);
+			const [error, setError] = (0, react.useState)(null);
 			const [groups, setGroups] = (0, react.useState)([]);
 			const [defaultModel, setDefaultModel] = (0, react.useState)(null);
 			const [defaultPrompt, setDefaultPrompt] = (0, react.useState)("");
@@ -6349,11 +6542,63 @@ window.__ModuleLoader__.load({
 			const thumbRef = (0, react.useRef)(null);
 			/** Model keys whose effort list has been asked for, so one row asks once. */
 			const effortsAsked = (0, react.useRef)(/* @__PURE__ */ new Set());
+			/** The latest answer a save must carry; updated synchronously by its handlers. */
+			const latest = (0, react.useRef)({
+				selection: null,
+				prompt: ""
+			});
+			const alive = (0, react.useRef)(true);
+			const saveTimer = (0, react.useRef)(null);
+			const saveQueue = (0, react.useRef)(Promise.resolve());
+			/**
+			* Write both fields to the plugin-wide settings, serialized behind earlier
+			* writes so a quick model change and a prompt edit cannot land out of order.
+			*/
+			const persist = (0, react.useCallback)((nextSelection, nextPrompt) => {
+				saveQueue.current = saveQueue.current.then(async () => {
+					const result = await saveSettings(nextSelection, nextPrompt);
+					if (!alive.current) return;
+					if (result?.ok !== true) {
+						setError(failureLine(t, "label.settings", result ?? {}, "fallback.settings"));
+						return;
+					}
+					setError(null);
+				});
+			}, [t]);
+			const cancelPromptSave = (0, react.useCallback)(() => {
+				if (saveTimer.current !== null) {
+					clearTimeout(saveTimer.current);
+					saveTimer.current = null;
+				}
+			}, []);
+			/** Debounce prompt typing, so a long edit writes once after it settles. */
+			const queuePromptSave = (0, react.useCallback)(() => {
+				cancelPromptSave();
+				saveTimer.current = setTimeout(() => {
+					saveTimer.current = null;
+					persist(latest.current.selection, latest.current.prompt);
+				}, 500);
+			}, [cancelPromptSave, persist]);
+			/** Write a pending prompt edit at once, on blur or when leaving the page. */
+			const flushPromptSave = (0, react.useCallback)(() => {
+				if (saveTimer.current === null) return;
+				cancelPromptSave();
+				persist(latest.current.selection, latest.current.prompt);
+			}, [cancelPromptSave, persist]);
 			(0, react.useEffect)(() => {
-				if (!open) return;
+				alive.current = true;
+				return () => {
+					if (saveTimer.current !== null) {
+						cancelPromptSave();
+						persist(latest.current.selection, latest.current.prompt);
+					}
+					alive.current = false;
+				};
+			}, [cancelPromptSave, persist]);
+			(0, react.useEffect)(() => {
 				let cancelled = false;
 				setLoading(true);
-				setSaving(false);
+				setError(null);
 				setPickerOpen(false);
 				setQuery("");
 				setEffortOpen(null);
@@ -6361,39 +6606,31 @@ window.__ModuleLoader__.load({
 				setEffortFailures([]);
 				setEffortLoading([]);
 				effortsAsked.current.clear();
-				fetchSettings(sessionId).then((result) => {
+				fetchSettings().then((result) => {
 					if (cancelled) return;
 					setLoading(false);
 					if (result?.ok !== true) {
-						onClose();
-						onError({
-							title: t("title.settingsRead"),
-							lines: [failureLine(t, "label.settingsRead", result ?? {}, "fallback.settingsRead")]
-						});
+						setError(failureLine(t, "label.settingsRead", result ?? {}, "fallback.settingsRead"));
 						return;
 					}
 					const nextGroups = Array.isArray(result.groups) ? result.groups : [];
 					const builtIn = typeof result.defaultPrompt === "string" ? result.defaultPrompt : "";
+					const nextPrompt = typeof result.prompt === "string" ? result.prompt : builtIn;
+					const nextSelection = result.model ?? null;
 					setGroups(nextGroups);
 					setDefaultModel(result.defaultModel ?? null);
 					setDefaultPrompt(builtIn);
-					setPrompt(typeof result.prompt === "string" ? result.prompt : builtIn);
-					setSelection(result.model ?? null);
+					setPrompt(nextPrompt);
+					setSelection(nextSelection);
+					latest.current = {
+						selection: nextSelection,
+						prompt: nextPrompt
+					};
 				});
 				return () => {
 					cancelled = true;
 				};
-			}, [
-				open,
-				sessionId,
-				onClose,
-				onError,
-				t
-			]);
-			(0, react.useEffect)(() => {
-				if (!open || loading) return;
-				modelField.current?.focus();
-			}, [open, loading]);
+			}, [t]);
 			/**
 			* Close the list and forget what was typed into it.
 			*
@@ -6456,7 +6693,7 @@ window.__ModuleLoader__.load({
 				groups
 			]);
 			(0, react.useLayoutEffect)(() => {
-				if (!open || !pickerOpen) return;
+				if (!pickerOpen) return;
 				const measure = () => {
 					const trigger = modelField.current;
 					if (trigger === null) return;
@@ -6488,7 +6725,7 @@ window.__ModuleLoader__.load({
 					window.removeEventListener("resize", measure);
 					window.removeEventListener("scroll", followScroll, true);
 				};
-			}, [open, pickerOpen]);
+			}, [pickerOpen]);
 			(0, _deepseek_ai_dsh_client_ui_primitives.useModalLayer)(panelRef, pickerOpen, closePicker);
 			/**
 			* Close the panel on a click anywhere but the field, the panel, or a menu row.
@@ -6537,16 +6774,26 @@ window.__ModuleLoader__.load({
 			/**
 			* Take one route and close the list.
 			*
-			* Choosing a route is what pins it for this Workspace. The list has no row for
-			* "the default", so a Workspace that has saved nothing keeps following DSH
+			* Choosing a route is what pins it for the plugin. The list has no row for
+			* "the default", so a plugin that has saved nothing keeps following DSH
 			* until a model is actually chosen. Focus is the platform's: the layer this
 			* panel registered returns it to the field the list hung from when that layer
 			* closes.
 			*/
 			const choose = (0, react.useCallback)((next) => {
 				setSelection(next);
+				latest.current = {
+					selection: next,
+					prompt: latest.current.prompt
+				};
 				closePicker();
-			}, [closePicker]);
+				cancelPromptSave();
+				persist(next, latest.current.prompt);
+			}, [
+				cancelPromptSave,
+				closePicker,
+				persist
+			]);
 			/** Fold one provider's models away, or bring them back. */
 			const toggleGroup = (provider) => {
 				setCollapsed((current) => current.includes(provider) ? current.filter((entry) => entry !== provider) : [...current, provider]);
@@ -6591,48 +6838,6 @@ window.__ModuleLoader__.load({
 				setEffortOpen(key);
 				loadEfforts(route);
 			};
-			/**
-			* Close the dialog unless a save is in flight.
-			*
-			* The wrapper is stable because the platform's Modal takes `onClose` in its
-			* own effects: an inline function would re-register its layer on every
-			* keystroke and could pull focus back to the close button while the reader is
-			* editing the prompt.
-			*/
-			const requestClose = (0, react.useCallback)(() => {
-				if (!saving) onClose();
-			}, [onClose, saving]);
-			/**
-			* Store both answers and close on success.
-			*
-			* A failed write leaves the dialog open: the reason is in the page's error
-			* dialog, and the form still holds the choice that failed to save, so the
-			* reader can retry without reconstructing it.
-			*/
-			const submit = (0, react.useCallback)(() => {
-				if (loading || saving) return;
-				setSaving(true);
-				saveSettings(sessionId, selection, prompt).then((result) => {
-					setSaving(false);
-					if (result?.ok !== true) {
-						onError({
-							title: t("title.settings"),
-							lines: [failureLine(t, "label.settings", result ?? {}, "fallback.settings")]
-						});
-						return;
-					}
-					onClose();
-				});
-			}, [
-				loading,
-				onClose,
-				onError,
-				prompt,
-				saving,
-				selection,
-				sessionId,
-				t
-			]);
 			/**
 			* Draw one model row and the effort control that row owns.
 			*
@@ -6723,184 +6928,193 @@ window.__ModuleLoader__.load({
 					})]
 				}, key);
 			};
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
-				open,
-				onClose: requestClose,
-				title: t("settings.title"),
-				description: t("settings.description"),
-				closeLabel: t("dialog.close"),
-				className: "dsh-cg-settings-dialog",
-				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-					variant: "outline",
-					disabled: saving,
-					onClick: requestClose,
-					children: t("settings.cancel")
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-					variant: "primary",
-					disabled: loading || saving,
-					onClick: submit,
-					children: saving ? t("settings.saving") : t("settings.save")
-				})] }),
-				children: loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-					className: "dsh-cg-dialog-hint",
-					children: t("settings.loading")
-				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-cg-settings-body",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cg-settings-field",
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
-								className: "dsh-cg-settings-label",
-								htmlFor: modelId,
-								children: t("settings.model")
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-								className: "dsh-cg-settings-picker",
-								children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-									ref: modelField,
-									id: modelId,
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: "dsh-cg-settings-detail",
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(EntrySettings, {}),
+					loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-cg-settings-loading",
+						children: t("settings.loading")
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cg-settings-body",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-settings-field dsh-cg-settings-model-field",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cg-settings-model-row",
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										className: "dsh-cg-settings-model-copy",
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+											className: "dsh-cg-settings-label",
+											htmlFor: modelId,
+											children: t("settings.model")
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+											className: "dsh-cg-settings-hint",
+											children: t("settings.modelHint")
+										})]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: "dsh-cg-settings-picker",
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+											ref: modelField,
+											id: modelId,
+											type: "button",
+											className: "dsh-cg-settings-picker-trigger",
+											style: pickerAnchorStyle,
+											"aria-expanded": pickerOpen,
+											"aria-controls": pickerId,
+											onClick: () => {
+												setPickerOpen((current) => !current);
+												setQuery("");
+												setEffortOpen(null);
+											},
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												className: "dsh-cg-settings-picker-value",
+												children: triggerLabel
+											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												className: "dsh-cg-settings-picker-chevron",
+												"data-open": pickerOpen,
+												"aria-hidden": "true",
+												children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+											})]
+										})
+									}),
+									pickerOpen ? (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										id: pickerId,
+										ref: panelRef,
+										className: "dsh-cg-settings-popover",
+										role: "group",
+										"aria-label": t("settings.model"),
+										"data-side": pickerLayout.side,
+										style: {
+											...pickerAnchorStyle,
+											"--dsh-cg-picker-gap": `${PICKER_GAP}px`,
+											width: pickerLayout.width,
+											height: PICKER_HEIGHT,
+											zIndex: pickerLayout.zIndex
+										},
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+											className: "dsh-cg-settings-picker-search",
+											children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
+												type: "text",
+												className: "dsh-cg-settings-picker-input",
+												value: query,
+												placeholder: t("settings.modelSearch"),
+												"aria-label": t("settings.modelSearch"),
+												spellCheck: false,
+												onChange: (event) => setQuery(event.target.value)
+											})
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+											className: "dsh-cg-settings-picker-listwrap",
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+												className: "dsh-cg-settings-picker-list",
+												ref: listRef,
+												onScroll: measureThumb,
+												children: [
+													staleVisible && staleRoute !== null ? renderRouteRow(staleRoute, t("settings.modelUnavailable", { model: modelLabel(staleRoute, groups) }), true) : null,
+													staleVisible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+														className: "dsh-cg-settings-picker-rule",
+														role: "presentation"
+													}) : null,
+													visibleGroups.map((group) => {
+														const expanded = needle !== "" || !collapsed.includes(group.provider);
+														return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+															className: "dsh-cg-settings-picker-group",
+															children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+																className: "dsh-cg-settings-picker-group-sticky",
+																children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+																	type: "button",
+																	className: "dsh-cg-settings-picker-group-head",
+																	"aria-expanded": expanded,
+																	onClick: () => toggleGroup(group.provider),
+																	children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+																		className: "dsh-cg-settings-picker-group-name",
+																		children: group.name
+																	}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+																		className: "dsh-cg-settings-picker-group-arrow",
+																		"data-open": expanded,
+																		"aria-hidden": "true",
+																		children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+																	})]
+																})
+															}), expanded ? group.models.map((option) => renderRouteRow({
+																provider: group.provider,
+																model: option.id
+															}, option.name, selection !== null && modelKey(selection) === modelKey({
+																provider: group.provider,
+																model: option.id
+															}))) : null]
+														}, group.provider);
+													}),
+													!staleVisible && visibleGroups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+														className: "dsh-cg-settings-picker-empty",
+														children: t("settings.searchEmpty")
+													}) : null
+												]
+											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												ref: thumbRef,
+												className: "dsh-cg-settings-picker-thumb",
+												"aria-hidden": "true"
+											})]
+										})]
+									}), document.body) : null,
+									groups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+										className: "dsh-cg-settings-note",
+										children: t("settings.modelEmpty")
+									}) : null
+								]
+							})
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cg-settings-field dsh-cg-settings-prompt-field",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cg-settings-field-head",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+									className: "dsh-cg-settings-label",
+									htmlFor: promptId,
+									children: t("settings.prompt")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 									type: "button",
-									className: "dsh-cg-settings-picker-trigger",
-									style: pickerAnchorStyle,
-									"aria-expanded": pickerOpen,
-									"aria-controls": pickerId,
-									disabled: saving,
+									className: "dsh-cg-settings-reset",
+									disabled: defaultPrompt === "" || prompt === defaultPrompt,
 									onClick: () => {
-										setPickerOpen((current) => !current);
-										setQuery("");
-										setEffortOpen(null);
+										cancelPromptSave();
+										setPrompt(defaultPrompt);
+										latest.current = {
+											selection: latest.current.selection,
+											prompt: defaultPrompt
+										};
+										persist(latest.current.selection, defaultPrompt);
 									},
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: "dsh-cg-settings-picker-value",
-										children: triggerLabel
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: "dsh-cg-settings-picker-chevron",
-										"data-open": pickerOpen,
-										"aria-hidden": "true",
-										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-									})]
-								})
-							}),
-							pickerOpen ? (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								id: pickerId,
-								ref: panelRef,
-								className: "dsh-cg-settings-popover",
-								role: "group",
-								"aria-label": t("settings.model"),
-								"data-side": pickerLayout.side,
-								style: {
-									...pickerAnchorStyle,
-									"--dsh-cg-picker-gap": `${PICKER_GAP}px`,
-									width: pickerLayout.width,
-									height: PICKER_HEIGHT,
-									zIndex: pickerLayout.zIndex
-								},
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "dsh-cg-settings-picker-search",
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
-										type: "text",
-										className: "dsh-cg-settings-picker-input",
-										value: query,
-										placeholder: t("settings.modelSearch"),
-										"aria-label": t("settings.modelSearch"),
-										spellCheck: false,
-										onChange: (event) => setQuery(event.target.value)
-									})
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-									className: "dsh-cg-settings-picker-listwrap",
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-										className: "dsh-cg-settings-picker-list",
-										ref: listRef,
-										onScroll: measureThumb,
-										children: [
-											staleVisible && staleRoute !== null ? renderRouteRow(staleRoute, t("settings.modelUnavailable", { model: modelLabel(staleRoute, groups) }), true) : null,
-											staleVisible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-												className: "dsh-cg-settings-picker-rule",
-												role: "presentation"
-											}) : null,
-											visibleGroups.map((group) => {
-												const expanded = needle !== "" || !collapsed.includes(group.provider);
-												return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-													className: "dsh-cg-settings-picker-group",
-													children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-														className: "dsh-cg-settings-picker-group-sticky",
-														children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-															type: "button",
-															className: "dsh-cg-settings-picker-group-head",
-															"aria-expanded": expanded,
-															onClick: () => toggleGroup(group.provider),
-															children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-																className: "dsh-cg-settings-picker-group-name",
-																children: group.name
-															}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-																className: "dsh-cg-settings-picker-group-arrow",
-																"data-open": expanded,
-																"aria-hidden": "true",
-																children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-															})]
-														})
-													}), expanded ? group.models.map((option) => renderRouteRow({
-														provider: group.provider,
-														model: option.id
-													}, option.name, selection !== null && modelKey(selection) === modelKey({
-														provider: group.provider,
-														model: option.id
-													}))) : null]
-												}, group.provider);
-											}),
-											!staleVisible && visibleGroups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-												className: "dsh-cg-settings-picker-empty",
-												children: t("settings.searchEmpty")
-											}) : null
-										]
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										ref: thumbRef,
-										className: "dsh-cg-settings-picker-thumb",
-										"aria-hidden": "true"
-									})]
+									children: t("settings.promptReset")
 								})]
-							}), document.body) : null,
-							groups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-								className: "dsh-cg-settings-note",
-								children: t("settings.modelEmpty")
-							}) : null
-						]
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cg-settings-field",
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
-								className: "dsh-cg-settings-label",
-								htmlFor: promptId,
-								children: t("settings.prompt")
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 								className: "dsh-cg-settings-prompt-frame",
 								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
 									id: promptId,
 									className: "dsh-cg-settings-prompt",
 									value: prompt,
-									disabled: saving,
 									maxLength: MAX_PROMPT_LENGTH,
 									spellCheck: false,
-									onChange: (event) => setPrompt(event.target.value)
+									onChange: (event) => {
+										const value = event.target.value;
+										setPrompt(value);
+										latest.current = {
+											selection: latest.current.selection,
+											prompt: value
+										};
+										queuePromptSave();
+									},
+									onBlur: flushPromptSave
 								})
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: "dsh-cg-settings-prompt-foot",
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cg-settings-note",
-									children: t("settings.promptHint")
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-									type: "button",
-									className: "dsh-cg-settings-reset",
-									disabled: saving || defaultPrompt === "" || prompt === defaultPrompt,
-									onClick: () => setPrompt(defaultPrompt),
-									children: t("settings.promptReset")
-								})]
-							})
-						]
-					})]
-				})
+							})]
+						})]
+					}),
+					error === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-cg-settings-error",
+						role: "alert",
+						children: error
+					})
+				]
 			});
 		}
 		/**
@@ -6916,8 +7130,8 @@ window.__ModuleLoader__.load({
 		*
 		* The menu is read top to bottom as one sentence about the repository: the two
 		* rows that only re-read it (Refresh, Fetch) above the first rule, the two halves
-		* of the remote round trip taken on their own (Pull, Push) above the second, the
-		* branch rows (create, delete) above the third, and the merge under the last.
+		* of the remote round trip taken on their own (Pull, Push) above the second, and
+		* the three branch operations (merge, create, delete) under the third.
 		* Fetch sits with Refresh rather than with Pull because that is what it is — a
 		* read of the remotes, whose whole effect is that the numbers beside Sync and the
 		* remote branches in the picker become true — while Pull and Push sit apart from
@@ -6967,18 +7181,18 @@ window.__ModuleLoader__.load({
 		* @param props.onError - called with the failure to state in the error dialog.
 		* @param props.undoing - whether the last commit is being taken off the branch.
 		* @param props.onUndoCommit - called to take the last commit off the branch.
+		* @param props.showPluginSettings - whether DSH exposes plugin navigation.
+		* @param props.onOpenPluginSettings - opens this plugin's details page.
 		* @returns the header row.
 		*/
 		function SideHead(props) {
-			const { t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting, busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError, commitScope, onCommitScope, undoing, onUndoCommit } = props;
+			const { t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting, busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError, commitScope, onCommitScope, undoing, onUndoCommit, showPluginSettings, onOpenPluginSettings } = props;
 			/** Whether the More menu is showing. */
 			const [menuOpen, setMenuOpen] = (0, react.useState)(false);
 			/** Which decision the branch list is open for, or null while it is closed. */
 			const [pick, setPick] = (0, react.useState)(null);
 			/** Whether the delete dialog is showing. */
 			const [deleteOpen, setDeleteOpen] = (0, react.useState)(false);
-			/** Whether the Settings dialog is showing. */
-			const [settingsOpen, setSettingsOpen] = (0, react.useState)(false);
 			const onBranch = status?.ok === true;
 			const detached = status?.detached === true;
 			/**
@@ -7000,10 +7214,6 @@ window.__ModuleLoader__.load({
 			/** Close the delete dialog without deleting anything. */
 			const closeDelete = (0, react.useCallback)(() => {
 				setDeleteOpen(false);
-			}, []);
-			/** Close the Settings dialog without saving anything. */
-			const closeSettings = (0, react.useCallback)(() => {
-				setSettingsOpen(false);
 			}, []);
 			/**
 			* Delete the branches the dialog confirmed, and close it when the answer is in.
@@ -7063,14 +7273,15 @@ window.__ModuleLoader__.load({
 				else if (id === "branch-create") setPick("create");
 				else if (id === "branch-delete") setDeleteOpen(true);
 				else if (id === "merge-from") setPick("merge-from");
-				else if (id === "settings") setSettingsOpen(true);
+				else if (id === "settings") onOpenPluginSettings();
 			}, [
 				onRefresh,
 				onFetch,
 				onPull,
 				onPush,
 				onCommitScope,
-				onUndoCommit
+				onUndoCommit,
+				onOpenPluginSettings
 			]);
 			const menuItems = [
 				{
@@ -7115,6 +7326,10 @@ window.__ModuleLoader__.load({
 					id: "branches"
 				},
 				{
+					id: "merge-from",
+					label: t("head.mergeFrom")
+				},
+				{
 					id: "branch-create",
 					label: t("head.branchCreate")
 				},
@@ -7122,23 +7337,13 @@ window.__ModuleLoader__.load({
 					id: "branch-delete",
 					label: t("head.branchDelete")
 				},
-				{
-					type: "separator",
-					id: "merge"
-				},
-				{
-					id: "merge-from",
-					label: t("head.mergeFrom")
-				},
-				{
+				...showPluginSettings ? [{
 					type: "separator",
 					id: "settings-separator"
-				},
-				{
+				}, {
 					id: "settings",
-					label: t("head.settings"),
-					disabled: !onBranch
-				}
+					label: t("head.settings")
+				}] : []
 			];
 			const label = detached ? `HEAD ${status?.head?.short ?? ""}`.trim() : status?.branch === void 0 || status.branch === "" ? t("head.currentBranch") : status.branch;
 			const workspaceName = status?.workspace?.title ?? workspaceFallback(status);
@@ -7206,13 +7411,6 @@ window.__ModuleLoader__.load({
 						busy: deleting,
 						onClose: closeDelete,
 						onConfirm: confirmDelete,
-						onError
-					}),
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(SettingsDialog, {
-						t,
-						open: settingsOpen,
-						sessionId,
-						onClose: closeSettings,
 						onError
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -10156,16 +10354,77 @@ window.__ModuleLoader__.load({
 				children: props.text
 			});
 		}
+		// src/client/plugin-icon.tsx
+		/**
+		* The plugin's own artwork for the right-sidebar guide entry.
+		*
+		* The browser half ships as one script, so the SVG is embedded at build time
+		* instead of resolving the package's `icon.svg` at runtime.
+		*/
+		const ICON_URL = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzQ1Nl83MikiPgo8cGF0aCBkPSJNMjQgOEMyNC43NDYgOC4wMDAwOSAyNS40NzcyIDguMjA4ODEgMjYuMTEwOSA4LjYwMjZDMjYuNzQ0NSA4Ljk5NjM5IDI3LjI1NTQgOS41NTk1NCAyNy41ODU4IDEwLjIyODRDMjcuOTE2MyAxMC44OTczIDI4LjA1MyAxMS42NDUzIDI3Ljk4MDcgMTIuMzg3OEMyNy45MDg0IDEzLjEzMDQgMjcuNjI5OCAxMy44Mzc5IDI3LjE3NjUgMTQuNDMwNEMyNi43MjMyIDE1LjAyMyAyNi4xMTMyIDE1LjQ3NjkgMjUuNDE1NSAxNS43NDFDMjQuNzE3NyAxNi4wMDUxIDIzLjk2IDE2LjA2ODggMjMuMjI4IDE1LjkyNDlDMjIuNDk2IDE1Ljc4MSAyMS44MTg4IDE1LjQzNTIgMjEuMjcyOSAxNC45MjY3QzIwLjcyNyAxNC40MTgxIDIwLjMzNDMgMTMuNzY3IDIwLjEzOSAxMy4wNDdDMTguMzI1NCAxMy4yNDM0IDE2LjYzMzUgMTQuMDUzOCAxNS4zNDM2IDE1LjM0MzZDMTQuMDUzOCAxNi42MzM1IDEzLjI0MzQgMTguMzI1NSAxMy4wNDcgMjAuMTM5QzEzLjk4MTUgMjAuMzkzOSAxNC43OTE4IDIwLjk3OTEgMTUuMzI3NSAyMS43ODYxQzE1Ljg2MzMgMjIuNTkzMSAxNi4wODgxIDIzLjU2NzEgMTUuOTYwMiAyNC41MjcyQzE1LjgzMjMgMjUuNDg3NCAxNS4zNjA0IDI2LjM2ODYgMTQuNjMyMiAyNy4wMDcyQzEzLjkwMzkgMjcuNjQ1OCAxMi45Njg2IDI3Ljk5ODYgMTIgMjhDMTEuMDI1NyAyOC4wMDEgMTAuMDg0NiAyNy42NDYzIDkuMzUzMjcgMjcuMDAyNkM4LjYyMTkzIDI2LjM1ODkgOC4xNTA2NiAyNS40NzA1IDguMDI3OTIgMjQuNTA0QzcuOTA1MTcgMjMuNTM3NSA4LjEzOTM5IDIyLjU1OTQgOC42ODY2IDIxLjc1MzNDOS4yMzM4MiAyMC45NDcyIDEwLjA1NjQgMjAuMzY4NiAxMSAyMC4xMjZWOUMxMSA4LjczNDc4IDExLjEwNTQgOC40ODA0MyAxMS4yOTI5IDguMjkyODlDMTEuNDgwNCA4LjEwNTM2IDExLjczNDggOCAxMiA4QzEyLjI2NTIgOCAxMi41MTk2IDguMTA1MzYgMTIuNzA3MSA4LjI5Mjg5QzEyLjg5NDYgOC40ODA0MyAxMyA4LjczNDc4IDEzIDlWMTUuMDAxQzEzLjg0MTkgMTMuODc4NyAxNC45MTA2IDEyLjk0NjEgMTYuMTM2NiAxMi4yNjM4QzE3LjM2MjYgMTEuNTgxNiAxOC43MTg0IDExLjE2NDkgMjAuMTE2IDExLjA0MUMyMC4zMzA0IDEwLjE3MjkgMjAuODI5NCA5LjQwMTczIDIxLjUzMzQgOC44NTA1MUMyMi4yMzc0IDguMjk5MjkgMjMuMTA1OSA3Ljk5OTg1IDI0IDhaIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfNDU2XzcyKSIvPgo8L2c+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfNDU2XzcyIiB4MT0iMTcuOTk3OCIgeTE9IjgiIHgyPSIxNy45OTc4IiB5Mj0iMjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjEwMDk2MiIgc3RvcC1jb2xvcj0iIzhGRThFOCIvPgo8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iIzdEOEZGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3RDhGRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGNsaXBQYXRoIGlkPSJjbGlwMF80NTZfNzIiPgo8cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIGZpbGw9IndoaXRlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==";
+		/**
+		* Render the Git plugin's original gradient artwork.
+		* @param props - canvas size and layout class supplied by the guide.
+		* @returns an image of the package icon.
+		*/
+		function GitArtworkIcon({ size = 36, className, title }) {
+			return react.createElement("img", {
+				src: ICON_URL,
+				width: size,
+				height: size,
+				className,
+				alt: title ?? "",
+				"aria-hidden": title === void 0 ? true : void 0,
+				draggable: false
+			});
+		}
+		// src/client/plugin-details.ts
+		/**
+		* Create the bridge for one package's details page.
+		* @param packageName - npm package name of this plugin.
+		* @returns a bridge safe to read before any service has attached.
+		*/
+		function createPluginDetailsBridge(packageName) {
+			let source;
+			const listeners = /* @__PURE__ */ new Set();
+			const notify = () => {
+				for (const listener of [...listeners]) listener();
+			};
+			return {
+				attach(next) {
+					source = next;
+					notify();
+					return () => {
+						if (source !== next) return;
+						source = void 0;
+						notify();
+					};
+				},
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => {
+						listeners.delete(listener);
+					};
+				},
+				isAvailable() {
+					return source !== void 0;
+				},
+				open() {
+					source?.openBundle(packageName);
+				}
+			};
+		}
 		// src/client/index.ts
 		/**
 		* Client entry for dsh-cool-git.
 		*
 		* Contributes the 'conversation.view' entry that becomes a tab in the session's
-		* tab bar. The page reads the session's repository over this package's own
-		* same-origin routes (see the Host half), so there are no optional collaborators
-		* here. The shell's composer seat and transcript width handles step aside while
-		* this tab is mounted — the handles through the root's composer-overlay hook,
-		* the seat through the View itself plus the stylesheet below.
+		* tab bar, and a matching tab in the right sidebar. Both read the session's
+		* repository over this package's own same-origin routes (see the Host half) and
+		* can be switched independently from the plugin's details page. The shell's
+		* composer seat and transcript width handles step aside while the conversation
+		* tab is mounted — the handles through the root's composer-overlay hook, the
+		* seat through the View itself plus the stylesheet below.
 		*
 		* The tab's copy enters through the locale service, which owns the active
 		* language and re-renders this entry when it changes: the dictionaries are
@@ -10186,6 +10445,33 @@ window.__ModuleLoader__.load({
 		* run in is without it.
 		*/
 		const inject = ["slots", "locale"];
+		/** The id shared by the right-sidebar tab type and its pane registration. */
+		const RIGHTBAR_TAB_ID = "dsh-cool-git";
+		const RIGHTBAR_TAB_KIND = "cool-git";
+		/**
+		* Keep one slot registration alive while its entry-location switch is on.
+		* @param location - the preference that decides whether the entry exists.
+		* @param register - install the registration and return its disposer.
+		* @returns a disposer that removes both the subscription and the entry.
+		*/
+		function bindEntry(location, register) {
+			let dispose;
+			const sync = () => {
+				if (getEntryPrefs()[location]) {
+					if (dispose === void 0) dispose = register();
+				} else if (dispose !== void 0) {
+					dispose();
+					dispose = void 0;
+				}
+			};
+			const unsubscribe = subscribeEntryPrefs(sync);
+			sync();
+			return () => {
+				unsubscribe();
+				dispose?.();
+				dispose = void 0;
+			};
+		}
 		function apply(ctx) {
 			const slots = ctx.get("slots");
 			if (slots === void 0) return;
@@ -10196,13 +10482,62 @@ window.__ModuleLoader__.load({
 				en
 			}), "dsh-cool-git: dictionaries");
 			const t = locale.bind(NS);
-			slots.inject("conversation.view", () => slots.register({
+			const pluginDetails = createPluginDetailsBridge("dsh-cool-git");
+			const gitView = createGitView(pluginDetails);
+			const gitRightbar = createGitRightbar(pluginDetails);
+			if (typeof ctx.inject === "function") ctx.inject(["pluginNavigation"], (navigationCtx) => {
+				const navigation = navigationCtx.get("pluginNavigation");
+				if (navigation === void 0) return;
+				navigationCtx.effect(() => pluginDetails.attach(navigation), "dsh-cool-git: plugin details navigation");
+			});
+			slots.inject("plugins.bundle.config", () => slots.register({
+				name: "plugins.bundle.config",
+				key: "dsh-cool-git",
+				locale: NS
+			}, createGitSettings(t)));
+			const conversationEntry = {
 				name: "conversation.view",
 				id: "git",
 				order: 12,
 				locale: NS,
 				label: () => t("view.git")
-			}, GitView));
+			};
+			ctx.effect(() => bindEntry("conversationTab", () => slots.inject("conversation.view", () => slots.register(conversationEntry, gitView))), "dsh-cool-git: conversation view entry");
+			if (typeof ctx.inject === "function") ctx.inject(["sidebarRight", "sidebarRightTabs"], (rightbarCtx) => {
+				const sidebarRight = rightbarCtx.get("sidebarRight");
+				const rightbarTabs = rightbarCtx.get("sidebarRightTabs");
+				const rightbarSlots = rightbarCtx.get("slots");
+				if (sidebarRight === void 0 || rightbarTabs === void 0 || rightbarSlots === void 0) return;
+				rightbarCtx.effect(() => bindEntry("rightSidebar", () => {
+					const disposers = [];
+					disposers.push(rightbarTabs.register({
+						id: RIGHTBAR_TAB_ID,
+						kind: RIGHTBAR_TAB_KIND,
+						keepMounted: true,
+						title: () => t("view.git"),
+						guide: [{
+							id: "cool-git",
+							order: 50,
+							title: () => t("view.git"),
+							description: () => t("rightbar.description"),
+							icon: GitArtworkIcon
+						}]
+					}));
+					disposers.push(rightbarSlots.inject("sidebar.right.pane.tab", () => rightbarSlots.register({
+						name: "sidebar.right.pane.tab",
+						key: RIGHTBAR_TAB_ID,
+						locale: NS
+					}, gitRightbar)));
+					return () => {
+						try {
+							if (typeof sidebarRight.closeIn === "function") {
+								for (const open of sidebarRight.openTabs.getSnapshot()) if (open.kind === RIGHTBAR_TAB_KIND) sidebarRight.closeIn(open.sessionId, open.tabId);
+							}
+						} catch {}
+						for (const dispose of disposers.reverse()) dispose();
+					};
+				}), "dsh-cool-git: right sidebar entries");
+			});
 		}
 		exports.apply = apply;
 		exports.inject = inject;

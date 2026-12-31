@@ -2,11 +2,12 @@
  * Client entry for dsh-cool-git.
  *
  * Contributes the 'conversation.view' entry that becomes a tab in the session's
- * tab bar. The page reads the session's repository over this package's own
- * same-origin routes (see the Host half), so there are no optional collaborators
- * here. The shell's composer seat and transcript width handles step aside while
- * this tab is mounted — the handles through the root's composer-overlay hook,
- * the seat through the View itself plus the stylesheet below.
+ * tab bar, and a matching tab in the right sidebar. Both read the session's
+ * repository over this package's own same-origin routes (see the Host half) and
+ * can be switched independently from the plugin's details page. The shell's
+ * composer seat and transcript width handles step aside while the conversation
+ * tab is mounted — the handles through the root's composer-overlay hook, the
+ * seat through the View itself plus the stylesheet below.
  *
  * The tab's copy enters through the locale service, which owns the active
  * language and re-renders this entry when it changes: the dictionaries are
