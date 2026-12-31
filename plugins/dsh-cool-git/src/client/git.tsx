@@ -71,6 +71,8 @@ import {
   Input,
   Menu,
   Modal,
+  PanelShadow,
+  Pill,
   Tooltip,
   ResizablePanel,
   ResizeHandle,
@@ -153,8 +155,6 @@ import type { MessageKey, Translate } from './locales.js'
 import {
   CHANGE_FILE_HEIGHT,
   CHANGE_FOLDER_HEIGHT,
-  CHANGE_GROUP_GAP,
-  CHANGE_GROUP_HEIGHT,
   GIT_ROOT_CLASS,
 } from './styles.js'
 import {
@@ -358,9 +358,9 @@ function rowKey(side: DiffSide, path: string): string {
 }
 
 /**
- * The identity one whole group's write is tracked under: a half and no path.
+ * The identity one whole list's write is tracked under: a half and no path.
  *
- * A group header's action covers every row in that half, so it is keyed by the
+ * The filter bar's bulk action covers every row in that half, so it is keyed by the
  * half alone; the trailing separator is what keeps it from colliding with a path
  * that happens to be empty.
  *
@@ -420,7 +420,7 @@ const SIDES: readonly DiffSide[] = ['conflict', 'staged', 'unstaged']
  * The halves a bulk action moves between the index and the worktree.
  *
  * Conflicts are not one of them: `git add` on an unmerged path means "resolved",
- * which is a per-path decision no group header can make.
+ * which is a per-path decision no bulk action can make.
  */
 type StageableSide = Exclude<DiffSide, 'conflict'>
 
@@ -1021,7 +1021,7 @@ function compareTreeNames(left: string, right: string): number {
  * padding computed here, so the row's spacing stays beside the rest of the
  * tree's rules in `styles.ts` and a change of step is one declaration.
  *
- * @param depth - the row's level in the tree; a group header is 0 and its
+ * @param depth - the row's level in the tree; a top-level row is 0 and its
  *   children start at 1.
  * @returns the row's style.
  */
@@ -1800,7 +1800,7 @@ export function GitView(props: {
    * worktree.
    *
    * The request names no path: the Host resolves the side it acts on from the
-   * status it reads inside its write queue, so the group header covers every row
+   * status it reads inside its write queue, so the filter bar's bulk action covers every row
    * that half holds without sending a tree of paths across the body. The half is
    * the whole side, so the Host's routes for it match the group exactly.
    *
@@ -2251,11 +2251,10 @@ export function GitView(props: {
             edge rather than between the panes, so the split takes no layout of its
             own and the panes stay the only flow children of the column. */}
         <section ref={filesPane} className="dsh-cg-pane dsh-cg-files">
-          {/* The pane draws both halves at once, each under its own disclosure
-              (see `ChangeList`): the index's rows above the worktree's, so a
-              reader can stage from the same screen they commit from. There is no
-              pane-level title and no switch; the two group headers are the
-              pane's structure, and each carries its own count and bulk actions. */}
+          {/* The pane shows one list at a time behind a row of filter tags (see
+              `ChangeList`): each tag carries its count, and the tree below it
+              belongs to the selected tag. There is no pane-level title; the tags
+              and the active list's bulk actions are the pane's controls. */}
           <ChangeList
             t={t}
             status={status}
@@ -2296,7 +2295,12 @@ export function GitView(props: {
               />
             </div>
           </header>
-          <div className="dsh-cg-list">
+          <PanelShadow
+            className="dsh-cg-panel-list"
+            axis="y"
+            direction="y"
+            shadeSize={LIST_SHADE_SIZE}
+          >
             <CommitList
               t={t}
               log={log}
@@ -2305,7 +2309,7 @@ export function GitView(props: {
               selection={selection}
               onSelect={commit => setSelection({ kind: 'commit', commit })}
             />
-          </div>
+          </PanelShadow>
         </section>
 
       </ResizablePanel>
@@ -5169,17 +5173,10 @@ function CommitBar(props: {
  */
 interface ChangeListRowBase {
   readonly key: string
-  /** Offset from the top of the virtual list, including any preceding group gap. */
+  /** Offset from the top of the virtual list. */
   readonly top: number
   readonly height: number
   readonly side: DiffSide
-}
-
-interface ChangeGroupListRow extends ChangeListRowBase {
-  readonly kind: 'group'
-  readonly open: boolean
-  readonly count: number
-  readonly untracked: boolean
 }
 
 interface ChangeFolderListRow extends ChangeListRowBase {
@@ -5197,7 +5194,7 @@ interface ChangeFileListRow extends ChangeListRowBase {
   readonly file: ChangedFile
 }
 
-type ChangeListRow = ChangeGroupListRow | ChangeFolderListRow | ChangeFileListRow
+type ChangeListRow = ChangeFolderListRow | ChangeFileListRow
 
 /** The flattened visible list and the height of its scroller content. */
 interface ChangeListLayout {
@@ -5208,31 +5205,30 @@ interface ChangeListLayout {
 /** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
 const CHANGE_OVERSCAN_ROWS = 8
 
+/** How far a sidebar list dissolves into its pane at a continued edge. */
+const LIST_SHADE_SIZE = 28
+
 /**
- * Flatten the open groups and folders into fixed-height rows.
+ * Flatten the open folders of the selected list into fixed-height rows.
  *
- * Only rows that are open are returned: a closed group stops after its header,
- * and a closed folder stops before its children. The row order
- * stays the tree's — staged above unstaged, folders before files at every level
- * — so virtualising the list changes nothing about what is on screen.
+ * Only rows that are open are returned: a closed folder stops before its
+ * children. The row order stays the tree's — folders before files at every
+ * level — so virtualising the list changes nothing about what is on screen.
  *
- * @param visible - the paths of each half, in the order Git listed them.
- * @param trees - the built folder tree of each half.
- * @param closedSides - the halves whose children are folded away.
+ * @param side - the list the rows belong to.
+ * @param tree - the built folder tree of that list.
  * @param collapsed - the folders whose children are folded away.
  * @returns the rows with their offsets, and the total height.
  */
 function buildChangeLayout(
-  visible: Readonly<Record<DiffSide, readonly ChangedFile[]>>,
-  trees: Readonly<Record<DiffSide, FileTreeFolder>>,
-  closedSides: ReadonlySet<DiffSide>,
+  side: DiffSide,
+  tree: FileTreeFolder,
   collapsed: ReadonlySet<string>,
 ): ChangeListLayout {
   const rows: ChangeListRow[] = []
   let offset = 0
-  let groups = 0
 
-  const pushFile = (side: DiffSide, file: ChangedFile, depth: number): void => {
+  const pushFile = (file: ChangedFile, depth: number): void => {
     rows.push({
       key: `file:${rowKey(side, file.path)}`,
       top: offset,
@@ -5245,7 +5241,7 @@ function buildChangeLayout(
     offset += CHANGE_FILE_HEIGHT
   }
 
-  const pushFolder = (side: DiffSide, folder: FileTreeFolder, depth: number): void => {
+  const pushFolder = (folder: FileTreeFolder, depth: number): void => {
     const key = rowKey(side, folder.path)
     const open = !collapsed.has(key)
     rows.push({
@@ -5262,32 +5258,12 @@ function buildChangeLayout(
     })
     offset += CHANGE_FOLDER_HEIGHT
     if (!open) return
-    for (const child of folder.folders) pushFolder(side, child, depth + 1)
-    for (const file of folder.files) pushFile(side, file, depth + 1)
+    for (const child of folder.folders) pushFolder(child, depth + 1)
+    for (const file of folder.files) pushFile(file, depth + 1)
   }
 
-  for (const side of SIDES) {
-    const files = visible[side]
-    if (files.length === 0) continue
-    if (groups > 0) offset += CHANGE_GROUP_GAP
-    groups += 1
-    const open = !closedSides.has(side)
-    const tree = trees[side]
-    rows.push({
-      key: `group:${side}`,
-      top: offset,
-      height: CHANGE_GROUP_HEIGHT,
-      kind: 'group',
-      side,
-      open,
-      count: files.length,
-      untracked: tree.untracked,
-    })
-    offset += CHANGE_GROUP_HEIGHT
-    if (!open) continue
-    for (const folder of tree.folders) pushFolder(side, folder, 1)
-    for (const file of tree.files) pushFile(side, file, 1)
-  }
+  for (const folder of tree.folders) pushFolder(folder, 0)
+  for (const file of tree.files) pushFile(file, 0)
 
   return { rows, height: offset }
 }
@@ -5316,44 +5292,42 @@ function firstRowBelow(rows: readonly ChangeListRow[], y: number): number {
 }
 
 /**
- * The changed-path pane: both halves, stacked.
+ * The changed-path pane: a filter bar above one directory tree.
  *
- * The index's rows come first, under `Staged changes`, then the worktree's under
- * `Changes` — the order a commit reads in, and the order the old list switch
- * cycled through. Drawing both at once means a reader can see what is already
- * staged while staging the rest, and a path that is both staged and edited again
- * is one row under each header: the worktree's row offers `+`, the index's `−`.
- * A half with nothing in it is not drawn at all: its header is the tree's root
- * for the rows under it, so an empty one would be a heading for a list that is
- * not there, and a zero is nothing a reader can act on. A clean tree therefore
- * leaves the pane blank — the commit form is disabled at zero and the diff pane
- * is back at its empty hint, so there is nothing left to explain.
+ * The bar carries a tag per list — changes, staged, conflicts — each with its
+ * count, and the tree below shows only the selected tag's paths. Until the
+ * reader picks one, the active tag is Conflicts whenever any conflict exists,
+ * and otherwise the first non-empty list in the bar's order — so staging the
+ * last unstaged path moves to Staged on its own. When a conflict first appears
+ * the pane switches to Conflicts even if another tag had been chosen; resolving
+ * the last conflict returns it to the automatic choice. Within a
+ * list the paths are grouped by directory rather than listed flat, so a run of
+ * files from one directory reads as one block and the directory is named once
+ * above them instead of on every row. A directory that only holds the next
+ * directory is folded into it (`buildFileTree` explains the rule), so the tree
+ * spends its rows on the directories a reader can actually stop at. The active
+ * list's bulk actions sit at the bar's right edge: `+` and discard for changes,
+ * `−` for staged, and the resolve-all check for conflicts.
  *
- * Each half is a disclosure of its own (`GroupHeader`): folding one away is how
- * the reader makes room for the other without the pane forgetting that it is
- * there. Within a half the paths are grouped by directory rather than listed
- * flat, so a run of files from one directory reads as one block and the
- * directory is named once above them instead of on every row. A directory that
- * only holds the next directory is folded into it (`buildFileTree` explains the
- * rule), so the tree spends its rows on the directories a reader can actually
- * stop at.
- *
- * Groups and folders open by default — the pane exists to show what changed,
- * and a reader who has just opened the tab should not have to unfold every
- * directory to find out. A group or folder the reader closes stays closed across
- * status refreshes, which is why the closed sets live here rather than being
- * derived from the answer; one that disappears simply stops being drawn, and a
- * new one arrives open.
+ * The tree's folders open by default — the pane exists to show what changed, and
+ * a reader who has just opened the tab should not have to unfold every directory
+ * to find out. A folder the reader closes stays closed across status refreshes,
+ * which is why the closed set lives here rather than being derived from the
+ * answer; one that disappears simply stops being drawn, and a new one arrives
+ * open. A path that is both staged and edited again is one row under Staged and
+ * one under Changes, with `−` and `+` respectively.
  *
  * The open rows are laid out by height and only those in the scrollport (plus a
  * small overscan) are mounted. A repository with tens of thousands of changed
  * files therefore costs the same to paint and to scroll as one with a screenful:
  * the list never creates the buttons and tooltips for every changed path at once.
+ * The scroller is `PanelShadow`, which masks the rows at whichever edge hides
+ * more of the tree and keeps the scrollbar outside that mask.
  *
  * @param props.t - the page's translate seat.
  * @param props.status - the current status answer.
  * @param props.loaded - at least one answer has arrived.
- * @param props.files - every changed path; each half picks its own rows.
+ * @param props.files - every changed path; each tag picks its own rows.
  * @param props.selection - the current selection, for the selected row's state.
  * @param props.staging - the row whose index write is in flight, as `side:path`.
  * @param props.discarding - the row whose discard is in flight, as `side:path`.
@@ -5366,10 +5340,17 @@ function firstRowBelow(rows: readonly ChangeListRow[], y: number): number {
  * @param props.onMarkAllResolved - stages every conflicted path as resolved.
  * @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
  * @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
- * @param props.onStageAll - moves one whole half in or out of the index.
+ * @param props.onStageAll - moves one whole list in or out of the index.
  * @param props.onDiscardAll - opens the confirmation for every worktree change.
- * @returns the list body.
+ * @returns the filter bar and list body.
  */
+const CHANGE_TAG_ORDER: readonly DiffSide[] = ['unstaged', 'staged', 'conflict']
+const CHANGE_TAG_KEY: Readonly<Record<DiffSide, MessageKey>> = {
+  staged: 'filter.staged',
+  unstaged: 'filter.unstaged',
+  conflict: 'filter.conflict',
+}
+
 function ChangeList(props: {
   readonly t: Translate
   readonly status: StatusPayload | null
@@ -5397,14 +5378,17 @@ function ChangeList(props: {
     onDiscardFolder, onStageAll, onDiscardAll,
   } = props
 
-  /** The groups the reader closed. */
-  const [closedSides, setClosedSides] = useState<ReadonlySet<DiffSide>>(() => new Set())
+  /**
+   * The filter tag the reader explicitly chose, or null while the selection
+   * follows the automatic order: conflicts first, then the bar's own order.
+   */
+  const [chosenSide, setChosenSide] = useState<DiffSide | null>(null)
   /**
    * The folders the reader closed, keyed by `side:path`.
    *
-   * The side is part of the key because every list is on screen at once: the
-   * same directory can hold an index row and a worktree row, and closing one
-   * tree must not close the other.
+   * The side is part of the key because switching tags returns to a tree whose
+   * folders keep their own state: the same directory can hold an index row and a
+   * worktree row, and closing one must not close the other.
    */
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -5422,9 +5406,21 @@ function ChangeList(props: {
     unstaged: buildFileTree(visible.unstaged),
   }), [visible])
 
+  const conflictPresent = visible.conflict.length > 0
+  const hadConflicts = useRef(conflictPresent)
+  useEffect(() => {
+    if (conflictPresent && !hadConflicts.current) setChosenSide(null)
+    hadConflicts.current = conflictPresent
+  }, [conflictPresent])
+
+  const activeSide = chosenSide ?? (
+    conflictPresent
+      ? 'conflict'
+      : CHANGE_TAG_ORDER.find(side => visible[side].length > 0) ?? 'unstaged'
+  )
   const layout = useMemo(
-    () => buildChangeLayout(visible, trees, closedSides, collapsed),
-    [visible, trees, closedSides, collapsed],
+    () => buildChangeLayout(activeSide, trees[activeSide], collapsed),
+    [activeSide, trees, collapsed],
   )
 
   const scroller = useRef<HTMLDivElement>(null)
@@ -5461,14 +5457,15 @@ function ChangeList(props: {
     if (frame.current !== null) cancelAnimationFrame(frame.current)
   }, [])
 
-  const toggleSide = useCallback((side: DiffSide): void => {
-    setClosedSides(previous => {
-      const next = new Set(previous)
-      if (next.has(side)) next.delete(side)
-      else next.add(side)
-      return next
-    })
-  }, [])
+  /** Switch the filter tag and bring the new list back to its first row. */
+  const selectSide = (side: DiffSide): void => {
+    setChosenSide(side)
+    const element = scroller.current
+    if (element !== null) {
+      element.scrollTop = 0
+      measure()
+    }
+  }
 
   const toggleFolder = useCallback((key: string): void => {
     setCollapsed(previous => {
@@ -5507,65 +5504,128 @@ function ChangeList(props: {
             className="dsh-cg-slot"
             style={{ top: row.top, height: row.height }}
           >
-            {row.kind === 'group'
+            {row.kind === 'folder'
               ? (
-                <GroupHeader
+                <FolderRow
                   t={t}
                   side={row.side}
-                  count={row.count}
-                  untracked={row.untracked}
+                  folder={row.folder}
+                  depth={row.depth}
                   open={row.open}
-                  onToggle={toggleSide}
+                  onToggle={toggleFolder}
                   staging={staging}
                   discarding={discarding}
                   marking={marking}
-                  markingAll={markingAll}
-                  onMarkAllResolved={onMarkAllResolved}
-                  onStageAll={onStageAll}
-                  onDiscardAll={onDiscardAll}
+                  onToggleFolderStage={onToggleFolderStage}
+                  onDiscardFolder={onDiscardFolder}
                 />
               )
-              : row.kind === 'folder'
-                ? (
-                  <FolderRow
-                    t={t}
-                    side={row.side}
-                    folder={row.folder}
-                    depth={row.depth}
-                    open={row.open}
-                    onToggle={toggleFolder}
-                    staging={staging}
-                    discarding={discarding}
-                    marking={marking}
-                    onToggleFolderStage={onToggleFolderStage}
-                    onDiscardFolder={onDiscardFolder}
-                  />
-                )
-                : (
-                  <ChangeRow
-                    t={t}
-                    file={row.file}
-                    side={row.side}
-                    depth={row.depth}
-                    selection={selection}
-                    staging={staging}
-                    discarding={discarding}
-                    marking={marking}
-                    onSelect={onSelect}
-                    onToggleStage={onToggleStage}
-                    onDiscard={onDiscard}
-                    onMarkResolved={onMarkResolved}
-                  />
-                )}
+              : (
+                <ChangeRow
+                  t={t}
+                  file={row.file}
+                  side={row.side}
+                  depth={row.depth}
+                  selection={selection}
+                  staging={staging}
+                  discarding={discarding}
+                  marking={marking}
+                  onSelect={onSelect}
+                  onToggleStage={onToggleStage}
+                  onDiscard={onDiscard}
+                  onMarkResolved={onMarkResolved}
+                />
+              )}
           </div>
         ))}
       </div>
     )
   }
 
+  const activeCount = visible[activeSide].length
+  const actionsBusy = staging !== null || discarding !== null || marking !== null
+  const activeTree = trees[activeSide]
+  const showFilter = status === null || status.ok === true
+
   return (
-    <div ref={scroller} className="dsh-cg-list" onScroll={scheduleMeasure}>
-      {body}
+    <div className="dsh-cg-changes">
+      {showFilter ? (
+        <div className="dsh-cg-change-filter">
+          <div className="dsh-cg-change-tags" role="group" aria-label={t('filter.label')}>
+            {CHANGE_TAG_ORDER.map(side => (
+              <Pill
+                key={side}
+                className="dsh-cg-change-tag"
+                active={activeSide === side}
+                aria-pressed={activeSide === side}
+                onClick={() => selectSide(side)}
+              >
+                <span className="dsh-cg-change-tag-label">{t(CHANGE_TAG_KEY[side])}</span>
+                <span className="dsh-cg-change-tag-count">{visible[side].length}</span>
+              </Pill>
+            ))}
+          </div>
+          <span className="dsh-cg-change-actions">
+            {activeSide === 'conflict'
+              ? (
+                <RowAction
+                  label={t('stage.markAllResolved')}
+                  busy={markingAll}
+                  disabled={activeCount === 0 || actionsBusy}
+                  onClick={() => {
+                    setChosenSide(null)
+                    onMarkAllResolved()
+                  }}
+                  icon={<IconCheck />}
+                />
+              )
+              : activeSide === 'staged'
+                ? (
+                  <RowAction
+                    label={t('stage.unstageAll')}
+                    busy={staging === groupKey('staged')}
+                    disabled={activeCount === 0 || actionsBusy}
+                    onClick={() => {
+                      setChosenSide(null)
+                      onStageAll('staged')
+                    }}
+                    icon={<IconMinus />}
+                  />
+                )
+                : (
+                  <>
+                    <RowAction
+                      label={t('stage.discardAll')}
+                      busy={discarding === groupKey('unstaged')}
+                      disabled={activeCount === 0 || actionsBusy}
+                      onClick={() => onDiscardAll(activeCount, activeTree.untracked)}
+                      icon={<IconDiscard className="dsh-cg-icon-discard" />}
+                    />
+                    <RowAction
+                      label={t('stage.stageAll')}
+                      busy={staging === groupKey('unstaged')}
+                      disabled={activeCount === 0 || actionsBusy}
+                      onClick={() => {
+                        setChosenSide(null)
+                        onStageAll('unstaged')
+                      }}
+                      icon={<IconPlus />}
+                    />
+                  </>
+                )}
+          </span>
+        </div>
+      ) : null}
+      <PanelShadow
+        ref={scroller}
+        className="dsh-cg-panel-list"
+        axis="y"
+        direction="y"
+        shadeSize={LIST_SHADE_SIZE}
+        onScroll={scheduleMeasure}
+      >
+        {body}
+      </PanelShadow>
     </div>
   )
 }
@@ -5573,9 +5633,9 @@ function ChangeList(props: {
 /**
  * One trailing row action: a glyph button with this page's own bubble.
  *
- * Every row and group header ends in the controls that move its path, discard
- * its change, or mark its conflict resolved, and those controls differ only in
- * their glyph, their labels, and the write behind them. The bubble's pace and
+ * Every tree row and the filter bar's bulk actions end in controls that move its
+ * path, discard its change, or mark its conflict resolved, and those controls
+ * differ only in their glyph, their labels, and the write behind them. The bubble's pace and
  * cap, the accessible name that is not always the bubble's text, and the spinner
  * that stands in while the write is in flight are therefore stated once here
  * rather than at each site.
@@ -5616,129 +5676,6 @@ function RowAction(props: {
       </button>
     </Tooltip>
   )
-}
-
-/**
- * The header is the tree's root, styled and behaving like a folder row: the same
- * height, type, chevron, hover fill and trailing actions. Its children — the root
- * folders and the files that sit at the repository root — start one indentation
- * step in (`depth` 1), so the two groups and the trees under them read as one
- * tree rather than as two headings above two separate trees.
- *
- * The header is a disclosure button across the whole width — the row is the
- * target, not a chevron beside it — and it carries the half's count, so the
- * header and the rows under it always describe the same thing. Its trailing
- * actions are the row actions' own glyphs, standing for the whole half: the
- * index's offers `−` (unstage), the worktree's offers discard and `+`, and the
- * conflict list offers its rows' own check. They share the rows' reveal and are
- * siblings of the disclosure button, never children of it: a button inside a
- * button is invalid markup, and its clicks would bubble as a fold.
- *
- * A group action covers paths the reader cannot see as well as the ones on
- * screen — a closed folder or a folded group is still part of what `+` and `−`
- * mean. The Host re-reads the status inside its write queue, so the request
- * names no paths at all and the counts here are context rather than a list. The
- * conflict list's check is the exception that proves the rule: `git add` names
- * the files it resolves, so that one is sent one path at a time.
- *
- * @param props.t - the page's translate seat.
- * @param props.side - the half this group draws.
- * @param props.count - how many paths the half holds.
- * @param props.untracked - whether any path in the half is untracked.
- * @param props.open - whether the group is unfolded.
- * @param props.onToggle - asks the page to fold or unfold the group.
- * @param props.staging - the row whose index write is in flight, as `side:path`.
- * @param props.discarding - the row whose discard is in flight, as `side:path`.
- * @param props.marking - the conflicted path whose resolution write is in flight.
- * @param props.markingAll - whether every conflicted path is being marked at once.
- * @param props.onMarkAllResolved - stages every conflicted path as resolved.
- * @param props.onStageAll - moves the whole half in or out of the index.
- * @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
- * @returns the group header.
- */
-function GroupHeader(props: {
-  readonly t: Translate
-  readonly side: DiffSide
-  readonly count: number
-  readonly untracked: boolean
-  readonly open: boolean
-  readonly onToggle: (side: DiffSide) => void
-  readonly staging: string | null
-  readonly discarding: string | null
-  readonly marking: string | null
-  readonly markingAll: boolean
-  readonly onMarkAllResolved: () => void
-  readonly onStageAll: (side: StageableSide) => void
-  readonly onDiscardAll: (count: number, untracked: boolean) => void
-}): ReactElement {
-  const {
-    t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll,
-    onMarkAllResolved, onStageAll, onDiscardAll,
-  } = props
-
-  const actionsBusy = staging !== null || discarding !== null || marking !== null
-  const stageBusy = staging === groupKey(side)
-  const discardBusy = discarding === groupKey('unstaged')
-  // The trailing slot's width comes from this attribute, so a group with no
-  // action must say so rather than draw an empty one that reserves the space.
-  const actions = side === 'unstaged' ? 'both' : 'stage'
-  const stageable: StageableSide | null = side === 'conflict' ? null : side
-
-  return (
-    <div className="dsh-cg-group-head" data-actions={actions}>
-      <button
-        type="button"
-        className="dsh-cg-group-toggle"
-        aria-expanded={open}
-        onClick={() => onToggle(side)}
-      >
-        <span className="dsh-cg-group-chevron" aria-hidden="true"><IconArrowRight /></span>
-        <span className="dsh-cg-group-label">{headText(t(GROUP_KEY[side]), count)}</span>
-      </button>
-      <span className="dsh-cg-row-actions">
-        {side === 'conflict'
-          ? (
-            <RowAction
-              label={t('stage.markAllResolved')}
-              busy={markingAll}
-              disabled={count === 0 || actionsBusy}
-              onClick={onMarkAllResolved}
-              icon={<IconCheck />}
-            />
-          )
-          : null}
-        {side === 'unstaged'
-          ? (
-            <RowAction
-              label={t('stage.discardAll')}
-              busy={discardBusy}
-              disabled={count === 0 || actionsBusy}
-              onClick={() => onDiscardAll(count, untracked)}
-              icon={<IconDiscard />}
-            />
-          )
-          : null}
-        {stageable === null
-          ? null
-          : (
-            <RowAction
-              label={t(stageable === 'staged' ? 'stage.unstageAll' : 'stage.stageAll')}
-              busy={stageBusy}
-              disabled={count === 0 || actionsBusy}
-              onClick={() => onStageAll(stageable)}
-              icon={stageable === 'staged' ? <IconMinus /> : <IconPlus />}
-            />
-          )}
-      </span>
-    </div>
-  )
-}
-
-/** The dictionary entry each list's heading is worded from. */
-const GROUP_KEY: Readonly<Record<DiffSide, MessageKey>> = {
-  staged: 'stage.staged',
-  unstaged: 'stage.unstaged',
-  conflict: 'stage.conflict',
 }
 
 /**
@@ -5835,7 +5772,7 @@ function FolderRow(props: {
                   busy={discardBusy}
                   disabled={actionsBusy}
                   onClick={() => onDiscardFolder(folder.path, folder.count, folder.untracked)}
-                  icon={<IconDiscard />}
+                  icon={<IconDiscard className="dsh-cg-icon-discard" />}
                 />
               )
               : null}
@@ -6006,7 +5943,7 @@ function ChangeRow(props: {
                   busy={discardBusy}
                   disabled={actionsBusy}
                   onClick={() => onDiscard(file)}
-                  icon={<IconDiscard />}
+                  icon={<IconDiscard className="dsh-cg-icon-discard" />}
                 />
               )
               : null}
@@ -6029,9 +5966,9 @@ function ChangeRow(props: {
  * rename's old path trailing it — then its state, spelled out rather than
  * lettered, the same `· ` separator the pane headers use.
  *
- * The half the row stands for is deliberately absent: the group header above it
- * already names the list, so repeating it in every bubble would only add a word
- * the row cannot be mistaken about.
+ * The half the row stands for is deliberately absent: the selected filter tag
+ * above it already names the list, so repeating it in every bubble would only add
+ * a word the row cannot be mistaken about.
  *
  * @param t - the page's translate seat.
  * @param file - the row's changed path.

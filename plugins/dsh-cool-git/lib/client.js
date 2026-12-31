@@ -152,6 +152,10 @@ window.__ModuleLoader__.load({
 			"list.notRepo": "This session's directory is not a Git repository",
 			"list.statusFailed": "Could not read the repository status",
 			"list.loading": "Reading the repository…",
+			"filter.label": "Filter changed files",
+			"filter.unstaged": "Changes",
+			"filter.staged": "Staged",
+			"filter.conflict": "Conflicts",
 			"stage.staged": "Staged changes",
 			"stage.unstaged": "Changes",
 			"stage.conflict": "Conflicts",
@@ -438,6 +442,10 @@ window.__ModuleLoader__.load({
 			"list.notRepo": "当前会话目录不是 Git 仓库",
 			"list.statusFailed": "读取仓库状态失败",
 			"list.loading": "正在读取仓库…",
+			"filter.label": "筛选变更文件",
+			"filter.unstaged": "变更",
+			"filter.staged": "暂存",
+			"filter.conflict": "冲突",
 			"stage.staged": "暂存的变更",
 			"stage.unstaged": "变更",
 			"stage.conflict": "冲突",
@@ -636,6 +644,31 @@ window.__ModuleLoader__.load({
 		}
 		/** The prefix every class in {@link UI_CSS} carries. */
 		const UI_PREFIX = "dsh-ui";
+		/**
+		* The custom properties the scroll panels and {@link UI_CSS} agree on.
+		*
+		* They are written by `Scrollport` as inline style and read by the rules below.
+		* Naming them in one place is what keeps a rule and the component that feeds it
+		* from drifting apart after a rename — the same reason the class names go
+		* through {@link uiClass}.
+		*
+		* `gutterX`/`gutterY` are the odd ones out: they are not configuration but a
+		* measurement, written on every scroll pass. The edge masks need them because a
+		* mask covers the scrollbar as well as the rows, and a faded thumb is a bar the
+		* reader cannot see to grab.
+		*/
+		const PANEL_VARS = {
+			/** The thumb's alpha, as a CSS percentage. */
+			barAlpha: "--dsh-ui-panel-bar-alpha",
+			/** The bar's width. */
+			barWidth: "--dsh-ui-panel-bar-width",
+			/** How far an edge shade reaches in from the edge. */
+			shade: "--dsh-ui-panel-shade",
+			/** The measured width of the vertical scrollbar, or `0px`. */
+			gutterX: "--dsh-ui-panel-gutter-x",
+			/** The measured height of the horizontal scrollbar, or `0px`. */
+			gutterY: "--dsh-ui-panel-gutter-y"
+		};
 		/**
 		* Build a shared class name from a suffix.
 		*
@@ -1373,6 +1406,351 @@ window.__ModuleLoader__.load({
 			const ceiling = `min(${bounds.max}px,calc(100% - ${bounds.mainMin}px))`;
 			return `${selector}{position:relative;flex:none;display:flex;flex-direction:column;box-sizing:border-box;min-height:0;width:var(${property},${bounds.fallback}px);min-width:${bounds.min}px;max-width:${ceiling};${declarations}}`;
 		}
+		// ../../packages/ui/src/panel/scrollport.tsx
+		/**
+		* The one scrollport behind both panel components.
+		*
+		* Every plugin in this repository draws the same pane twice over, and had begun
+		* to draw it differently in each place: a list whose bar arrives with the
+		* pointer and leaves a moment after it, and a list whose edges dissolve where
+		* the content continues. The two are one element in practice — the same div is
+		* the scroller, carries the bar's colour and wears the edge mask — so the
+		* mechanism lives here once, and `PanelScroll` / `PanelShadow` are two spellings
+		* of it with different defaults.
+		*
+		* Three decisions are worth stating because each one is a bug the naive version
+		* has:
+		*
+		* 1. **The bar's visibility is written to the DOM, not held in React state.**
+		*    A scroll event fires far more often than a page paints, and the answer is
+		*    one attribute — `data-bar=show` — that the shared stylesheet turns into the
+		*    platform's own thumb colour. A hover that re-rendered the rows is a hover
+		*    that costs a frame proportional to the list (see the terminal sidebar's
+		*    edge-fade effect, which made the same choice).
+		*
+		* 2. **The departure delay is a timer, not a CSS transition.** The platform's
+		*    bar colour is a variable the global scrollbar rules read, and a variable
+		*    does not interpolate: the switch is instant either way. So the delay is
+		*    the only interesting part — it is what keeps the bar from blinking out
+		*    while the pointer crosses a boundary — and a plain timeout states it.
+		*
+		* 3. **The edge shade is a mask on the scroller, not a veil painted over it.**
+		*    That is the terminal sidebar's lesson: a veil in the pane's own surface
+		*    colour only works while the pane *is* a surface. Over the canvas — and over
+		*    a theme's wallpaper — it is a coloured band sitting on the list. A mask
+		*    dissolves the rows and lets whatever is behind them through. The one thing
+		*    it must not dissolve is the scrollbar, which lives inside the element's
+		*    own painted box, so the mask is sized to stop short of the measured
+		*    gutter.
+		*/
+		/** The bar's width when the caller does not choose one, in CSS pixels. */
+		const BAR_WIDTH = 5;
+		/** How long the bar lingers after the pointer leaves, in seconds. */
+		const HIDE_DELAY = 1;
+		/** How far an edge shade reaches into the pane when the caller does not say. */
+		const SHADE_SIZE = 28;
+		/** The most a bar may be widened to, so a typo cannot swallow the pane. */
+		const BAR_WIDTH_MAX = 32;
+		/** Whether a value is a direction this component can draw. */
+		function readDirection(value) {
+			return value === "none" || value === "x" || value === "y" || value === "both" ? value : "both";
+		}
+		/**
+		* Read a bar opacity.
+		*
+		* @param value - the caller's number, in 0..1.
+		* @returns the value clamped into range, or fully opaque when it is not a number.
+		*/
+		function readOpacity(value) {
+			if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+			return Math.min(1, Math.max(0, value));
+		}
+		/**
+		* Read one length in CSS pixels.
+		*
+		* @param value - the caller's number.
+		* @param fallback - the length used when the value is missing or unusable.
+		* @returns a positive length, or the fallback.
+		*/
+		function readLength(value, fallback) {
+			if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return fallback;
+			return value;
+		}
+		/**
+		* Read the departure delay in seconds.
+		*
+		* Zero is legal and means the bar leaves with the pointer; a negative or
+		* non-finite value falls back to the default rather than turning a timer into an
+		* immediate hide through arithmetic nobody meant.
+		*
+		* @param value - the caller's delay, in seconds.
+		* @returns a non-negative delay in seconds.
+		*/
+		function readDelay(value) {
+			if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return HIDE_DELAY;
+			return value;
+		}
+		/** Set a custom property only when it would change, so a scroll frame invalidates as little as possible. */
+		function setVariable(element, name, value) {
+			if (element.style.getPropertyValue(name) === value) return;
+			element.style.setProperty(name, value);
+		}
+		/** Take every trace of the edge shade back out of the element. */
+		function clearShade(element) {
+			element.removeAttribute("data-shade-start");
+			element.removeAttribute("data-shade-end");
+			element.style.removeProperty(PANEL_VARS.gutterX);
+			element.style.removeProperty(PANEL_VARS.gutterY);
+		}
+		/**
+		* Read the scroller and publish what the shade rules need.
+		*
+		* The two attributes say which ends hide content, and the two gutter variables
+		* say how wide the scrollbars are, so the mask can stop short of them. Gutter
+		* variables are written even when the shade axis cannot scroll, because the
+		* other axis's bar may still be present.
+		*
+		* @param element - the scrollport.
+		* @param axis - the axis the shade runs along, or null to remove it.
+		* @param direction - which axes the port is allowed to scroll on.
+		*/
+		function syncShade(element, axis, direction) {
+			if (axis === null) {
+				clearShade(element);
+				return;
+			}
+			setVariable(element, PANEL_VARS.gutterX, `${element.offsetWidth - element.clientWidth}px`);
+			setVariable(element, PANEL_VARS.gutterY, `${element.offsetHeight - element.clientHeight}px`);
+			const scrollable = axis === "y" ? direction === "both" || direction === "y" : direction === "both" || direction === "x";
+			const start = axis === "y" ? element.scrollTop : element.scrollLeft;
+			const view = axis === "y" ? element.clientHeight : element.clientWidth;
+			const total = axis === "y" ? element.scrollHeight : element.scrollWidth;
+			const overflow = scrollable && total - view > 1;
+			element.toggleAttribute("data-shade-start", overflow && start > 1);
+			element.toggleAttribute("data-shade-end", overflow && start + view < total - 1);
+		}
+		/**
+		* Show the bar while the pointer, the keyboard or a scroll gesture is using it.
+		*
+		* The bar is hidden at rest, which is the shell's own treatment for its lists: a
+		* pane that keeps a permanent stripe reads as a different kind of surface. What
+		* this adds over the shell's `:hover` rule is the delay — the bar stays for
+		* `hideDelay` seconds after the last reason to show it goes away, so crossing a
+		* boundary on the way to a row does not make it flicker.
+		*
+		* @param ref - the scrollport.
+		* @param hideDelay - seconds to keep the bar after the last activity.
+		*/
+		function useBarVisibility(ref, hideDelay) {
+			const delay = (0, react.useRef)(hideDelay);
+			delay.current = hideDelay;
+			(0, react.useEffect)(() => {
+				const element = ref.current;
+				if (element === null) return;
+				let timer = null;
+				let hovered = false;
+				let focused = false;
+				const clear = () => {
+					if (timer === null) return;
+					clearTimeout(timer);
+					timer = null;
+				};
+				const show = () => {
+					clear();
+					element.setAttribute("data-bar", "show");
+				};
+				const hide = () => {
+					clear();
+					element.removeAttribute("data-bar");
+				};
+				/** Hide the bar once nobody is using it, after the caller's delay. */
+				const settle = () => {
+					if (hovered || focused) return;
+					clear();
+					const milliseconds = delay.current * 1e3;
+					if (milliseconds <= 0) {
+						hide();
+						return;
+					}
+					timer = setTimeout(hide, milliseconds);
+				};
+				const enter = () => {
+					hovered = true;
+					show();
+				};
+				const leave = () => {
+					hovered = false;
+					settle();
+				};
+				const focusIn = () => {
+					focused = true;
+					show();
+				};
+				const focusOut = (event) => {
+					const next = event.relatedTarget;
+					if (next instanceof Node && element.contains(next)) return;
+					focused = false;
+					settle();
+				};
+				const scroll = () => {
+					if (hovered || focused) return;
+					show();
+					settle();
+				};
+				element.addEventListener("pointerenter", enter);
+				element.addEventListener("pointerleave", leave);
+				element.addEventListener("focusin", focusIn);
+				element.addEventListener("focusout", focusOut);
+				element.addEventListener("scroll", scroll, { passive: true });
+				return () => {
+					element.removeEventListener("pointerenter", enter);
+					element.removeEventListener("pointerleave", leave);
+					element.removeEventListener("focusin", focusIn);
+					element.removeEventListener("focusout", focusOut);
+					element.removeEventListener("scroll", scroll);
+					clear();
+					element.removeAttribute("data-bar");
+				};
+			}, [ref]);
+		}
+		/**
+		* Keep the edge shade in step with the scroller.
+		*
+		* Two sources are needed and neither replaces the other. `scroll` covers the
+		* offset in between; `ResizeObserver` covers the box (a window resize, the
+		* sidebar's first layout, a scrollbar arriving). A list that grew *without* its
+		* box changing is the third case — a row was added, an empty state was replaced
+		* — and it arrives as a render, so every commit re-reads too. That is the same
+		* arrangement the terminal sidebar's edge fades use, and for the same reason:
+		* there is no event for "the content got taller".
+		*
+		* @param ref - the scrollport.
+		* @param axis - the axis the shade runs along, or null for a plain panel.
+		* @param direction - which axes the port is allowed to scroll on.
+		*/
+		function useEdgeShade(ref, axis, direction) {
+			const latest = (0, react.useRef)({
+				axis,
+				direction
+			});
+			latest.current = {
+				axis,
+				direction
+			};
+			(0, react.useEffect)(() => {
+				const element = ref.current;
+				if (element === null) return;
+				let frame = null;
+				const run = () => {
+					frame = null;
+					syncShade(element, latest.current.axis, latest.current.direction);
+				};
+				const schedule = () => {
+					if (frame !== null) return;
+					frame = window.requestAnimationFrame(run);
+				};
+				element.addEventListener("scroll", schedule, { passive: true });
+				const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+				observer?.observe(element);
+				return () => {
+					element.removeEventListener("scroll", schedule);
+					if (frame !== null) window.cancelAnimationFrame(frame);
+					observer?.disconnect();
+					clearShade(element);
+				};
+			}, [ref]);
+			(0, react.useLayoutEffect)(() => {
+				const element = ref.current;
+				if (element !== null) syncShade(element, axis, direction);
+			});
+		}
+		/**
+		* Render the shared scrollport.
+		*
+		* Not part of the package's public surface: a plugin picks the behaviour it
+		* wants by naming `PanelScroll` or `PanelShadow`, and the props that only make
+		* sense for one of them stay off the other's type.
+		*/
+		const Scrollport = (0, react.forwardRef)(function Scrollport(props, ref) {
+			const { direction, barOpacity, barWidth, hideDelay, shadeAxis = null, shadeSize, className, style, children, ...rest } = props;
+			const local = (0, react.useRef)(null);
+			useBarVisibility(local, readDelay(hideDelay));
+			useEdgeShade(local, shadeAxis, readDirection(direction));
+			const attach = (0, react.useCallback)((node) => {
+				local.current = node;
+				if (typeof ref === "function") ref(node);
+				else if (ref !== null) ref.current = node;
+			}, [ref]);
+			const variables = {
+				[PANEL_VARS.barAlpha]: `${readOpacity(barOpacity) * 100}%`,
+				[PANEL_VARS.barWidth]: `${Math.min(BAR_WIDTH_MAX, readLength(barWidth, BAR_WIDTH))}px`,
+				...shadeAxis === null ? {} : { [PANEL_VARS.shade]: `${readLength(shadeSize, SHADE_SIZE)}px` }
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				...rest,
+				ref: attach,
+				className: className === void 0 || className === "" ? uiClass("panel") : `${uiClass("panel")} ${className}`,
+				style: {
+					...style,
+					...variables
+				},
+				"data-scroll": readDirection(direction),
+				"data-shade": shadeAxis ?? void 0,
+				children
+			});
+		});
+		// ../../packages/ui/src/panel/panel-shadow.tsx
+		/**
+		* A scroll container that dissolves its own edges where content continues.
+		*
+		* The reference is the terminal sidebar: a column of rows runs under a fixed
+		* header and a fixed footer, and the eye needs one quiet signal that there is
+		* more list above or below the fold. The signal is not a border and not a
+		* shadow painted on the frame — both would be a line that is either always there
+		* or always missing, and a static line over a list that fits is a lie. It is a
+		* fade that appears only while the edge really hides something, so a list short
+		* enough to fit keeps an unmarked first row.
+		*
+		* ## Why a mask and not a veil
+		*
+		* The sidebar's first implementation painted a gradient veil in the pane's own
+		* surface colour over the rows. That only works while the pane *is* a surface:
+		* plugin pages are transparent windows onto whatever the app has behind them —
+		* the canvas colour, or a theme's wallpaper — so a veil is a coloured band
+		* sitting on the list instead of dissolving it. A `mask-image` on the scroller
+		* removes alpha from the rows themselves, and whatever is behind them shows
+		* through, the same way the console is a window.
+		*
+		* The price of a mask is that it also fades the scrollbar, which lives inside
+		* the element's own painted box. So the mask is sized to stop short of the
+		* measured gutter, in both axes, which is what `--dsh-ui-panel-gutter-x/y` carry.
+		*
+		* ## Why one axis
+		*
+		* An edge shade is read as "this column continues", and a pane with shades on
+		* both axes is a frame with four soft corners that says nothing in particular.
+		* The axis is therefore a single choice, and `y` is the one most panes want: a
+		* horizontal strip that overflows is usually better served by eliding its text
+		* than by growing a second scroll gesture.
+		*
+		* The mask is not interpolatable between two gradients, so the switch is instant
+		* rather than a fade-in — again the sidebar's finding, and the reason there is
+		* no transition in the rules for it.
+		*/
+		/**
+		* Render a panel whose edges dissolve while the content continues past them.
+		*
+		* @param props - the shade's axis and reach, the scroll behaviour, and any
+		*   attribute a `div` takes.
+		* @returns the scrollport element.
+		*/
+		const PanelShadow = (0, react.forwardRef)(function PanelShadow({ axis = "y", ...rest }, ref) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Scrollport, {
+				...rest,
+				ref,
+				shadeAxis: axis
+			});
+		});
 		// ../../packages/ui/src/shell/composer-seat.ts
 		/**
 		* Live under the Conversation shell's one resident composer seat.
@@ -3204,11 +3582,11 @@ window.__ModuleLoader__.load({
 			`.${GIT_ROOT_CLASS}[data-resizing],.${GIT_ROOT_CLASS}[data-resizing] *{user-select:none}`,
 			".dsh-cg-head{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px}",
 			".dsh-cg-head-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.02em}",
-			".dsh-cg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 8px 8px 8px}",
+			".dsh-cg-panel-list{flex:1 1 auto;min-height:0;padding:0 8px 8px 8px;scrollbar-gutter:stable}",
 			".dsh-cg-virtual{position:relative}",
 			".dsh-cg-slot{position:absolute;left:0;right:0}",
-			".dsh-cg-list,.dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}",
-			".dsh-cg-list:hover,.dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
+			".dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}",
+			".dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
 			".dsh-cg-commit-note:focus-visible{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
 			".dsh-cg-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;cursor:pointer}",
 			".dsh-cg-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
@@ -3352,17 +3730,15 @@ window.__ModuleLoader__.load({
 			".dsh-cg-commit-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 			".dsh-cg-commit-note{flex:none;margin:0;max-height:calc(5 * 1.45em);overflow-y:auto;overscroll-behavior:contain;padding-right:calc(var(--dsh-scrollbar-width,5px) + 4px);white-space:pre-line;overflow-wrap:anywhere;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:1.45}",
 			".dsh-cg-commit-note:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;border-radius:var(--dsw-radius-sm)}",
-			`.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}`,
-			".dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}",
-			`.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
-			".dsh-cg-group-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}",
-			".dsh-cg-group-toggle[aria-expanded=true] .dsh-cg-group-chevron{transform:rotate(90deg)}",
-			".dsh-cg-group-chevron svg{width:14px;height:14px;display:block}",
-			".dsh-cg-group-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}",
-			".dsh-cg-group-head[data-actions=stage] .dsh-cg-group-toggle{padding-right:26px}",
-			".dsh-cg-group-head[data-actions=both] .dsh-cg-group-toggle{padding-right:46px}",
-			".dsh-cg-group-head .dsh-cg-row-action{height:24px}",
-			".dsh-cg-group-head:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-group-head .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}",
+			".dsh-cg-changes{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}",
+			".dsh-cg-change-filter{flex:none;display:flex;align-items:center;gap:4px;padding:0 16px 8px 10px}",
+			".dsh-cg-change-tags{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0}",
+			".dsh-cg-change-tags .dsh-cg-change-tag{flex:0 1 auto;min-width:0;gap:3px;height:20px;padding:0 6px;font-size:11px;line-height:16px}",
+			".dsh-cg-change-tag-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+			".dsh-cg-change-tag-count{flex:none;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}",
+			".dsh-cg-change-tag[aria-pressed=true] .dsh-cg-change-tag-count{color:var(--dsw-alias-label-secondary)}",
+			".dsh-cg-change-actions{flex:none;display:flex;align-items:center;gap:2px}",
+			".dsh-cg-change-actions .dsh-cg-row-action{opacity:1;pointer-events:auto;width:20px;height:20px}",
 			`.dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:26px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}`,
 			".dsh-cg-row-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-cg-row-wrap[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}",
@@ -3376,6 +3752,7 @@ window.__ModuleLoader__.load({
 			".dsh-cg-row-action:disabled{cursor:default}",
 			".dsh-cg-row-action[data-busy=true]{opacity:1;pointer-events:auto}",
 			".dsh-cg-row-action svg{width:16px;height:16px;display:block}",
+			".dsh-cg-row-action .dsh-cg-icon-discard{width:14px;height:14px}",
 			".dsh-cg-row-action[data-busy=true] svg{animation:dsh-cg-spin .9s linear infinite}",
 			".dsh-cg-badge{flex:none;width:13px;text-align:center;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cg-badge[data-kind=added]{color:var(--dsw-alias-state-success-primary)}",
@@ -3967,9 +4344,9 @@ window.__ModuleLoader__.load({
 			return `${side}:${path}`;
 		}
 		/**
-		* The identity one whole group's write is tracked under: a half and no path.
+		* The identity one whole list's write is tracked under: a half and no path.
 		*
-		* A group header's action covers every row in that half, so it is keyed by the
+		* The filter bar's bulk action covers every row in that half, so it is keyed by the
 		* half alone; the trailing separator is what keeps it from colliding with a path
 		* that happens to be empty.
 		*
@@ -4459,7 +4836,7 @@ window.__ModuleLoader__.load({
 		* padding computed here, so the row's spacing stays beside the rest of the
 		* tree's rules in `styles.ts` and a change of step is one declaration.
 		*
-		* @param depth - the row's level in the tree; a group header is 0 and its
+		* @param depth - the row's level in the tree; a top-level row is 0 and its
 		*   children start at 1.
 		* @returns the row's style.
 		*/
@@ -5204,7 +5581,7 @@ window.__ModuleLoader__.load({
 			* worktree.
 			*
 			* The request names no path: the Host resolves the side it acts on from the
-			* status it reads inside its write queue, so the group header covers every row
+			* status it reads inside its write queue, so the filter bar's bulk action covers every row
 			* that half holds without sending a tree of paths across the body. The half is
 			* the whole side, so the Host's routes for it match the group exactly.
 			*
@@ -5658,8 +6035,11 @@ window.__ModuleLoader__.load({
 											onPublish: publishRemote
 										})
 									})]
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "dsh-cg-list",
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+									className: "dsh-cg-panel-list",
+									axis: "y",
+									direction: "y",
+									shadeSize: LIST_SHADE_SIZE,
 									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitList, {
 										t,
 										log,
@@ -8054,25 +8434,24 @@ window.__ModuleLoader__.load({
 		}
 		/** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
 		const CHANGE_OVERSCAN_ROWS = 8;
+		/** How far a sidebar list dissolves into its pane at a continued edge. */
+		const LIST_SHADE_SIZE = 28;
 		/**
-		* Flatten the open groups and folders into fixed-height rows.
+		* Flatten the open folders of the selected list into fixed-height rows.
 		*
-		* Only rows that are open are returned: a closed group stops after its header,
-		* and a closed folder stops before its children. The row order
-		* stays the tree's — staged above unstaged, folders before files at every level
-		* — so virtualising the list changes nothing about what is on screen.
+		* Only rows that are open are returned: a closed folder stops before its
+		* children. The row order stays the tree's — folders before files at every
+		* level — so virtualising the list changes nothing about what is on screen.
 		*
-		* @param visible - the paths of each half, in the order Git listed them.
-		* @param trees - the built folder tree of each half.
-		* @param closedSides - the halves whose children are folded away.
+		* @param side - the list the rows belong to.
+		* @param tree - the built folder tree of that list.
 		* @param collapsed - the folders whose children are folded away.
 		* @returns the rows with their offsets, and the total height.
 		*/
-		function buildChangeLayout(visible, trees, closedSides, collapsed) {
+		function buildChangeLayout(side, tree, collapsed) {
 			const rows = [];
 			let offset = 0;
-			let groups = 0;
-			const pushFile = (side, file, depth) => {
+			const pushFile = (file, depth) => {
 				rows.push({
 					key: `file:${rowKey(side, file.path)}`,
 					top: offset,
@@ -8084,7 +8463,7 @@ window.__ModuleLoader__.load({
 				});
 				offset += 26;
 			};
-			const pushFolder = (side, folder, depth) => {
+			const pushFolder = (folder, depth) => {
 				const key = rowKey(side, folder.path);
 				const open = !collapsed.has(key);
 				rows.push({
@@ -8101,31 +8480,11 @@ window.__ModuleLoader__.load({
 				});
 				offset += 24;
 				if (!open) return;
-				for (const child of folder.folders) pushFolder(side, child, depth + 1);
-				for (const file of folder.files) pushFile(side, file, depth + 1);
+				for (const child of folder.folders) pushFolder(child, depth + 1);
+				for (const file of folder.files) pushFile(file, depth + 1);
 			};
-			for (const side of SIDES) {
-				const files = visible[side];
-				if (files.length === 0) continue;
-				if (groups > 0) offset += 4;
-				groups += 1;
-				const open = !closedSides.has(side);
-				const tree = trees[side];
-				rows.push({
-					key: `group:${side}`,
-					top: offset,
-					height: 24,
-					kind: "group",
-					side,
-					open,
-					count: files.length,
-					untracked: tree.untracked
-				});
-				offset += 24;
-				if (!open) continue;
-				for (const folder of tree.folders) pushFolder(side, folder, 1);
-				for (const file of tree.files) pushFile(side, file, 1);
-			}
+			for (const folder of tree.folders) pushFolder(folder, 0);
+			for (const file of tree.files) pushFile(file, 0);
 			return {
 				rows,
 				height: offset
@@ -8154,44 +8513,42 @@ window.__ModuleLoader__.load({
 			return low;
 		}
 		/**
-		* The changed-path pane: both halves, stacked.
+		* The changed-path pane: a filter bar above one directory tree.
 		*
-		* The index's rows come first, under `Staged changes`, then the worktree's under
-		* `Changes` — the order a commit reads in, and the order the old list switch
-		* cycled through. Drawing both at once means a reader can see what is already
-		* staged while staging the rest, and a path that is both staged and edited again
-		* is one row under each header: the worktree's row offers `+`, the index's `−`.
-		* A half with nothing in it is not drawn at all: its header is the tree's root
-		* for the rows under it, so an empty one would be a heading for a list that is
-		* not there, and a zero is nothing a reader can act on. A clean tree therefore
-		* leaves the pane blank — the commit form is disabled at zero and the diff pane
-		* is back at its empty hint, so there is nothing left to explain.
+		* The bar carries a tag per list — changes, staged, conflicts — each with its
+		* count, and the tree below shows only the selected tag's paths. Until the
+		* reader picks one, the active tag is Conflicts whenever any conflict exists,
+		* and otherwise the first non-empty list in the bar's order — so staging the
+		* last unstaged path moves to Staged on its own. When a conflict first appears
+		* the pane switches to Conflicts even if another tag had been chosen; resolving
+		* the last conflict returns it to the automatic choice. Within a
+		* list the paths are grouped by directory rather than listed flat, so a run of
+		* files from one directory reads as one block and the directory is named once
+		* above them instead of on every row. A directory that only holds the next
+		* directory is folded into it (`buildFileTree` explains the rule), so the tree
+		* spends its rows on the directories a reader can actually stop at. The active
+		* list's bulk actions sit at the bar's right edge: `+` and discard for changes,
+		* `−` for staged, and the resolve-all check for conflicts.
 		*
-		* Each half is a disclosure of its own (`GroupHeader`): folding one away is how
-		* the reader makes room for the other without the pane forgetting that it is
-		* there. Within a half the paths are grouped by directory rather than listed
-		* flat, so a run of files from one directory reads as one block and the
-		* directory is named once above them instead of on every row. A directory that
-		* only holds the next directory is folded into it (`buildFileTree` explains the
-		* rule), so the tree spends its rows on the directories a reader can actually
-		* stop at.
-		*
-		* Groups and folders open by default — the pane exists to show what changed,
-		* and a reader who has just opened the tab should not have to unfold every
-		* directory to find out. A group or folder the reader closes stays closed across
-		* status refreshes, which is why the closed sets live here rather than being
-		* derived from the answer; one that disappears simply stops being drawn, and a
-		* new one arrives open.
+		* The tree's folders open by default — the pane exists to show what changed, and
+		* a reader who has just opened the tab should not have to unfold every directory
+		* to find out. A folder the reader closes stays closed across status refreshes,
+		* which is why the closed set lives here rather than being derived from the
+		* answer; one that disappears simply stops being drawn, and a new one arrives
+		* open. A path that is both staged and edited again is one row under Staged and
+		* one under Changes, with `−` and `+` respectively.
 		*
 		* The open rows are laid out by height and only those in the scrollport (plus a
 		* small overscan) are mounted. A repository with tens of thousands of changed
 		* files therefore costs the same to paint and to scroll as one with a screenful:
 		* the list never creates the buttons and tooltips for every changed path at once.
+		* The scroller is `PanelShadow`, which masks the rows at whichever edge hides
+		* more of the tree and keeps the scrollbar outside that mask.
 		*
 		* @param props.t - the page's translate seat.
 		* @param props.status - the current status answer.
 		* @param props.loaded - at least one answer has arrived.
-		* @param props.files - every changed path; each half picks its own rows.
+		* @param props.files - every changed path; each tag picks its own rows.
 		* @param props.selection - the current selection, for the selected row's state.
 		* @param props.staging - the row whose index write is in flight, as `side:path`.
 		* @param props.discarding - the row whose discard is in flight, as `side:path`.
@@ -8204,20 +8561,33 @@ window.__ModuleLoader__.load({
 		* @param props.onMarkAllResolved - stages every conflicted path as resolved.
 		* @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
 		* @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
-		* @param props.onStageAll - moves one whole half in or out of the index.
+		* @param props.onStageAll - moves one whole list in or out of the index.
 		* @param props.onDiscardAll - opens the confirmation for every worktree change.
-		* @returns the list body.
+		* @returns the filter bar and list body.
 		*/
+		const CHANGE_TAG_ORDER = [
+			"unstaged",
+			"staged",
+			"conflict"
+		];
+		const CHANGE_TAG_KEY = {
+			staged: "filter.staged",
+			unstaged: "filter.unstaged",
+			conflict: "filter.conflict"
+		};
 		function ChangeList(props) {
 			const { t, status, loaded, files, selection, staging, discarding, marking, markingAll, onSelect, onToggleStage, onDiscard, onMarkResolved, onMarkAllResolved, onToggleFolderStage, onDiscardFolder, onStageAll, onDiscardAll } = props;
-			/** The groups the reader closed. */
-			const [closedSides, setClosedSides] = (0, react.useState)(() => /* @__PURE__ */ new Set());
+			/**
+			* The filter tag the reader explicitly chose, or null while the selection
+			* follows the automatic order: conflicts first, then the bar's own order.
+			*/
+			const [chosenSide, setChosenSide] = (0, react.useState)(null);
 			/**
 			* The folders the reader closed, keyed by `side:path`.
 			*
-			* The side is part of the key because every list is on screen at once: the
-			* same directory can hold an index row and a worktree row, and closing one
-			* tree must not close the other.
+			* The side is part of the key because switching tags returns to a tree whose
+			* folders keep their own state: the same directory can hold an index row and a
+			* worktree row, and closing one must not close the other.
 			*/
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const visible = (0, react.useMemo)(() => ({
@@ -8230,10 +8600,16 @@ window.__ModuleLoader__.load({
 				staged: buildFileTree(visible.staged),
 				unstaged: buildFileTree(visible.unstaged)
 			}), [visible]);
-			const layout = (0, react.useMemo)(() => buildChangeLayout(visible, trees, closedSides, collapsed), [
-				visible,
+			const conflictPresent = visible.conflict.length > 0;
+			const hadConflicts = (0, react.useRef)(conflictPresent);
+			(0, react.useEffect)(() => {
+				if (conflictPresent && !hadConflicts.current) setChosenSide(null);
+				hadConflicts.current = conflictPresent;
+			}, [conflictPresent]);
+			const activeSide = chosenSide ?? (conflictPresent ? "conflict" : CHANGE_TAG_ORDER.find((side) => visible[side].length > 0) ?? "unstaged");
+			const layout = (0, react.useMemo)(() => buildChangeLayout(activeSide, trees[activeSide], collapsed), [
+				activeSide,
 				trees,
-				closedSides,
 				collapsed
 			]);
 			const scroller = (0, react.useRef)(null);
@@ -8269,14 +8645,15 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => () => {
 				if (frame.current !== null) cancelAnimationFrame(frame.current);
 			}, []);
-			const toggleSide = (0, react.useCallback)((side) => {
-				setClosedSides((previous) => {
-					const next = new Set(previous);
-					if (next.has(side)) next.delete(side);
-					else next.add(side);
-					return next;
-				});
-			}, []);
+			/** Switch the filter tag and bring the new list back to its first row. */
+			const selectSide = (side) => {
+				setChosenSide(side);
+				const element = scroller.current;
+				if (element !== null) {
+					element.scrollTop = 0;
+					measure();
+				}
+			};
 			const toggleFolder = (0, react.useCallback)((key) => {
 				setCollapsed((previous) => {
 					const next = new Set(previous);
@@ -8302,21 +8679,7 @@ window.__ModuleLoader__.load({
 						top: row.top,
 						height: row.height
 					},
-					children: row.kind === "group" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GroupHeader, {
-						t,
-						side: row.side,
-						count: row.count,
-						untracked: row.untracked,
-						open: row.open,
-						onToggle: toggleSide,
-						staging,
-						discarding,
-						marking,
-						markingAll,
-						onMarkAllResolved,
-						onStageAll,
-						onDiscardAll
-					}) : row.kind === "folder" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
+					children: row.kind === "folder" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
 						t,
 						side: row.side,
 						folder: row.folder,
@@ -8344,19 +8707,85 @@ window.__ModuleLoader__.load({
 					})
 				}, row.key))
 			});
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-				ref: scroller,
-				className: "dsh-cg-list",
-				onScroll: scheduleMeasure,
-				children: body
+			const activeCount = visible[activeSide].length;
+			const actionsBusy = staging !== null || discarding !== null || marking !== null;
+			const activeTree = trees[activeSide];
+			const showFilter = status === null || status.ok === true;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cg-changes",
+				children: [showFilter ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-change-filter",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-cg-change-tags",
+						role: "group",
+						"aria-label": t("filter.label"),
+						children: CHANGE_TAG_ORDER.map((side) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Pill, {
+							className: "dsh-cg-change-tag",
+							active: activeSide === side,
+							"aria-pressed": activeSide === side,
+							onClick: () => selectSide(side),
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cg-change-tag-label",
+								children: t(CHANGE_TAG_KEY[side])
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cg-change-tag-count",
+								children: visible[side].length
+							})]
+						}, side))
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-change-actions",
+						children: activeSide === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.markAllResolved"),
+							busy: markingAll,
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onMarkAllResolved();
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
+						}) : activeSide === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.unstageAll"),
+							busy: staging === groupKey("staged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onStageAll("staged");
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {})
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.discardAll"),
+							busy: discarding === groupKey("unstaged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => onDiscardAll(activeCount, activeTree.untracked),
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.stageAll"),
+							busy: staging === groupKey("unstaged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onStageAll("unstaged");
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
+						})] })
+					})]
+				}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+					ref: scroller,
+					className: "dsh-cg-panel-list",
+					axis: "y",
+					direction: "y",
+					shadeSize: LIST_SHADE_SIZE,
+					onScroll: scheduleMeasure,
+					children: body
+				})]
 			});
 		}
 		/**
 		* One trailing row action: a glyph button with this page's own bubble.
 		*
-		* Every row and group header ends in the controls that move its path, discard
-		* its change, or mark its conflict resolved, and those controls differ only in
-		* their glyph, their labels, and the write behind them. The bubble's pace and
+		* Every tree row and the filter bar's bulk actions end in controls that move its
+		* path, discard its change, or mark its conflict resolved, and those controls
+		* differ only in their glyph, their labels, and the write behind them. The bubble's pace and
 		* cap, the accessible name that is not always the bubble's text, and the spinner
 		* that stands in while the write is in flight are therefore stated once here
 		* rather than at each site.
@@ -8387,101 +8816,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* The header is the tree's root, styled and behaving like a folder row: the same
-		* height, type, chevron, hover fill and trailing actions. Its children — the root
-		* folders and the files that sit at the repository root — start one indentation
-		* step in (`depth` 1), so the two groups and the trees under them read as one
-		* tree rather than as two headings above two separate trees.
-		*
-		* The header is a disclosure button across the whole width — the row is the
-		* target, not a chevron beside it — and it carries the half's count, so the
-		* header and the rows under it always describe the same thing. Its trailing
-		* actions are the row actions' own glyphs, standing for the whole half: the
-		* index's offers `−` (unstage), the worktree's offers discard and `+`, and the
-		* conflict list offers its rows' own check. They share the rows' reveal and are
-		* siblings of the disclosure button, never children of it: a button inside a
-		* button is invalid markup, and its clicks would bubble as a fold.
-		*
-		* A group action covers paths the reader cannot see as well as the ones on
-		* screen — a closed folder or a folded group is still part of what `+` and `−`
-		* mean. The Host re-reads the status inside its write queue, so the request
-		* names no paths at all and the counts here are context rather than a list. The
-		* conflict list's check is the exception that proves the rule: `git add` names
-		* the files it resolves, so that one is sent one path at a time.
-		*
-		* @param props.t - the page's translate seat.
-		* @param props.side - the half this group draws.
-		* @param props.count - how many paths the half holds.
-		* @param props.untracked - whether any path in the half is untracked.
-		* @param props.open - whether the group is unfolded.
-		* @param props.onToggle - asks the page to fold or unfold the group.
-		* @param props.staging - the row whose index write is in flight, as `side:path`.
-		* @param props.discarding - the row whose discard is in flight, as `side:path`.
-		* @param props.marking - the conflicted path whose resolution write is in flight.
-		* @param props.markingAll - whether every conflicted path is being marked at once.
-		* @param props.onMarkAllResolved - stages every conflicted path as resolved.
-		* @param props.onStageAll - moves the whole half in or out of the index.
-		* @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
-		* @returns the group header.
-		*/
-		function GroupHeader(props) {
-			const { t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll, onMarkAllResolved, onStageAll, onDiscardAll } = props;
-			const actionsBusy = staging !== null || discarding !== null || marking !== null;
-			const stageBusy = staging === groupKey(side);
-			const discardBusy = discarding === groupKey("unstaged");
-			const actions = side === "unstaged" ? "both" : "stage";
-			const stageable = side === "conflict" ? null : side;
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: "dsh-cg-group-head",
-				"data-actions": actions,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-					type: "button",
-					className: "dsh-cg-group-toggle",
-					"aria-expanded": open,
-					onClick: () => onToggle(side),
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cg-group-chevron",
-						"aria-hidden": "true",
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cg-group-label",
-						children: headText(t(GROUP_KEY[side]), count)
-					})]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-					className: "dsh-cg-row-actions",
-					children: [
-						side === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t("stage.markAllResolved"),
-							busy: markingAll,
-							disabled: count === 0 || actionsBusy,
-							onClick: onMarkAllResolved,
-							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
-						}) : null,
-						side === "unstaged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t("stage.discardAll"),
-							busy: discardBusy,
-							disabled: count === 0 || actionsBusy,
-							onClick: () => onDiscardAll(count, untracked),
-							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
-						}) : null,
-						stageable === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t(stageable === "staged" ? "stage.unstageAll" : "stage.stageAll"),
-							busy: stageBusy,
-							disabled: count === 0 || actionsBusy,
-							onClick: () => onStageAll(stageable),
-							icon: stageable === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
-						})
-					]
-				})]
-			});
-		}
-		/** The dictionary entry each list's heading is worded from. */
-		const GROUP_KEY = {
-			staged: "stage.staged",
-			unstaged: "stage.unstaged",
-			conflict: "stage.conflict"
-		};
 		/**
 		* One folder row of the flattened tree.
 		*
@@ -8555,7 +8889,7 @@ window.__ModuleLoader__.load({
 						busy: discardBusy,
 						disabled: actionsBusy,
 						onClick: () => onDiscardFolder(folder.path, folder.count, folder.untracked),
-						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
+						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
 					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
 						label: t(side === "staged" ? "stage.unstage" : "stage.stage"),
 						ariaLabel: t(side === "staged" ? "stage.unstageFolder" : "stage.stageFolder", { path: folder.path }),
@@ -8687,7 +9021,7 @@ window.__ModuleLoader__.load({
 						busy: discardBusy,
 						disabled: actionsBusy,
 						onClick: () => onDiscard(file),
-						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
+						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
 					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
 						label: actionTip,
 						ariaLabel: actionLabel,
@@ -8704,9 +9038,9 @@ window.__ModuleLoader__.load({
 		* rename's old path trailing it — then its state, spelled out rather than
 		* lettered, the same `· ` separator the pane headers use.
 		*
-		* The half the row stands for is deliberately absent: the group header above it
-		* already names the list, so repeating it in every bubble would only add a word
-		* the row cannot be mistaken about.
+		* The half the row stands for is deliberately absent: the selected filter tag
+		* above it already names the list, so repeating it in every bubble would only add
+		* a word the row cannot be mistaken about.
 		*
 		* @param t - the page's translate seat.
 		* @param file - the row's changed path.

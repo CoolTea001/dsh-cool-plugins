@@ -85,6 +85,8 @@ type UiKey =
  | 'hint.commit-identity'
 /** The changed-path pane's empty and loading states. */
  | 'list.notRepo' | 'list.statusFailed' | 'list.loading'
+/** The changed-path filter tags. */
+ | 'filter.label' | 'filter.unstaged' | 'filter.staged' | 'filter.conflict'
 /** The changed-path lists: what each holds, and the actions that move one path
  *  between the first two or discard its worktree half. */
  | 'stage.staged' | 'stage.unstaged' | 'stage.conflict' | 'stage.stage' | 'stage.unstage' | 'stage.stageFile' | 'stage.unstageFile'
@@ -259,6 +261,10 @@ export declare const en: {
     'list.notRepo': string;
     'list.statusFailed': string;
     'list.loading': string;
+    'filter.label': string;
+    'filter.unstaged': string;
+    'filter.staged': string;
+    'filter.conflict': string;
     'stage.staged': string;
     'stage.unstaged': string;
     'stage.conflict': string;
