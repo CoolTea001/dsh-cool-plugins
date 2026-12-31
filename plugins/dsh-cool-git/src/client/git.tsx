@@ -60,6 +60,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -4029,9 +4030,10 @@ function useListFades(
  * because there is no branch it could sensibly default to — and that mark is what
  * the footer's button applies. The click itself applies nothing, because every
  * one of these operations rewrites the working tree and a stray click on a
- * scrolling list must not do that. The filter narrows the groups as it is typed,
- * dropping a selection it has just hidden, and Escape closes the dialog the way
- * the Modal's own layer does it.
+ * scrolling list must not do that; a switch's rows take a double-click as the
+ * deliberate confirm, while a create and a merge still wait for the footer. The
+ * filter narrows the groups as it is typed, dropping a selection it has just
+ * hidden, and Escape closes the dialog the way the Modal's own layer does it.
  *
  * The list is read when the dialog opens, never before and never cached: this is
  * the only question the page asks that the tab's own mount does not already
@@ -4221,6 +4223,35 @@ function BranchDialog(props: {
     ? name !== null && nameInput !== ''
     : name !== null && name !== current)
 
+  const canConfirm = applicable(picked)
+
+  /**
+   * Apply a branch, whether the footer was pressed or a switch row was
+   * double-clicked.
+   */
+  const apply = (name: string | null): void => {
+    if (name === null || !applicable(name)) return
+    onConfirm(mode === 'create' ? nameInput : name, name)
+  }
+
+  /** Apply the dialog's selection, for the footer button and Enter key alike. */
+  const confirm = (): void => {
+    apply(picked)
+  }
+
+  /**
+   * Confirm a create from the name or filter field on Enter.
+   *
+   * The IME guard keeps the Enter that commits a composition from also
+   * submitting the branch name.
+   */
+  const confirmOnEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!canConfirm) return
+    event.preventDefault()
+    confirm()
+  }
+
   // The dialog's states, with the filter first in the tree that carries one. That
   // order is not cosmetic: the Modal looks for `data-modal-autofocus` in the frame
   // the layer opens the dialog — one render *before* the branches arrive — so a
@@ -4258,6 +4289,7 @@ function BranchDialog(props: {
             setFilter(value)
             setPicked(shownFor(value).some(row => row.name === picked) ? picked : null)
           }}
+          onKeyDown={mode === 'create' ? confirmOnEnter : undefined}
         />
         {branches === null
           ? <p className="dsh-cg-dialog-hint">{t('branch.loading')}</p>
@@ -4300,8 +4332,14 @@ function BranchDialog(props: {
                         onMouseDown={event => { event.preventDefault() }}
                         // The click selects, it does not switch: a checkout rewrites
                         // the working tree, so the footer's button is what applies the
-                        // choice.
+                        // choice. A double-click is the switch's deliberate shortcut.
                         onClick={() => setPicked(row.name)}
+                        onDoubleClick={mode === 'switch'
+                          ? () => {
+                            setPicked(row.name)
+                            apply(row.name)
+                          }
+                          : undefined}
                       >
                         <span className="dsh-cg-branch-row-name">{row.name}</span>
                       </button>
@@ -4323,8 +4361,6 @@ function BranchDialog(props: {
       </>
     )
   }
-
-  const canConfirm = applicable(picked)
 
   // What the footer's button says is the operation and nothing else: the button
   // carries the same word as the menu row that opened the dialog, so the click
@@ -4363,6 +4399,7 @@ function BranchDialog(props: {
                 aria-label={t('create.name')}
                 modalAutofocus
                 onChange={event => setName(event.target.value)}
+                onKeyDown={confirmOnEnter}
               />
             )
             : null}
@@ -4373,7 +4410,7 @@ function BranchDialog(props: {
             // A create answers with two values — the name the reader typed and
             // the point the list is on — while the other two answer with the one
             // row that was picked. The second argument is what tells them apart.
-            onClick={() => { if (picked !== null) onConfirm(mode === 'create' ? nameInput : picked, picked) }}
+            onClick={confirm}
           >
             {confirmLabel}
           </Button>

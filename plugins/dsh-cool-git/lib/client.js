@@ -7147,9 +7147,10 @@ window.__ModuleLoader__.load({
 		* because there is no branch it could sensibly default to — and that mark is what
 		* the footer's button applies. The click itself applies nothing, because every
 		* one of these operations rewrites the working tree and a stray click on a
-		* scrolling list must not do that. The filter narrows the groups as it is typed,
-		* dropping a selection it has just hidden, and Escape closes the dialog the way
-		* the Modal's own layer does it.
+		* scrolling list must not do that; a switch's rows take a double-click as the
+		* deliberate confirm, while a create and a merge still wait for the footer. The
+		* filter narrows the groups as it is typed, dropping a selection it has just
+		* hidden, and Escape closes the dialog the way the Modal's own layer does it.
 		*
 		* The list is read when the dialog opens, never before and never cached: this is
 		* the only question the page asks that the tab's own mount does not already
@@ -7310,6 +7311,31 @@ window.__ModuleLoader__.load({
 			* @returns true when the footer may apply that branch.
 			*/
 			const applicable = (name) => mode === "create" ? name !== null && nameInput !== "" : name !== null && name !== current;
+			const canConfirm = applicable(picked);
+			/**
+			* Apply a branch, whether the footer was pressed or a switch row was
+			* double-clicked.
+			*/
+			const apply = (name) => {
+				if (name === null || !applicable(name)) return;
+				onConfirm(mode === "create" ? nameInput : name, name);
+			};
+			/** Apply the dialog's selection, for the footer button and Enter key alike. */
+			const confirm = () => {
+				apply(picked);
+			};
+			/**
+			* Confirm a create from the name or filter field on Enter.
+			*
+			* The IME guard keeps the Enter that commits a composition from also
+			* submitting the branch name.
+			*/
+			const confirmOnEnter = (event) => {
+				if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+				if (!canConfirm) return;
+				event.preventDefault();
+				confirm();
+			};
 			let content;
 			if (noRepo) content = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 				className: "dsh-cg-dialog-hint",
@@ -7331,7 +7357,8 @@ window.__ModuleLoader__.load({
 						const value = event.target.value;
 						setFilter(value);
 						setPicked(shownFor(value).some((row) => row.name === picked) ? picked : null);
-					}
+					},
+					onKeyDown: mode === "create" ? confirmOnEnter : void 0
 				}),
 				branches === null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 					className: "dsh-cg-dialog-hint",
@@ -7362,6 +7389,10 @@ window.__ModuleLoader__.load({
 									event.preventDefault();
 								},
 								onClick: () => setPicked(row.name),
+								onDoubleClick: mode === "switch" ? () => {
+									setPicked(row.name);
+									apply(row.name);
+								} : void 0,
 								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: "dsh-cg-branch-row-name",
 									children: row.name
@@ -7383,7 +7414,6 @@ window.__ModuleLoader__.load({
 					children: t("branch.truncated")
 				}) : null
 			] });
-			const canConfirm = applicable(picked);
 			const confirmLabel = t(copy.confirm);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 				open,
@@ -7400,7 +7430,8 @@ window.__ModuleLoader__.load({
 						placeholder: t("create.name"),
 						"aria-label": t("create.name"),
 						modalAutofocus: true,
-						onChange: (event) => setName(event.target.value)
+						onChange: (event) => setName(event.target.value),
+						onKeyDown: confirmOnEnter
 					}) : null,
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						variant: "outline",
@@ -7410,9 +7441,7 @@ window.__ModuleLoader__.load({
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						variant: "primary",
 						disabled: !canConfirm,
-						onClick: () => {
-							if (picked !== null) onConfirm(mode === "create" ? nameInput : picked, picked);
-						},
+						onClick: confirm,
 						children: confirmLabel
 					})
 				] }),
