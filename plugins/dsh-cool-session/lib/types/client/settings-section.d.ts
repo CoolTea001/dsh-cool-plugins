@@ -9,7 +9,8 @@
  * directly means this page shares the sidebar's rows and running states instead
  * of maintaining a second, drifting catalog; deletion is the one operation the
  * client face does not expose, so it still crosses this package's own Host
- * route.
+ * route. A single-row delete goes through the shared archive-first flow in
+ * `delete-flow.ts`; the local confirmation remains for a selected batch.
  *
  * Search is deliberately title-only: the row's title is the display title the
  * shell computes (durable title, then project directory name, then id), so the

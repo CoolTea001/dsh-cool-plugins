@@ -76,6 +76,14 @@ export const zh = {
   'delete.description': '从磁盘移除此会话及其所有子会话的日志，正在运行的会话将被终止。此操作不可撤销！',
   'delete.pending': '正在停止并删除…',
   'delete.confirm': '删除',
+  'delete.undo': '撤销',
+  'delete.deleted.one': '会话已删除，可',
+  'delete.deleted.other': '已删除 {count} 个会话，可',
+  'delete.undoSuffix': '该操作',
+  'delete.purgeFailed.one': '1 个会话未能删除：{detail}',
+  'delete.purgeFailed.other': '{count} 个会话未能删除：{detail}',
+  'delete.restoreFailed.one': '1 个会话未能恢复：{detail}',
+  'delete.restoreFailed.other': '{count} 个会话未能恢复：{detail}',
 
   'error.host-stale': 'Host 端仍在运行旧版本，请重启 DSH 后重试。',
 

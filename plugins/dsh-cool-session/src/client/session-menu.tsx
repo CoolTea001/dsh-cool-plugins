@@ -1,22 +1,24 @@
 /**
- * The native Session menu's delete row and its confirmation overlay.
+ * The native Session menu's delete row and its fallback confirmation overlay.
  *
  * The row is contributed to `sidebar.workspaces.session.menu.item` by builds
  * that have no `contextMenus` service; the client entry registers a plain-data
  * action instead wherever that service exists, because the shipped Archive row
  * is a footer action and only a footer action can follow it. Menus unmount as
  * soon as they close, so either row only records a request; the frame-wide
- * `shell.overlay` entry owns the dialog's state and the Host call. That split is
- * also what lets the dialog survive the menu's portal disappearing on click.
+ * `shell.overlay` entry owns the dialog's state and the Host call.
  *
- * Deletion is permanent, so the confirmation is the only path: it asks before
- * the Host stops running work and removes the artifacts, and disables itself
- * while that happens.
+ * An idle Session goes through the undoable archive-first flow in
+ * `delete-flow.ts`. This confirmation is the fallback for a Session whose
+ * archive was refused (running work, or an archive service unavailable): the
+ * Host stops that work and removes the artifacts, and the dialog disables
+ * itself while that happens.
  */
 
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { Button, IconTrashOutlineRegular, MenuItemButton, Modal } from '@dsh-cool/ui'
 import { deleteSession } from './api.js'
+import { requestSessionDelete } from './delete-flow.js'
 import { reasonOf } from './reason.js'
 import type { Translate } from './locales.js'
 
@@ -48,13 +50,13 @@ function deleteSnapshot(): DeleteRequest | null {
  *
  * @param sessionId - the Session the menu row belongs to.
  */
-export function requestDeleteSession(sessionId: string): void {
+export function requestConfirmedDelete(sessionId: string): void {
   pendingDelete = { sessionId }
   emitDelete()
 }
 
 /** Dismiss the confirmation without deleting. */
-export function clearDeleteRequest(): void {
+export function clearConfirmedDelete(): void {
   if (pendingDelete === null) return
   pendingDelete = null
   emitDelete()
@@ -84,7 +86,7 @@ interface DeleteMenuItemProps {
 /**
  * The legacy delete row for builds without `contextMenus`, placed after Copy
  * Session ID and separated from the shipped group. Selecting it closes the menu
- * and raises the confirmation overlay.
+ * and starts the undoable delete flow.
  *
  * @param props - the row identity, menu hook, and locale seat.
  * @returns the menu row, or null once the menu service owns it.
@@ -104,7 +106,7 @@ export function SessionDeleteMenuItem({
       icon={<span className="dsh-cs-menu-delete-icon"><IconTrashOutlineRegular /></span>}
       onSelect={() => {
         setMenuOpen(false)
-        requestDeleteSession(sessionId)
+        void requestSessionDelete(sessionId)
       }}
     >
       <span className="dsh-cs-menu-delete-label">{t('action.delete')}</span>
@@ -141,7 +143,7 @@ export function SessionDeleteDialog({ t, onDeleted }: DeleteDialogProps): ReactE
   }, [request])
 
   const close = (): void => {
-    if (!busy) clearDeleteRequest()
+    if (!busy) clearConfirmedDelete()
   }
 
   const confirm = async (): Promise<void> => {
@@ -160,7 +162,7 @@ export function SessionDeleteDialog({ t, onDeleted }: DeleteDialogProps): ReactE
     if (payload.warnings !== undefined && payload.warnings.length > 0) {
       console.warn('[dsh-cool-session] delete cleanup warnings:', payload.warnings)
     }
-    clearDeleteRequest()
+    clearConfirmedDelete()
     onDeleted?.(request.sessionId)
   }
 

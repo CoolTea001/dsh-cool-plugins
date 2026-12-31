@@ -61,6 +61,9 @@ export type PluralBase =
   | 'sessions.activityJobs'
   | 'sessions.activitySchedules'
   | 'sessions.activityOther'
+  | 'delete.deleted'
+  | 'delete.purgeFailed'
+  | 'delete.restoreFailed'
 
 /** The copy of the menu row, the Settings page, the confirmations, and their refusals. */
 type UiKey =
@@ -118,6 +121,8 @@ type UiKey =
   | 'delete.description'
   | 'delete.pending'
   | 'delete.confirm'
+  | 'delete.undo'
+  | 'delete.undoSuffix'
   /** A Host half that has not reloaded the new delete route yet. */
   | 'error.host-stale'
   /**

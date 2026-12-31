@@ -74,6 +74,14 @@ export const de = {
   'delete.description': 'Dadurch werden diese Sitzung und alle ihre Subagenten-Sitzungen samt Protokollen von der Festplatte entfernt. Laufende Sitzungen werden beendet. Dies kann nicht rückgängig gemacht werden!',
   'delete.pending': 'Wird gestoppt und gelöscht…',
   'delete.confirm': 'Löschen',
+  'delete.undo': 'sie wiederherstellen',
+  'delete.deleted.one': 'Sitzung gelöscht. Sie können',
+  'delete.deleted.other': '{count} Sitzungen gelöscht. Sie können',
+  'delete.undoSuffix': '',
+  'delete.purgeFailed.one': '1 Sitzung konnte nicht gelöscht werden: {detail}',
+  'delete.purgeFailed.other': '{count} Sitzungen konnten nicht gelöscht werden: {detail}',
+  'delete.restoreFailed.one': '1 Sitzung konnte nicht wiederhergestellt werden: {detail}',
+  'delete.restoreFailed.other': '{count} Sitzungen konnten nicht wiederhergestellt werden: {detail}',
 
   'error.host-stale': 'Die Host-Hälfte läuft noch mit einem älteren Build; starte DSH neu und versuche es erneut.',
 

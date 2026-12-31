@@ -78,6 +78,14 @@ export const ru = {
   'delete.description': 'Это удалит с диска этот сеанс и все его сеансы субагентов вместе с журналами. Выполняющиеся сеансы будут прерваны. Отменить это невозможно!',
   'delete.pending': 'Остановка и удаление…',
   'delete.confirm': 'Удалить',
+  'delete.undo': 'отменить',
+  'delete.deleted.one': 'Сессия удалена, можно',
+  'delete.deleted.other': 'Удалено сессий: {count}, можно',
+  'delete.undoSuffix': 'это действие',
+  'delete.purgeFailed.one': 'Не удалось удалить 1 сессию: {detail}',
+  'delete.purgeFailed.other': 'Не удалось удалить сессии ({count}): {detail}',
+  'delete.restoreFailed.one': 'Не удалось восстановить 1 сессию: {detail}',
+  'delete.restoreFailed.other': 'Не удалось восстановить сессии ({count}): {detail}',
 
   'error.host-stale': 'Host-часть всё ещё работает на старой сборке; перезапустите DSH и повторите попытку.',
 

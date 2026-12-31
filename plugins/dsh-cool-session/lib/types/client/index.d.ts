@@ -1,16 +1,19 @@
 /**
  * Client entry for dsh-cool-session.
  *
- * Contributes one native Session-menu row, the frame-wide confirmation it
- * opens, and the Sessions section of the Settings panel. The row lives in
- * `sidebar.workspaces.session.menu.item`; the dialog lives in `shell.overlay`,
- * because the menu unmounts as soon as it closes and cannot own a dialog that
- * must outlive that click; the section lives in `settings.section`, which the
- * settings shell projects into its navigation.
+ * Contributes one native Session-menu row, the frame-wide delete surfaces, and
+ * the Sessions section of the Settings panel. The row lives in
+ * `sidebar.workspaces.session.menu.item`; the undo Toast and the fallback
+ * confirmation live in `shell.overlay`, because the menu unmounts as soon as it
+ * closes and cannot own state that must outlive that click; the section lives
+ * in `settings.section`, which the settings shell projects into its
+ * navigation.
  *
  * The section reads the shell's Session and Workspace stores directly and
  * archives through the Workspace controller, so only deletion — the operation
- * the client face does not expose — needs this package's own Host route.
+ * the client face does not expose — needs this package's own Host route. An
+ * idle Session is archived first and purged only after the undo window; the
+ * confirmation remains the fallback for a Session whose work is still running.
  */
 export declare const name = "dsh-cool-session/client";
 /**

@@ -1,22 +1,34 @@
 /**
  * Client entry for dsh-cool-session.
  *
- * Contributes one native Session-menu row, the frame-wide confirmation it
- * opens, and the Sessions section of the Settings panel. The row lives in
- * `sidebar.workspaces.session.menu.item`; the dialog lives in `shell.overlay`,
- * because the menu unmounts as soon as it closes and cannot own a dialog that
- * must outlive that click; the section lives in `settings.section`, which the
- * settings shell projects into its navigation.
+ * Contributes one native Session-menu row, the frame-wide delete surfaces, and
+ * the Sessions section of the Settings panel. The row lives in
+ * `sidebar.workspaces.session.menu.item`; the undo Toast and the fallback
+ * confirmation live in `shell.overlay`, because the menu unmounts as soon as it
+ * closes and cannot own state that must outlive that click; the section lives
+ * in `settings.section`, which the settings shell projects into its
+ * navigation.
  *
  * The section reads the shell's Session and Workspace stores directly and
  * archives through the Workspace controller, so only deletion — the operation
- * the client face does not expose — needs this package's own Host route.
+ * the client face does not expose — needs this package's own Host route. An
+ * idle Session is archived first and purged only after the undo window; the
+ * confirmation remains the fallback for a Session whose work is still running.
  */
 
 import { IconTrashOutlineRegular } from '@dsh-cool/ui'
-import { requestDeleteSession, retireLegacyDeleteRow, SessionDeleteDialog, SessionDeleteMenuItem } from './session-menu.js'
+import { requestConfirmedDelete, retireLegacyDeleteRow, SessionDeleteDialog, SessionDeleteMenuItem } from './session-menu.js'
 import { SessionsSection } from './settings-section.js'
-import { setSessionArchived } from './archive.js'
+import { toggleSessionArchived } from './archive.js'
+import { SessionDeleteToast } from './delete-toast.js'
+import {
+  configureDeleteFlow,
+  disposeDeleteFlow,
+  noteSessionRemoved,
+  requestSessionDelete,
+  type DeleteFlowTarget,
+} from './delete-flow.js'
+import { deleteSessions } from './api.js'
 import { SESSION_SECTION_ID, SessionNavIcon } from './nav-icon.js'
 import { DICTIONARIES, NS, type LocaleId, type Translate } from './locales.js'
 import { insertStyles } from './styles.js'
@@ -67,6 +79,7 @@ export function apply(ctx: any): void {
   // client store. Each lookup is optional: the row still deletes when a
   // composition does not mount that collaborator.
   const afterDelete = (sessionId: string): void => {
+    noteSessionRemoved(sessionId)
     const uiWorkspace: any = ctx.get('uiWorkspace')
     try {
       if (uiWorkspace?.mainReference?.sessionId === sessionId) uiWorkspace.clearMain?.()
@@ -79,11 +92,68 @@ export function apply(ctx: any): void {
   // services, so the section borrows them instead of adding routes. The service
   // is resolved per call: this plugin must not fail to load just because the
   // Workspace controller mounted later than it did.
-  const setArchived = (sessionId: string, archived: boolean, stopActivity: boolean) =>
-    setSessionArchived(ctx.get('workspaces'), sessionId, archived, stopActivity)
+  const setArchived = (sessionId: string, currentlyArchived: boolean, stopActivity: boolean) =>
+    toggleSessionArchived(ctx.get('workspaces'), sessionId, currentlyArchived, stopActivity)
   const refreshSessions = (): void => {
     try { void (ctx.get('sessions') as any)?.refresh?.() } catch { /* optional client store */ }
   }
+  const refreshLists = (): void => {
+    refreshSessions()
+    try { void (ctx.get('workspaces') as any)?.refresh?.() } catch { /* optional client store */ }
+  }
+
+  // Snapshot what an undo has to restore before archiving changes the archive
+  // set or drops the pin. An unknown row still degrades to its id.
+  const locateDeleteTarget = (sessionId: string): DeleteFlowTarget | undefined => {
+    try {
+      const workspaces: any = ctx.get('workspaces')
+      const workspaceState = workspaces?.list?.getSnapshot?.()
+      if (workspaceState === undefined) return undefined
+      return {
+        id: sessionId,
+        archived: Array.isArray(workspaceState.archivedSessionIds)
+          && workspaceState.archivedSessionIds.includes(sessionId),
+        pinned: Array.isArray(workspaceState.pinnedSessionIds)
+          && workspaceState.pinnedSessionIds.includes(sessionId),
+      }
+    } catch {
+      return undefined
+    }
+  }
+  const isArchivedSession = (sessionId: string): boolean => {
+    try {
+      const snapshot: any = (ctx.get('workspaces') as any)?.list?.getSnapshot?.()
+      return Array.isArray(snapshot?.archivedSessionIds) && snapshot.archivedSessionIds.includes(sessionId)
+    } catch {
+      return false
+    }
+  }
+  const unarchiveSession = async (sessionId: string): Promise<void> => {
+    const result = await toggleSessionArchived(ctx.get('workspaces'), sessionId, true, false)
+    if (!result.ok) {
+      throw new Error(result.message ?? (result.failure === undefined ? 'unarchive failed' : result.failure.code))
+    }
+  }
+  const pinSession = async (sessionId: string): Promise<void> => {
+    const workspaces: any = ctx.get('workspaces')
+    if (typeof workspaces?.pinSession !== 'function') throw new Error('pin unavailable')
+    await workspaces.pinSession(sessionId)
+  }
+
+  ctx.effect(() => {
+    configureDeleteFlow({
+      locate: locateDeleteTarget,
+      archive: sessionId => toggleSessionArchived(ctx.get('workspaces'), sessionId, false, false),
+      unarchive: unarchiveSession,
+      pin: pinSession,
+      deleteMany: sessionIds => deleteSessions(sessionIds),
+      isArchived: isArchivedSession,
+      onPurged: afterDelete,
+      onRestored: refreshLists,
+      onNeedsConfirm: (sessionId) => { requestConfirmedDelete(sessionId) },
+    })
+    return () => { disposeDeleteFlow() }
+  }, 'dsh-cool-session: undoable delete flow')
 
   // The Settings panel is a projection of this list slot. The section is
   // ordered between Models (10) and Built-in plugins (15); its label is a thunk
@@ -155,7 +225,7 @@ export function apply(ctx: any): void {
         afterContent: true,
         separatorBefore: true,
         danger: true,
-        run: () => requestDeleteSession(sessionId),
+        run: () => { void requestSessionDelete(sessionId) },
       }],
     }), 'dsh-cool-session: session menu action')
   }).dispose, 'dsh-cool-session: session menu service')
@@ -167,4 +237,11 @@ export function apply(ctx: any): void {
       locale: NS,
       inject: () => ({ onDeleted: afterDelete }),
     }, SessionDeleteDialog))
+
+  slots.inject('shell.overlay', () =>
+    slots.register({
+      name: 'shell.overlay',
+      id: 'dsh-cool-session.delete-toast',
+      locale: NS,
+    }, SessionDeleteToast))
 }

@@ -74,6 +74,14 @@ export const es = {
   'delete.description': 'Esto elimina del disco esta sesión y todas sus sesiones de subagente, incluidos sus registros. Las sesiones en ejecución se terminarán. ¡Esta acción no se puede deshacer!',
   'delete.pending': 'Deteniendo y eliminando…',
   'delete.confirm': 'Eliminar',
+  'delete.undo': 'deshacer',
+  'delete.deleted.one': 'Sesión eliminada, puedes',
+  'delete.deleted.other': 'Se eliminaron {count} sesiones, puedes',
+  'delete.undoSuffix': 'esta acción',
+  'delete.purgeFailed.one': 'No se pudo eliminar 1 sesión: {detail}',
+  'delete.purgeFailed.other': 'No se pudieron eliminar {count} sesiones: {detail}',
+  'delete.restoreFailed.one': 'No se pudo restaurar 1 sesión: {detail}',
+  'delete.restoreFailed.other': 'No se pudieron restaurar {count} sesiones: {detail}',
 
   'error.host-stale': 'La mitad Host sigue ejecutando una compilación anterior; reinicia DSH y vuelve a intentarlo.',
 

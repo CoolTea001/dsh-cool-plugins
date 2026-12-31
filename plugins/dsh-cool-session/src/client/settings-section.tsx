@@ -9,7 +9,8 @@
  * directly means this page shares the sidebar's rows and running states instead
  * of maintaining a second, drifting catalog; deletion is the one operation the
  * client face does not expose, so it still crosses this package's own Host
- * route.
+ * route. A single-row delete goes through the shared archive-first flow in
+ * `delete-flow.ts`; the local confirmation remains for a selected batch.
  *
  * Search is deliberately title-only: the row's title is the display title the
  * shell computes (durable title, then project directory name, then id), so the
@@ -22,6 +23,7 @@ import {
   Button, Input, Menu, Modal, type MenuEntry,
 } from '@dsh-cool/ui'
 import { deleteSessions } from './api.js'
+import { requestSessionDelete, useDeleteFlow } from './delete-flow.js'
 import { failureText, reasonOf } from './reason.js'
 import type { ArchiveActivity, ArchiveResult } from './archive.js'
 import { countKey, type MessageKey, type Translate } from './locales.js'
@@ -277,13 +279,19 @@ export function SessionsSection({
 }: SessionsSectionProps): ReactElement {
   const sessionState = useSessions((state: any) => state) as SessionListStateLike
   const workspaceState = useWorkspaces((state: any) => state) as WorkspaceStateLike
+  const deleteFlow = useDeleteFlow()
   // A successful deletion hides its rows immediately; the catalog refresh that
   // follows may take a moment, and a row whose artifact is already gone must
   // not stay clickable in between.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set())
+  const hidden = useMemo(() => new Set([
+    ...deleteFlow.pending.map(item => item.id),
+    ...deleteFlow.purging,
+    ...deleteFlow.removed,
+  ]), [deleteFlow.pending, deleteFlow.purging, deleteFlow.removed])
   const rows = useMemo(
-    () => buildRows(sessionState, workspaceState).filter(row => !removed.has(row.id)),
-    [sessionState, workspaceState, removed],
+    () => buildRows(sessionState, workspaceState).filter(row => !removed.has(row.id) && !hidden.has(row.id)),
+    [sessionState, workspaceState, removed, hidden],
   )
 
   const [query, setQuery] = useState('')
@@ -768,8 +776,8 @@ export function SessionsSection({
                   <button
                     type="button"
                     className="dsh-cs-link dsh-cs-danger"
-                    disabled={deleting || busyId === row.id || bulkArchiving}
-                    onClick={() => { openDelete([row.id]) }}
+                    disabled={deleting || busyId === row.id || bulkArchiving || deleteFlow.working.includes(row.id)}
+                    onClick={() => { void requestSessionDelete(row.id) }}
                   >
                     {t('sessions.delete')}
                   </button>

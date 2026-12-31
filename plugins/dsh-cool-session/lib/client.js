@@ -351,6 +351,260 @@ window.__ModuleLoader__.load({
 				results
 			};
 		}
+		// src/client/delete-flow.ts
+		/**
+		* The archive-then-purge deletion flow shared by the Session menu and the
+		* Settings list.
+		*
+		* DSH's hard delete has no restore path, but archive is a durable reversible
+		* state. A delete therefore archives first, keeps the queued Session hidden for
+		* an undo window, and only asks the Host to remove artifacts once the window
+		* closes. Undo unarchives (and re-pins) the queued Sessions; a Session the user
+		* restored during the window is left alone at purge time.
+		*
+		* The queue lives outside React because the menu unmounts on click and the
+		* Settings panel can close while a timer is still running.
+		*/
+		/**
+		* Full-opacity hold of the undo Toast; a new delete restarts it. Matches the
+		* Workspace's own archive notice so the two feedbacks stay on screen equally long.
+		*/
+		const UNDO_TOAST_HOLD_MS = 6e3;
+		/**
+		* The shell Toast fades for 1000ms after its hold; the undo window closes once
+		* the message has fully disappeared and the queued Sessions are purged.
+		*/
+		const UNDO_WINDOW_MS = 7e3;
+		const EMPTY = {
+			pending: [],
+			purging: [],
+			working: [],
+			removed: [],
+			notice: null
+		};
+		let adapters = null;
+		let state = EMPTY;
+		let timer = null;
+		let noticeSeq = 0;
+		/** Invalidates archive requests that were in flight when the user pressed Undo. */
+		let epoch = 0;
+		const listeners = /* @__PURE__ */ new Set();
+		function emit() {
+			for (const listener of [...listeners]) listener();
+		}
+		function setState(patch) {
+			state = {
+				...state,
+				...patch
+			};
+			emit();
+		}
+		function isQueued(sessionId) {
+			return state.pending.some((item) => item.id === sessionId) || state.purging.includes(sessionId);
+		}
+		function clearTimer() {
+			if (timer === null) return;
+			clearTimeout(timer);
+			timer = null;
+		}
+		function armTimer() {
+			clearTimer();
+			timer = setTimeout(() => {
+				timer = null;
+				purgePending();
+			}, UNDO_WINDOW_MS);
+		}
+		function showNotice(notice) {
+			noticeSeq += 1;
+			setState({ notice: {
+				...notice,
+				id: noticeSeq
+			} });
+		}
+		/** One Session's restore attempt; a failure returns its diagnostic text. */
+		async function restoreTarget(io, target) {
+			try {
+				if (!target.archived) await io.unarchive(target.id);
+				if (target.pinned) await io.pin(target.id);
+				return;
+			} catch (error) {
+				return error instanceof Error ? error.message : String(error);
+			}
+		}
+		/**
+		* Subscribe the flow to the client's services.
+		*
+		* @param next - service adapters resolved from the client context.
+		*/
+		function configureDeleteFlow(next) {
+			adapters = next;
+		}
+		/** Drop the timer and state when the plugin is disposed. */
+		function disposeDeleteFlow() {
+			clearTimer();
+			adapters = null;
+			state = EMPTY;
+			emit();
+		}
+		/** The current snapshot, for `useSyncExternalStore`. */
+		function deleteFlowSnapshot() {
+			return state;
+		}
+		/** Subscribe to flow changes. */
+		function subscribeDeleteFlow(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		}
+		/** React binding for the flow's state. */
+		function useDeleteFlow() {
+			return (0, react.useSyncExternalStore)(subscribeDeleteFlow, deleteFlowSnapshot, deleteFlowSnapshot);
+		}
+		/**
+		* Mark a Session removed outside this flow (batch delete or the fallback
+		* confirmation) so the Settings list hides it before the catalog refresh lands.
+		*
+		* @param sessionId - the Session whose artifacts were removed.
+		*/
+		function noteSessionRemoved(sessionId) {
+			if (state.removed.includes(sessionId)) return;
+			setState({ removed: [...state.removed, sessionId] });
+		}
+		/**
+		* Request an undoable delete: archive first, then queue the Session for the
+		* deferred purge. A Session with running work falls back to the confirmation
+		* dialog, where stopping that work is an explicit choice.
+		*
+		* @param sessionId - the Session to delete.
+		*/
+		async function requestSessionDelete(sessionId) {
+			const io = adapters;
+			if (io === null) return;
+			if (state.working.includes(sessionId) || isQueued(sessionId)) return;
+			const target = io.locate(sessionId) ?? {
+				id: sessionId,
+				archived: false,
+				pinned: false
+			};
+			const startEpoch = epoch;
+			setState({ working: [...state.working, sessionId] });
+			let result;
+			try {
+				result = await io.archive(sessionId);
+			} catch (error) {
+				result = {
+					ok: false,
+					message: error instanceof Error ? error.message : String(error)
+				};
+			}
+			setState({ working: state.working.filter((id) => id !== sessionId) });
+			if (result.ok !== true) {
+				io.onNeedsConfirm(sessionId);
+				return;
+			}
+			if (epoch !== startEpoch) {
+				const error = await restoreTarget(io, target);
+				if (error !== void 0) {
+					showNotice({
+						kind: "undo-failed",
+						count: 1,
+						error
+					});
+					io.onRestored();
+				}
+				return;
+			}
+			if (isQueued(sessionId)) return;
+			setState({ pending: [...state.pending, target] });
+			armTimer();
+		}
+		/** Cancel the pending purge and restore every queued Session to its prior state. */
+		async function undoPendingDeletes() {
+			const io = adapters;
+			if (io === null || state.pending.length === 0) return;
+			clearTimer();
+			epoch += 1;
+			const items = state.pending;
+			setState({ pending: [] });
+			let failed = 0;
+			let firstError;
+			for (const item of items) {
+				const error = await restoreTarget(io, item);
+				if (error === void 0) continue;
+				failed += 1;
+				firstError ??= error;
+			}
+			io.onRestored();
+			if (failed > 0) showNotice({
+				kind: "undo-failed",
+				count: failed,
+				...firstError === void 0 ? {} : { error: firstError }
+			});
+		}
+		/** Dismiss one failure notice if it is still the visible one. */
+		function dismissDeleteNotice(id) {
+			if (state.notice?.id === id) setState({ notice: null });
+		}
+		/** Purge every queued Session still archived when the undo window closes. */
+		async function purgePending() {
+			const io = adapters;
+			if (io === null) return;
+			if (state.purging.length > 0) {
+				if (state.pending.length > 0) armTimer();
+				return;
+			}
+			if (state.pending.length === 0) return;
+			const targets = state.pending.filter((item) => io.isArchived(item.id));
+			setState({ pending: [] });
+			if (targets.length === 0) {
+				io.onRestored();
+				return;
+			}
+			const ids = targets.map((target) => target.id);
+			setState({ purging: ids });
+			let payload;
+			try {
+				payload = await io.deleteMany(ids);
+			} catch (error) {
+				payload = {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error)
+				};
+			}
+			const results = payload.results ?? [];
+			const removed = [];
+			const failures = [];
+			for (const id of ids) {
+				const result = results.find((entry) => entry.sessionId === id);
+				if (result?.ok === true) {
+					removed.push(id);
+					io.onPurged(id);
+					continue;
+				}
+				const error = result?.error ?? payload.error;
+				failures.push({
+					...result?.failure === void 0 ? {} : { failure: result.failure },
+					...error === void 0 ? {} : { error }
+				});
+			}
+			const merged = [...state.removed];
+			for (const id of removed) if (!merged.includes(id)) merged.push(id);
+			setState({
+				purging: [],
+				removed: merged
+			});
+			io.onRestored();
+			if (failures.length > 0) {
+				const first = failures[0];
+				showNotice({
+					kind: "purge-failed",
+					count: failures.length,
+					...first?.failure === void 0 ? {} : { failure: first.failure },
+					...first?.error === void 0 ? {} : { error: first.error }
+				});
+			}
+		}
 		// src/client/reason.ts
 		/**
 		* The activity families a dictionary names, keyed by the Host's kind.
@@ -414,19 +668,20 @@ window.__ModuleLoader__.load({
 		}
 		// src/client/session-menu.tsx
 		/**
-		* The native Session menu's delete row and its confirmation overlay.
+		* The native Session menu's delete row and its fallback confirmation overlay.
 		*
 		* The row is contributed to `sidebar.workspaces.session.menu.item` by builds
 		* that have no `contextMenus` service; the client entry registers a plain-data
 		* action instead wherever that service exists, because the shipped Archive row
 		* is a footer action and only a footer action can follow it. Menus unmount as
 		* soon as they close, so either row only records a request; the frame-wide
-		* `shell.overlay` entry owns the dialog's state and the Host call. That split is
-		* also what lets the dialog survive the menu's portal disappearing on click.
+		* `shell.overlay` entry owns the dialog's state and the Host call.
 		*
-		* Deletion is permanent, so the confirmation is the only path: it asks before
-		* the Host stops running work and removes the artifacts, and disables itself
-		* while that happens.
+		* An idle Session goes through the undoable archive-first flow in
+		* `delete-flow.ts`. This confirmation is the fallback for a Session whose
+		* archive was refused (running work, or an archive service unavailable): the
+		* Host stops that work and removes the artifacts, and the dialog disables
+		* itself while that happens.
 		*/
 		let pendingDelete = null;
 		const deleteListeners = /* @__PURE__ */ new Set();
@@ -447,12 +702,12 @@ window.__ModuleLoader__.load({
 		*
 		* @param sessionId - the Session the menu row belongs to.
 		*/
-		function requestDeleteSession(sessionId) {
+		function requestConfirmedDelete(sessionId) {
 			pendingDelete = { sessionId };
 			emitDelete();
 		}
 		/** Dismiss the confirmation without deleting. */
-		function clearDeleteRequest() {
+		function clearConfirmedDelete() {
 			if (pendingDelete === null) return;
 			pendingDelete = null;
 			emitDelete();
@@ -472,7 +727,7 @@ window.__ModuleLoader__.load({
 		/**
 		* The legacy delete row for builds without `contextMenus`, placed after Copy
 		* Session ID and separated from the shipped group. Selecting it closes the menu
-		* and raises the confirmation overlay.
+		* and starts the undoable delete flow.
 		*
 		* @param props - the row identity, menu hook, and locale seat.
 		* @returns the menu row, or null once the menu service owns it.
@@ -488,7 +743,7 @@ window.__ModuleLoader__.load({
 				}),
 				onSelect: () => {
 					setMenuOpen(false);
-					requestDeleteSession(sessionId);
+					requestSessionDelete(sessionId);
 				},
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 					className: "dsh-cs-menu-delete-label",
@@ -514,7 +769,7 @@ window.__ModuleLoader__.load({
 				setError(void 0);
 			}, [request]);
 			const close = () => {
-				if (!busy) clearDeleteRequest();
+				if (!busy) clearConfirmedDelete();
 			};
 			const confirm = async () => {
 				if (busy || request === null) return;
@@ -528,7 +783,7 @@ window.__ModuleLoader__.load({
 					return;
 				}
 				if (payload.warnings !== void 0 && payload.warnings.length > 0) console.warn("[dsh-cool-session] delete cleanup warnings:", payload.warnings);
-				clearDeleteRequest();
+				clearConfirmedDelete();
 				onDeleted?.(request.sessionId);
 			};
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
@@ -621,6 +876,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "从磁盘移除此会话及其所有子会话的日志，正在运行的会话将被终止。此操作不可撤销！",
 			"delete.pending": "正在停止并删除…",
 			"delete.confirm": "删除",
+			"delete.undo": "撤销",
+			"delete.deleted.one": "会话已删除，可",
+			"delete.deleted.other": "已删除 {count} 个会话，可",
+			"delete.undoSuffix": "该操作",
+			"delete.purgeFailed.one": "1 个会话未能删除：{detail}",
+			"delete.purgeFailed.other": "{count} 个会话未能删除：{detail}",
+			"delete.restoreFailed.one": "1 个会话未能恢复：{detail}",
+			"delete.restoreFailed.other": "{count} 个会话未能恢复：{detail}",
 			"error.host-stale": "Host 端仍在运行旧版本，请重启 DSH 后重试。",
 			"error.missing-session": "未指定会话",
 			"error.unknown-session": "该会话已不存在",
@@ -700,6 +963,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "This removes this session and all of its subagent sessions from disk, including their logs. Running sessions will be terminated. This cannot be undone!",
 			"delete.pending": "Stopping and deleting…",
 			"delete.confirm": "Delete",
+			"delete.undo": "undo",
+			"delete.deleted.one": "Session deleted, you can",
+			"delete.deleted.other": "{count} sessions deleted, you can",
+			"delete.undoSuffix": "this action",
+			"delete.purgeFailed.one": "1 session could not be deleted: {detail}",
+			"delete.purgeFailed.other": "{count} sessions could not be deleted: {detail}",
+			"delete.restoreFailed.one": "1 session could not be restored: {detail}",
+			"delete.restoreFailed.other": "{count} sessions could not be restored: {detail}",
 			"error.host-stale": "The Host half is still running an older build; restart DSH and try again.",
 			"error.missing-session": "No session was named",
 			"error.unknown-session": "That session no longer exists",
@@ -779,6 +1050,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "このセッションとそのすべてのサブエージェントセッションを、ログを含めてディスクから削除します。実行中のセッションは終了されます。この操作は元に戻せません！",
 			"delete.pending": "停止して削除中…",
 			"delete.confirm": "削除",
+			"delete.undo": "元に戻す",
+			"delete.deleted.one": "セッションを削除しました。この操作を",
+			"delete.deleted.other": "{count} 件のセッションを削除しました。この操作を",
+			"delete.undoSuffix": "ことができます",
+			"delete.purgeFailed.one": "1 件のセッションを削除できませんでした：{detail}",
+			"delete.purgeFailed.other": "{count} 件のセッションを削除できませんでした：{detail}",
+			"delete.restoreFailed.one": "1 件のセッションを復元できませんでした：{detail}",
+			"delete.restoreFailed.other": "{count} 件のセッションを復元できませんでした：{detail}",
 			"error.host-stale": "Host 側が古いビルドのままです。DSH を再起動してから再試行してください。",
 			"error.missing-session": "セッションが指定されていません",
 			"error.unknown-session": "そのセッションは既に存在しません",
@@ -858,6 +1137,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "Esto elimina del disco esta sesión y todas sus sesiones de subagente, incluidos sus registros. Las sesiones en ejecución se terminarán. ¡Esta acción no se puede deshacer!",
 			"delete.pending": "Deteniendo y eliminando…",
 			"delete.confirm": "Eliminar",
+			"delete.undo": "deshacer",
+			"delete.deleted.one": "Sesión eliminada, puedes",
+			"delete.deleted.other": "Se eliminaron {count} sesiones, puedes",
+			"delete.undoSuffix": "esta acción",
+			"delete.purgeFailed.one": "No se pudo eliminar 1 sesión: {detail}",
+			"delete.purgeFailed.other": "No se pudieron eliminar {count} sesiones: {detail}",
+			"delete.restoreFailed.one": "No se pudo restaurar 1 sesión: {detail}",
+			"delete.restoreFailed.other": "No se pudieron restaurar {count} sesiones: {detail}",
 			"error.host-stale": "La mitad Host sigue ejecutando una compilación anterior; reinicia DSH y vuelve a intentarlo.",
 			"error.missing-session": "No se indicó ninguna sesión",
 			"error.unknown-session": "Esa sesión ya no existe",
@@ -937,6 +1224,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "Cela supprime du disque cette séance et toutes ses séances de sous-agent, journaux compris. Les séances en cours seront interrompues. Cette action est irréversible !",
 			"delete.pending": "Arrêt et suppression…",
 			"delete.confirm": "Supprimer",
+			"delete.undo": "annuler",
+			"delete.deleted.one": "Session supprimée, vous pouvez",
+			"delete.deleted.other": "{count} sessions supprimées, vous pouvez",
+			"delete.undoSuffix": "cette action",
+			"delete.purgeFailed.one": "Impossible de supprimer 1 session : {detail}",
+			"delete.purgeFailed.other": "Impossible de supprimer {count} sessions : {detail}",
+			"delete.restoreFailed.one": "Impossible de restaurer 1 session : {detail}",
+			"delete.restoreFailed.other": "Impossible de restaurer {count} sessions : {detail}",
 			"error.host-stale": "La moitié Host exécute encore une compilation plus ancienne ; redémarrez DSH et réessayez.",
 			"error.missing-session": "Aucune séance n’a été indiquée",
 			"error.unknown-session": "Cette séance n’existe plus",
@@ -1016,6 +1311,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "Dadurch werden diese Sitzung und alle ihre Subagenten-Sitzungen samt Protokollen von der Festplatte entfernt. Laufende Sitzungen werden beendet. Dies kann nicht rückgängig gemacht werden!",
 			"delete.pending": "Wird gestoppt und gelöscht…",
 			"delete.confirm": "Löschen",
+			"delete.undo": "sie wiederherstellen",
+			"delete.deleted.one": "Sitzung gelöscht. Sie können",
+			"delete.deleted.other": "{count} Sitzungen gelöscht. Sie können",
+			"delete.undoSuffix": "",
+			"delete.purgeFailed.one": "1 Sitzung konnte nicht gelöscht werden: {detail}",
+			"delete.purgeFailed.other": "{count} Sitzungen konnten nicht gelöscht werden: {detail}",
+			"delete.restoreFailed.one": "1 Sitzung konnte nicht wiederhergestellt werden: {detail}",
+			"delete.restoreFailed.other": "{count} Sitzungen konnten nicht wiederhergestellt werden: {detail}",
 			"error.host-stale": "Die Host-Hälfte läuft noch mit einem älteren Build; starte DSH neu und versuche es erneut.",
 			"error.missing-session": "Es wurde keine Sitzung benannt",
 			"error.unknown-session": "Diese Sitzung existiert nicht mehr",
@@ -1095,6 +1398,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "Это удалит с диска этот сеанс и все его сеансы субагентов вместе с журналами. Выполняющиеся сеансы будут прерваны. Отменить это невозможно!",
 			"delete.pending": "Остановка и удаление…",
 			"delete.confirm": "Удалить",
+			"delete.undo": "отменить",
+			"delete.deleted.one": "Сессия удалена, можно",
+			"delete.deleted.other": "Удалено сессий: {count}, можно",
+			"delete.undoSuffix": "это действие",
+			"delete.purgeFailed.one": "Не удалось удалить 1 сессию: {detail}",
+			"delete.purgeFailed.other": "Не удалось удалить сессии ({count}): {detail}",
+			"delete.restoreFailed.one": "Не удалось восстановить 1 сессию: {detail}",
+			"delete.restoreFailed.other": "Не удалось восстановить сессии ({count}): {detail}",
 			"error.host-stale": "Host-часть всё ещё работает на старой сборке; перезапустите DSH и повторите попытку.",
 			"error.missing-session": "Сеанс не указан",
 			"error.unknown-session": "Такого сеанса больше нет",
@@ -1174,6 +1485,14 @@ window.__ModuleLoader__.load({
 			"delete.description": "Isso remove do disco esta sessão e todas as suas sessões de subagente, incluindo seus registros. As sessões em execução serão encerradas. Esta ação não pode ser desfeita!",
 			"delete.pending": "Parando e excluindo…",
 			"delete.confirm": "Excluir",
+			"delete.undo": "desfazer",
+			"delete.deleted.one": "Sessão excluída, você pode",
+			"delete.deleted.other": "{count} sessões excluídas, você pode",
+			"delete.undoSuffix": "esta ação",
+			"delete.purgeFailed.one": "Não foi possível excluir 1 sessão: {detail}",
+			"delete.purgeFailed.other": "Não foi possível excluir {count} sessões: {detail}",
+			"delete.restoreFailed.one": "Não foi possível restaurar 1 sessão: {detail}",
+			"delete.restoreFailed.other": "Não foi possível restaurar {count} sessões: {detail}",
 			"error.host-stale": "A metade Host ainda está executando uma compilação mais antiga; reinicie o DSH e tente novamente.",
 			"error.missing-session": "Nenhuma sessão foi indicada",
 			"error.unknown-session": "Essa sessão não existe mais",
@@ -1227,7 +1546,8 @@ window.__ModuleLoader__.load({
 		* directly means this page shares the sidebar's rows and running states instead
 		* of maintaining a second, drifting catalog; deletion is the one operation the
 		* client face does not expose, so it still crosses this package's own Host
-		* route.
+		* route. A single-row delete goes through the shared archive-first flow in
+		* `delete-flow.ts`; the local confirmation remains for a selected batch.
 		*
 		* Search is deliberately title-only: the row's title is the display title the
 		* shell computes (durable title, then project directory name, then id), so the
@@ -1379,11 +1699,22 @@ window.__ModuleLoader__.load({
 		function SessionsSection({ t, useSessions, useWorkspaces, setArchived, refresh, onDeleted }) {
 			const sessionState = useSessions((state) => state);
 			const workspaceState = useWorkspaces((state) => state);
+			const deleteFlow = useDeleteFlow();
 			const [removed, setRemoved] = (0, react.useState)(() => /* @__PURE__ */ new Set());
-			const rows = (0, react.useMemo)(() => buildRows(sessionState, workspaceState).filter((row) => !removed.has(row.id)), [
+			const hidden = (0, react.useMemo)(() => /* @__PURE__ */ new Set([
+				...deleteFlow.pending.map((item) => item.id),
+				...deleteFlow.purging,
+				...deleteFlow.removed
+			]), [
+				deleteFlow.pending,
+				deleteFlow.purging,
+				deleteFlow.removed
+			]);
+			const rows = (0, react.useMemo)(() => buildRows(sessionState, workspaceState).filter((row) => !removed.has(row.id) && !hidden.has(row.id)), [
 				sessionState,
 				workspaceState,
-				removed
+				removed,
+				hidden
 			]);
 			const [query, setQuery] = (0, react.useState)("");
 			const [workspaceFilter, setWorkspaceFilter] = (0, react.useState)("all");
@@ -1897,9 +2228,9 @@ window.__ModuleLoader__.load({
 												}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 													type: "button",
 													className: "dsh-cs-link dsh-cs-danger",
-													disabled: deleting || busyId === row.id || bulkArchiving,
+													disabled: deleting || busyId === row.id || bulkArchiving || deleteFlow.working.includes(row.id),
 													onClick: () => {
-														openDelete([row.id]);
+														requestSessionDelete(row.id);
 													},
 													children: t("sessions.delete")
 												})]
@@ -1994,21 +2325,21 @@ window.__ModuleLoader__.load({
 			return activity;
 		}
 		/**
-		* Archive or restore one Session.
+		* Move one Session between the archive and the active set.
 		*
 		* @param workspaces - the client Workspace service, when the composition mounts one.
 		* @param sessionId - the Session to move between the two sets.
-		* @param archived - which set it should end in.
+		* @param currentlyArchived - whether the Session is archived now.
 		* @param stopActivity - ask the Host to stop running work instead of refusing.
 		* @returns the outcome the panel renders.
 		*/
-		async function setSessionArchived(workspaces, sessionId, archived, stopActivity) {
+		async function toggleSessionArchived(workspaces, sessionId, currentlyArchived, stopActivity) {
 			if (workspaces === void 0 || workspaces === null || typeof workspaces.archiveSession !== "function" || typeof workspaces.unarchiveSession !== "function") return {
 				ok: false,
 				unavailable: true
 			};
 			try {
-				if (archived) await workspaces.unarchiveSession(sessionId);
+				if (currentlyArchived) await workspaces.unarchiveSession(sessionId);
 				else await workspaces.archiveSession(sessionId, stopActivity ? { stopActivity: true } : void 0);
 				return { ok: true };
 			} catch (error) {
@@ -2034,6 +2365,80 @@ window.__ModuleLoader__.load({
 					message: error instanceof Error ? error.message : String(error)
 				};
 			}
+		}
+		// src/client/delete-toast.tsx
+		/**
+		* The shell Toast presentation of the archive-then-purge deletion flow: the
+		* undo message while a purge is pending, and the failure notice when an undo
+		* or purge request fails.
+		*
+		* It lives in `shell.overlay` so the Toast and its timer survive the Settings
+		* panel closing and the Session menu unmounting. Each new delete remounts the
+		* Toast through its key, which restarts the hold the purge timer mirrors.
+		*/
+		/**
+		* The shell Toast renders its `text` as React children even though the prop is
+		* typed as a string. The inline undo button and its trailing words need that
+		* slot because `actions` only appends a button at the end of the sentence.
+		*/
+		function toastText(node) {
+			return node;
+		}
+		/**
+		* Render the undo Toast or the failure notice, whichever is current.
+		*
+		* @param props - the locale seat.
+		* @returns the Toast, or null while there is nothing to report.
+		*/
+		function SessionDeleteToast({ t }) {
+			const flow = useDeleteFlow();
+			const notice = flow.notice;
+			(0, react.useEffect)(() => {
+				if (notice === null) return;
+				const timer = setTimeout(() => {
+					dismissDeleteNotice(notice.id);
+				}, 8e3);
+				return () => {
+					clearTimeout(timer);
+				};
+			}, [notice]);
+			if (flow.pending.length > 0) {
+				const count = flow.pending.length;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Toast, {
+					text: toastText(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+						t(countKey("delete.deleted", count), { count }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "dsh-cs-toast-action",
+							onClick: () => {
+								undoPendingDeletes();
+							},
+							children: t("delete.undo")
+						}),
+						t("delete.undoSuffix")
+					] })),
+					tone: "success",
+					holdMs: UNDO_TOAST_HOLD_MS,
+					onDone: () => {}
+				}, flow.pending.map((item) => item.id).join("|"));
+			}
+			if (notice === null) return null;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Toast, {
+				text: notice.kind === "purge-failed" ? t(countKey("delete.purgeFailed", notice.count), {
+					count: notice.count,
+					detail: reasonOf(t, {
+						failure: notice.failure,
+						error: notice.error
+					}, "error.delete-failed")
+				}) : t(countKey("delete.restoreFailed", notice.count), {
+					count: notice.count,
+					detail: notice.error ?? t("sessions.actionFailed")
+				}),
+				holdMs: 6e3,
+				onDone: () => {
+					dismissDeleteNotice(notice.id);
+				}
+			}, `notice-${notice.id}`);
 		}
 		// src/client/nav-icon.ts
 		/**
@@ -2062,7 +2467,7 @@ window.__ModuleLoader__.load({
 		}
 		// src/client/styles.ts
 		/**
-		* Package-owned stylesheet for the plugin's three surfaces.
+		* Package-owned stylesheet for the plugin's surfaces.
 		*
 		* The native Session menu row and both confirmations are drawn by DSH's own
 		* primitives, so this sheet only adds the danger tint on the legacy menu row and
@@ -2079,6 +2484,9 @@ window.__ModuleLoader__.load({
 			".dsh-cs-menu-delete-label{color:var(--dsw-alias-state-error-primary)}",
 			".dsh-cs-delete-action:not(:disabled){color:var(--dsw-alias-state-error-primary)}",
 			".dsh-cs-delete-error{padding:8px 9px;border:.5px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);border-radius:var(--dsw-radius-sm,6px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.55;white-space:pre-wrap}",
+			".dsh-cs-toast-action{border:0;margin:0 3px;padding:0;background:transparent;color:var(--dsw-alias-toast-action);font:inherit;cursor:pointer;pointer-events:auto}",
+			".dsh-cs-toast-action:hover{opacity:.8}",
+			".dsh-cs-toast-action:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-alias-toast-action);outline-offset:2px;border-radius:var(--dsw-radius-sm)}",
 			".dsh-cs-settings{display:flex;flex-direction:column;box-sizing:border-box;height:100%;min-height:0;gap:12px;max-width:760px;color:var(--dsw-alias-label-primary)}",
 			".dsh-cs-settings-heading{margin:0;font-size:18px;font-weight:600;line-height:26px}",
 			".dsh-cs-settings-description{margin:2px 0 0;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:20px}",
@@ -2147,16 +2555,19 @@ window.__ModuleLoader__.load({
 		/**
 		* Client entry for dsh-cool-session.
 		*
-		* Contributes one native Session-menu row, the frame-wide confirmation it
-		* opens, and the Sessions section of the Settings panel. The row lives in
-		* `sidebar.workspaces.session.menu.item`; the dialog lives in `shell.overlay`,
-		* because the menu unmounts as soon as it closes and cannot own a dialog that
-		* must outlive that click; the section lives in `settings.section`, which the
-		* settings shell projects into its navigation.
+		* Contributes one native Session-menu row, the frame-wide delete surfaces, and
+		* the Sessions section of the Settings panel. The row lives in
+		* `sidebar.workspaces.session.menu.item`; the undo Toast and the fallback
+		* confirmation live in `shell.overlay`, because the menu unmounts as soon as it
+		* closes and cannot own state that must outlive that click; the section lives
+		* in `settings.section`, which the settings shell projects into its
+		* navigation.
 		*
 		* The section reads the shell's Session and Workspace stores directly and
 		* archives through the Workspace controller, so only deletion — the operation
-		* the client face does not expose — needs this package's own Host route.
+		* the client face does not expose — needs this package's own Host route. An
+		* idle Session is archived first and purged only after the undo window; the
+		* confirmation remains the fallback for a Session whose work is still running.
 		*/
 		const name = "dsh-cool-session/client";
 		/**
@@ -2178,6 +2589,7 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => locale.register(NS, DICTIONARIES), "dsh-cool-session: dictionaries");
 			const t = locale.bind(NS);
 			const afterDelete = (sessionId) => {
+				noteSessionRemoved(sessionId);
 				const uiWorkspace = ctx.get("uiWorkspace");
 				try {
 					if (uiWorkspace?.mainReference?.sessionId === sessionId) uiWorkspace.clearMain?.();
@@ -2189,12 +2601,66 @@ window.__ModuleLoader__.load({
 					ctx.get("workspaces")?.refresh?.();
 				} catch {}
 			};
-			const setArchived = (sessionId, archived, stopActivity) => setSessionArchived(ctx.get("workspaces"), sessionId, archived, stopActivity);
+			const setArchived = (sessionId, currentlyArchived, stopActivity) => toggleSessionArchived(ctx.get("workspaces"), sessionId, currentlyArchived, stopActivity);
 			const refreshSessions = () => {
 				try {
 					ctx.get("sessions")?.refresh?.();
 				} catch {}
 			};
+			const refreshLists = () => {
+				refreshSessions();
+				try {
+					ctx.get("workspaces")?.refresh?.();
+				} catch {}
+			};
+			const locateDeleteTarget = (sessionId) => {
+				try {
+					const workspaceState = ctx.get("workspaces")?.list?.getSnapshot?.();
+					if (workspaceState === void 0) return void 0;
+					return {
+						id: sessionId,
+						archived: Array.isArray(workspaceState.archivedSessionIds) && workspaceState.archivedSessionIds.includes(sessionId),
+						pinned: Array.isArray(workspaceState.pinnedSessionIds) && workspaceState.pinnedSessionIds.includes(sessionId)
+					};
+				} catch {
+					return;
+				}
+			};
+			const isArchivedSession = (sessionId) => {
+				try {
+					const snapshot = ctx.get("workspaces")?.list?.getSnapshot?.();
+					return Array.isArray(snapshot?.archivedSessionIds) && snapshot.archivedSessionIds.includes(sessionId);
+				} catch {
+					return false;
+				}
+			};
+			const unarchiveSession = async (sessionId) => {
+				const result = await toggleSessionArchived(ctx.get("workspaces"), sessionId, true, false);
+				if (!result.ok) throw new Error(result.message ?? (result.failure === void 0 ? "unarchive failed" : result.failure.code));
+			};
+			const pinSession = async (sessionId) => {
+				const workspaces = ctx.get("workspaces");
+				if (typeof workspaces?.pinSession !== "function") throw new Error("pin unavailable");
+				await workspaces.pinSession(sessionId);
+			};
+			ctx.effect(() => {
+				configureDeleteFlow({
+					locate: locateDeleteTarget,
+					archive: (sessionId) => toggleSessionArchived(ctx.get("workspaces"), sessionId, false, false),
+					unarchive: unarchiveSession,
+					pin: pinSession,
+					deleteMany: (sessionIds) => deleteSessions(sessionIds),
+					isArchived: isArchivedSession,
+					onPurged: afterDelete,
+					onRestored: refreshLists,
+					onNeedsConfirm: (sessionId) => {
+						requestConfirmedDelete(sessionId);
+					}
+				});
+				return () => {
+					disposeDeleteFlow();
+				};
+			}, "dsh-cool-session: undoable delete flow");
 			slots.inject("settings.section", () => slots.register({
 				name: "settings.section",
 				id: SESSION_SECTION_ID,
@@ -2235,7 +2701,9 @@ window.__ModuleLoader__.load({
 						afterContent: true,
 						separatorBefore: true,
 						danger: true,
-						run: () => requestDeleteSession(sessionId)
+						run: () => {
+							requestSessionDelete(sessionId);
+						}
 					}]
 				}), "dsh-cool-session: session menu action");
 			}).dispose, "dsh-cool-session: session menu service");
@@ -2245,6 +2713,11 @@ window.__ModuleLoader__.load({
 				locale: NS,
 				inject: () => ({ onDeleted: afterDelete })
 			}, SessionDeleteDialog));
+			slots.inject("shell.overlay", () => slots.register({
+				name: "shell.overlay",
+				id: "dsh-cool-session.delete-toast",
+				locale: NS
+			}, SessionDeleteToast));
 		}
 		exports.apply = apply;
 		exports.inject = inject;

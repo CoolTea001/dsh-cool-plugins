@@ -67,6 +67,14 @@ export declare const zh: {
     'delete.description': string;
     'delete.pending': string;
     'delete.confirm': string;
+    'delete.undo': string;
+    'delete.deleted.one': string;
+    'delete.deleted.other': string;
+    'delete.undoSuffix': string;
+    'delete.purgeFailed.one': string;
+    'delete.purgeFailed.other': string;
+    'delete.restoreFailed.one': string;
+    'delete.restoreFailed.other': string;
     'error.host-stale': string;
     'error.missing-session': string;
     'error.unknown-session': string;

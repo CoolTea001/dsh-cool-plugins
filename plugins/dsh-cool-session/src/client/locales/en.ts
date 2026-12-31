@@ -76,6 +76,14 @@ export const en = {
   'delete.description': 'This removes this session and all of its subagent sessions from disk, including their logs. Running sessions will be terminated. This cannot be undone!',
   'delete.pending': 'Stopping and deleting…',
   'delete.confirm': 'Delete',
+  'delete.undo': 'undo',
+  'delete.deleted.one': 'Session deleted, you can',
+  'delete.deleted.other': '{count} sessions deleted, you can',
+  'delete.undoSuffix': 'this action',
+  'delete.purgeFailed.one': '1 session could not be deleted: {detail}',
+  'delete.purgeFailed.other': '{count} sessions could not be deleted: {detail}',
+  'delete.restoreFailed.one': '1 session could not be restored: {detail}',
+  'delete.restoreFailed.other': '{count} sessions could not be restored: {detail}',
 
   'error.host-stale': 'The Host half is still running an older build; restart DSH and try again.',
 

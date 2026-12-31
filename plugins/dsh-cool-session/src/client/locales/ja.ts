@@ -76,6 +76,14 @@ export const ja = {
   'delete.description': 'このセッションとそのすべてのサブエージェントセッションを、ログを含めてディスクから削除します。実行中のセッションは終了されます。この操作は元に戻せません！',
   'delete.pending': '停止して削除中…',
   'delete.confirm': '削除',
+  'delete.undo': '元に戻す',
+  'delete.deleted.one': 'セッションを削除しました。この操作を',
+  'delete.deleted.other': '{count} 件のセッションを削除しました。この操作を',
+  'delete.undoSuffix': 'ことができます',
+  'delete.purgeFailed.one': '1 件のセッションを削除できませんでした：{detail}',
+  'delete.purgeFailed.other': '{count} 件のセッションを削除できませんでした：{detail}',
+  'delete.restoreFailed.one': '1 件のセッションを復元できませんでした：{detail}',
+  'delete.restoreFailed.other': '{count} 件のセッションを復元できませんでした：{detail}',
 
   'error.host-stale': 'Host 側が古いビルドのままです。DSH を再起動してから再試行してください。',
 

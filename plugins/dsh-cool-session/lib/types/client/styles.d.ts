@@ -1,5 +1,5 @@
 /**
- * Package-owned stylesheet for the plugin's three surfaces.
+ * Package-owned stylesheet for the plugin's surfaces.
  *
  * The native Session menu row and both confirmations are drawn by DSH's own
  * primitives, so this sheet only adds the danger tint on the legacy menu row and

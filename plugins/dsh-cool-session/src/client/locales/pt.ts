@@ -75,6 +75,14 @@ export const pt = {
   'delete.description': 'Isso remove do disco esta sessão e todas as suas sessões de subagente, incluindo seus registros. As sessões em execução serão encerradas. Esta ação não pode ser desfeita!',
   'delete.pending': 'Parando e excluindo…',
   'delete.confirm': 'Excluir',
+  'delete.undo': 'desfazer',
+  'delete.deleted.one': 'Sessão excluída, você pode',
+  'delete.deleted.other': '{count} sessões excluídas, você pode',
+  'delete.undoSuffix': 'esta ação',
+  'delete.purgeFailed.one': 'Não foi possível excluir 1 sessão: {detail}',
+  'delete.purgeFailed.other': 'Não foi possível excluir {count} sessões: {detail}',
+  'delete.restoreFailed.one': 'Não foi possível restaurar 1 sessão: {detail}',
+  'delete.restoreFailed.other': 'Não foi possível restaurar {count} sessões: {detail}',
 
   'error.host-stale': 'A metade Host ainda está executando uma compilação mais antiga; reinicie o DSH e tente novamente.',
 

@@ -60,18 +60,18 @@ function activityOf(details: { readonly activity?: readonly unknown[] } | undefi
 }
 
 /**
- * Archive or restore one Session.
+ * Move one Session between the archive and the active set.
  *
  * @param workspaces - the client Workspace service, when the composition mounts one.
  * @param sessionId - the Session to move between the two sets.
- * @param archived - which set it should end in.
+ * @param currentlyArchived - whether the Session is archived now.
  * @param stopActivity - ask the Host to stop running work instead of refusing.
  * @returns the outcome the panel renders.
  */
-export async function setSessionArchived(
+export async function toggleSessionArchived(
   workspaces: any,
   sessionId: string,
-  archived: boolean,
+  currentlyArchived: boolean,
   stopActivity: boolean,
 ): Promise<ArchiveResult> {
   if (workspaces === undefined || workspaces === null
@@ -79,7 +79,7 @@ export async function setSessionArchived(
     return { ok: false, unavailable: true }
   }
   try {
-    if (archived) await workspaces.unarchiveSession(sessionId)
+    if (currentlyArchived) await workspaces.unarchiveSession(sessionId)
     else await workspaces.archiveSession(sessionId, stopActivity ? { stopActivity: true } : undefined)
     return { ok: true }
   } catch (error) {

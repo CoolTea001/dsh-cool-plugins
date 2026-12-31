@@ -101,6 +101,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -179,6 +187,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -257,6 +273,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -335,6 +359,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -413,6 +445,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -491,6 +531,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -569,6 +617,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -647,6 +703,14 @@ export declare const DICTIONARIES: {
         'delete.description': string;
         'delete.pending': string;
         'delete.confirm': string;
+        'delete.undo': string;
+        'delete.deleted.one': string;
+        'delete.deleted.other': string;
+        'delete.undoSuffix': string;
+        'delete.purgeFailed.one': string;
+        'delete.purgeFailed.other': string;
+        'delete.restoreFailed.one': string;
+        'delete.restoreFailed.other': string;
         'error.host-stale': string;
         'error.missing-session': string;
         'error.unknown-session': string;
@@ -671,7 +735,7 @@ export declare const DICTIONARIES: {
  * Each base owns a `.one` and a `.other` entry; nothing else may be drawn from
  * it, so a missing plural spelling is a compile error like any other key.
  */
-export type PluralBase = 'sessions.bulkPartial' | 'sessions.bulkStopped' | 'sessions.bulkArchivePartial' | 'sessions.bulkArchiveFailed' | 'sessions.activitySubagents' | 'sessions.activityJobs' | 'sessions.activitySchedules' | 'sessions.activityOther';
+export type PluralBase = 'sessions.bulkPartial' | 'sessions.bulkStopped' | 'sessions.bulkArchivePartial' | 'sessions.bulkArchiveFailed' | 'sessions.activitySubagents' | 'sessions.activityJobs' | 'sessions.activitySchedules' | 'sessions.activityOther' | 'delete.deleted' | 'delete.purgeFailed' | 'delete.restoreFailed';
 /** The copy of the menu row, the Settings page, the confirmations, and their refusals. */
 type UiKey = 
 /** The native Session menu's row. */
@@ -689,7 +753,7 @@ type UiKey =
 /** The count-bearing messages, in their singular and plural spellings. */
  | `${PluralBase}.one` | `${PluralBase}.other`
 /** The native menu's confirmation and both dialogs' buttons. */
- | 'action.cancel' | 'action.close' | 'delete.title' | 'delete.description' | 'delete.pending' | 'delete.confirm'
+ | 'action.cancel' | 'action.close' | 'delete.title' | 'delete.description' | 'delete.pending' | 'delete.confirm' | 'delete.undo' | 'delete.undoSuffix'
 /** A Host half that has not reloaded the new delete route yet. */
  | 'error.host-stale'
 /**

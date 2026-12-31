@@ -76,6 +76,14 @@ export const fr = {
   'delete.description': 'Cela supprime du disque cette séance et toutes ses séances de sous-agent, journaux compris. Les séances en cours seront interrompues. Cette action est irréversible !',
   'delete.pending': 'Arrêt et suppression…',
   'delete.confirm': 'Supprimer',
+  'delete.undo': 'annuler',
+  'delete.deleted.one': 'Session supprimée, vous pouvez',
+  'delete.deleted.other': '{count} sessions supprimées, vous pouvez',
+  'delete.undoSuffix': 'cette action',
+  'delete.purgeFailed.one': 'Impossible de supprimer 1 session : {detail}',
+  'delete.purgeFailed.other': 'Impossible de supprimer {count} sessions : {detail}',
+  'delete.restoreFailed.one': 'Impossible de restaurer 1 session : {detail}',
+  'delete.restoreFailed.other': 'Impossible de restaurer {count} sessions : {detail}',
 
   'error.host-stale': 'La moitié Host exécute encore une compilation plus ancienne ; redémarrez DSH et réessayez.',
 

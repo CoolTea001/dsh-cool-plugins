@@ -31,13 +31,13 @@ export interface ArchiveResult {
     readonly message?: string;
 }
 /**
- * Archive or restore one Session.
+ * Move one Session between the archive and the active set.
  *
  * @param workspaces - the client Workspace service, when the composition mounts one.
  * @param sessionId - the Session to move between the two sets.
- * @param archived - which set it should end in.
+ * @param currentlyArchived - whether the Session is archived now.
  * @param stopActivity - ask the Host to stop running work instead of refusing.
  * @returns the outcome the panel renders.
  */
-export declare function setSessionArchived(workspaces: any, sessionId: string, archived: boolean, stopActivity: boolean): Promise<ArchiveResult>;
+export declare function toggleSessionArchived(workspaces: any, sessionId: string, currentlyArchived: boolean, stopActivity: boolean): Promise<ArchiveResult>;
 //# sourceMappingURL=archive.d.ts.map

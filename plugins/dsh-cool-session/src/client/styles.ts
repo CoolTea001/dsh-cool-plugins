@@ -1,5 +1,5 @@
 /**
- * Package-owned stylesheet for the plugin's three surfaces.
+ * Package-owned stylesheet for the plugin's surfaces.
  *
  * The native Session menu row and both confirmations are drawn by DSH's own
  * primitives, so this sheet only adds the danger tint on the legacy menu row and
@@ -29,6 +29,12 @@ const PLUGIN_CSS = [
   // A refusal stays inside the dialog, under the description, and keeps the
   // service's own diagnostic text readable when it follows the sentence.
   '.dsh-cs-delete-error{padding:8px 9px;border:.5px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);border-radius:var(--dsw-radius-sm,6px);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,transparent);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.55;white-space:pre-wrap}',
+
+  // The undo button lives inside the shell Toast's text slot so its trailing
+  // words stay plain; the Toast's own action rules do not reach it.
+  '.dsh-cs-toast-action{border:0;margin:0 3px;padding:0;background:transparent;color:var(--dsw-alias-toast-action);font:inherit;cursor:pointer;pointer-events:auto}',
+  '.dsh-cs-toast-action:hover{opacity:.8}',
+  '.dsh-cs-toast-action:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-alias-toast-action);outline-offset:2px;border-radius:var(--dsw-radius-sm)}',
 
   // The Settings page reuses the shipped sections' content measure and rhythm:
   // an 18px heading, a tertiary intro, then the management table.
