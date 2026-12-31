@@ -31,6 +31,18 @@ export declare const SIDE_BOUNDS: {
     mainMin: number;
 };
 /**
+ * The right sidebar's copy of the same boundary.
+ *
+ * That surface is much narrower than a Conversation tab, so its floor and
+ * diff-pane minimum are smaller and its width is remembered separately.
+ */
+export declare const RIGHTBAR_SIDE_BOUNDS: {
+    fallback: number;
+    min: number;
+    max: number;
+    mainMin: number;
+};
+/**
  * The split's bounds.
  *
  * `fallback` and `max` are shares, because that is the unit that is saved;
@@ -47,6 +59,11 @@ export declare const FILES_BOUNDS: {
 };
 /** Where the sidebar's width is remembered. */
 export declare const SIDE_STORE: {
+    key: string;
+    field: string;
+};
+/** Where the right sidebar's narrower panel width is remembered. */
+export declare const RIGHTBAR_SIDE_STORE: {
     key: string;
     field: string;
 };

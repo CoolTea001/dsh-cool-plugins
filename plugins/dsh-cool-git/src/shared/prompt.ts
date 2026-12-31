@@ -1,10 +1,10 @@
 /**
- * The system prompt the commit-message writer uses when a Workspace has not
+ * The system prompt the commit-message writer uses when the plugin has not
  * replaced it.
  *
  * It lives in `shared/` rather than in the Host half because both halves need
- * the same text: the Host sends it to the model whenever the Workspace's prompt
- * field is empty, and the Settings dialog opens that field on it, so that "what
+ * the same text: the Host sends it to the model whenever the saved prompt is
+ * empty, and the settings page opens that field on it, so that "what
  * the default does" can be read before it is changed. A saved field is used as
  * written, this text included; only an empty field leaves this copy in charge,
  * which is the state a later revision of this text reaches.

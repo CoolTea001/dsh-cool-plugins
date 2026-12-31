@@ -4,7 +4,29 @@ window.__ModuleLoader__.load({
 		var module = { exports: {} };
 		var exports = module.exports;
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+		// \0rolldown/runtime.js
+		var __create = Object.create;
+		var __defProp = Object.defineProperty;
+		var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+		var __getOwnPropNames = Object.getOwnPropertyNames;
+		var __getProtoOf = Object.getPrototypeOf;
+		var __hasOwnProp = Object.prototype.hasOwnProperty;
+		var __copyProps = (to, from, except, desc) => {
+			if (from && typeof from === "object" || typeof from === "function") for (var keys = __getOwnPropNames(from), i = 0, n = keys.length, key; i < n; i++) {
+				key = keys[i];
+				if (!__hasOwnProp.call(to, key) && key !== except) __defProp(to, key, {
+					get: ((k) => from[k]).bind(null, key),
+					enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
+				});
+			}
+			return to;
+		};
+		var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule || !__hasOwnProp.call(mod, "default") ? __defProp(target, "default", {
+			value: mod,
+			enumerable: true
+		}) : target, mod));
 		let react = require("react");
+		react = __toESM(react, 1);
 		let react_dom = require("react-dom");
 		let _deepseek_ai_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		let react_jsx_runtime = require("react/jsx-runtime");
@@ -66,8 +88,6 @@ window.__ModuleLoader__.load({
 			"title.branchCreate": "Could not create the branch",
 			"title.branchDelete": "Could not delete every branch",
 			"title.message": "Could not generate a commit message",
-			"title.settings": "Could not save the settings",
-			"title.settingsRead": "Could not read the settings",
 			"title.resolve": "Could not resolve the conflict",
 			"title.resolveDone": "Could not mark the file resolved",
 			"title.completeMerge": "Could not finish the merge",
@@ -85,9 +105,8 @@ window.__ModuleLoader__.load({
 			"head.branchDelete": "Branch delete",
 			"head.undoCommit": "Undo Last Commit",
 			"head.settings": "Settings",
-			"settings.title": "Settings",
-			"settings.description": "Set the message generation model and prompt",
-			"settings.model": "Message generation model",
+			"settings.model": "Generation model",
+			"settings.modelHint": "Used to generate commit messages",
 			"settings.modelDefaultUnknown": "DSH default model",
 			"settings.modelEmpty": "No models are available",
 			"settings.modelUnavailable": "{model} (unavailable)",
@@ -95,13 +114,14 @@ window.__ModuleLoader__.load({
 			"settings.searchEmpty": "No model matches the search",
 			"settings.effort": "Reasoning effort",
 			"settings.effortReadFailed": "Could not read the effort list",
-			"settings.prompt": "Message generation prompt",
-			"settings.promptHint": "Each Workspace has its own prompt. Leave the field empty to use the built-in prompt.",
+			"settings.prompt": "Message prompt",
 			"settings.promptReset": "Restore default",
 			"settings.loading": "Loading…",
-			"settings.cancel": "Cancel",
-			"settings.save": "Save",
-			"settings.saving": "Saving…",
+			"entry.settings.title": "Plugin entry points",
+			"entry.settings.description": "Customize where the plugin entry appears (multiple choice)",
+			"entry.settings.conversationTab": "Conversation tab",
+			"entry.settings.rightSidebar": "Right sidebar",
+			"rightbar.description": "View the Git panel in the right sidebar",
 			"remote.publish": "Publish branch",
 			"remote.sync": "Sync · {behind} to pull · {ahead} to push",
 			"pane.history": "Commit history",
@@ -152,6 +172,10 @@ window.__ModuleLoader__.load({
 			"list.notRepo": "This session's directory is not a Git repository",
 			"list.statusFailed": "Could not read the repository status",
 			"list.loading": "Reading the repository…",
+			"filter.label": "Filter changed files",
+			"filter.unstaged": "Changes",
+			"filter.staged": "Staged",
+			"filter.conflict": "Conflicts",
 			"stage.staged": "Staged changes",
 			"stage.unstaged": "Changes",
 			"stage.conflict": "Conflicts",
@@ -352,8 +376,6 @@ window.__ModuleLoader__.load({
 			"title.branchCreate": "创建分支失败",
 			"title.branchDelete": "删除分支失败",
 			"title.message": "生成提交信息失败",
-			"title.settings": "保存设置失败",
-			"title.settingsRead": "读取设置失败",
 			"title.resolve": "解决冲突失败",
 			"title.resolveDone": "标记冲突已解决失败",
 			"title.completeMerge": "完成合并失败",
@@ -371,9 +393,8 @@ window.__ModuleLoader__.load({
 			"head.branchDelete": "删除分支",
 			"head.undoCommit": "撤销最后一次提交",
 			"head.settings": "设置",
-			"settings.title": "设置",
-			"settings.description": "设置生成模型和提示词",
-			"settings.model": "Message 生成模型",
+			"settings.model": "生成模型",
+			"settings.modelHint": "用于自动生成 Message",
 			"settings.modelDefaultUnknown": "DSH 默认模型",
 			"settings.modelEmpty": "没有可用的模型",
 			"settings.modelUnavailable": "{model}（不可用）",
@@ -381,13 +402,14 @@ window.__ModuleLoader__.load({
 			"settings.searchEmpty": "没有匹配的模型",
 			"settings.effort": "思考强度",
 			"settings.effortReadFailed": "读取思考强度失败",
-			"settings.prompt": "Message 生成提示词",
-			"settings.promptHint": "每个工作区单独保存提示词，留空则使用内置提示词。",
+			"settings.prompt": "Message 提示词",
 			"settings.promptReset": "恢复默认",
 			"settings.loading": "加载中…",
-			"settings.cancel": "取消",
-			"settings.save": "保存",
-			"settings.saving": "保存中…",
+			"entry.settings.title": "插件入口",
+			"entry.settings.description": "自定义插件入口位置（支持多选）",
+			"entry.settings.conversationTab": "会话标签页",
+			"entry.settings.rightSidebar": "右侧边栏",
+			"rightbar.description": "在右侧边栏查看 Git 面板",
 			"remote.publish": "发布分支",
 			"remote.sync": "同步变更 · 待拉取 {behind} · 待推送 {ahead}",
 			"pane.history": "提交历史",
@@ -438,6 +460,10 @@ window.__ModuleLoader__.load({
 			"list.notRepo": "当前会话目录不是 Git 仓库",
 			"list.statusFailed": "读取仓库状态失败",
 			"list.loading": "正在读取仓库…",
+			"filter.label": "筛选变更文件",
+			"filter.unstaged": "变更",
+			"filter.staged": "暂存",
+			"filter.conflict": "冲突",
 			"stage.staged": "暂存的变更",
 			"stage.unstaged": "变更",
 			"stage.conflict": "冲突",
@@ -583,6 +609,62 @@ window.__ModuleLoader__.load({
 			"error.model-truncated": "模型在写出提交信息前就把输出预算用在了思考上，请重试或降低默认推理强度",
 			"error.empty-message": "模型未返回提交信息"
 		};
+		// src/client/entry-prefs.ts
+		/** The storage key owned by this preference. */
+		const STORAGE_KEY = "dsh-cool-git.entries.v1";
+		/** Every location shown while nothing has been saved. */
+		const DEFAULT_ENTRY_PREFS = {
+			conversationTab: true,
+			rightSidebar: true
+		};
+		let snapshot;
+		const listeners = /* @__PURE__ */ new Set();
+		/** Read the stored switches, falling back per field for malformed data. */
+		function load() {
+			try {
+				const raw = window.localStorage.getItem(STORAGE_KEY);
+				if (raw === null) return DEFAULT_ENTRY_PREFS;
+				const parsed = JSON.parse(raw);
+				return {
+					conversationTab: typeof parsed.conversationTab === "boolean" ? parsed.conversationTab : DEFAULT_ENTRY_PREFS.conversationTab,
+					rightSidebar: typeof parsed.rightSidebar === "boolean" ? parsed.rightSidebar : DEFAULT_ENTRY_PREFS.rightSidebar
+				};
+			} catch {
+				return DEFAULT_ENTRY_PREFS;
+			}
+		}
+		/**
+		* Read the current switches, loading them once.
+		* @returns the same object until a switch changes.
+		*/
+		function getEntryPrefs() {
+			if (snapshot === void 0) snapshot = load();
+			return snapshot;
+		}
+		/**
+		* Change one switch and persist the whole set.
+		* @param location - the switch to update.
+		* @param enabled - whether the entry should be shown there.
+		*/
+		function setEntryLocation(location, enabled) {
+			const current = getEntryPrefs();
+			if (current[location] === enabled) return;
+			snapshot = {
+				...current,
+				[location]: enabled
+			};
+			try {
+				window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			} catch {}
+			for (const listener of [...listeners]) listener();
+		}
+		/** Subscribe to switch changes. */
+		function subscribeEntryPrefs(listener) {
+			listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		}
 		// ../../packages/ui/src/styles/inject.ts
 		/**
 		* Hand one sheet to the shell's styles service.
@@ -636,6 +718,31 @@ window.__ModuleLoader__.load({
 		}
 		/** The prefix every class in {@link UI_CSS} carries. */
 		const UI_PREFIX = "dsh-ui";
+		/**
+		* The custom properties the scroll panels and {@link UI_CSS} agree on.
+		*
+		* They are written by `Scrollport` as inline style and read by the rules below.
+		* Naming them in one place is what keeps a rule and the component that feeds it
+		* from drifting apart after a rename — the same reason the class names go
+		* through {@link uiClass}.
+		*
+		* `gutterX`/`gutterY` are the odd ones out: they are not configuration but a
+		* measurement, written on every scroll pass. The edge masks need them because a
+		* mask covers the scrollbar as well as the rows, and a faded thumb is a bar the
+		* reader cannot see to grab.
+		*/
+		const PANEL_VARS = {
+			/** The thumb's alpha, as a CSS percentage. */
+			barAlpha: "--dsh-ui-panel-bar-alpha",
+			/** The bar's width. */
+			barWidth: "--dsh-ui-panel-bar-width",
+			/** How far an edge shade reaches in from the edge. */
+			shade: "--dsh-ui-panel-shade",
+			/** The measured width of the vertical scrollbar, or `0px`. */
+			gutterX: "--dsh-ui-panel-gutter-x",
+			/** The measured height of the horizontal scrollbar, or `0px`. */
+			gutterY: "--dsh-ui-panel-gutter-y"
+		};
 		/**
 		* Build a shared class name from a suffix.
 		*
@@ -1373,6 +1480,351 @@ window.__ModuleLoader__.load({
 			const ceiling = `min(${bounds.max}px,calc(100% - ${bounds.mainMin}px))`;
 			return `${selector}{position:relative;flex:none;display:flex;flex-direction:column;box-sizing:border-box;min-height:0;width:var(${property},${bounds.fallback}px);min-width:${bounds.min}px;max-width:${ceiling};${declarations}}`;
 		}
+		// ../../packages/ui/src/panel/scrollport.tsx
+		/**
+		* The one scrollport behind both panel components.
+		*
+		* Every plugin in this repository draws the same pane twice over, and had begun
+		* to draw it differently in each place: a list whose bar arrives with the
+		* pointer and leaves a moment after it, and a list whose edges dissolve where
+		* the content continues. The two are one element in practice — the same div is
+		* the scroller, carries the bar's colour and wears the edge mask — so the
+		* mechanism lives here once, and `PanelScroll` / `PanelShadow` are two spellings
+		* of it with different defaults.
+		*
+		* Three decisions are worth stating because each one is a bug the naive version
+		* has:
+		*
+		* 1. **The bar's visibility is written to the DOM, not held in React state.**
+		*    A scroll event fires far more often than a page paints, and the answer is
+		*    one attribute — `data-bar=show` — that the shared stylesheet turns into the
+		*    platform's own thumb colour. A hover that re-rendered the rows is a hover
+		*    that costs a frame proportional to the list (see the terminal sidebar's
+		*    edge-fade effect, which made the same choice).
+		*
+		* 2. **The departure delay is a timer, not a CSS transition.** The platform's
+		*    bar colour is a variable the global scrollbar rules read, and a variable
+		*    does not interpolate: the switch is instant either way. So the delay is
+		*    the only interesting part — it is what keeps the bar from blinking out
+		*    while the pointer crosses a boundary — and a plain timeout states it.
+		*
+		* 3. **The edge shade is a mask on the scroller, not a veil painted over it.**
+		*    That is the terminal sidebar's lesson: a veil in the pane's own surface
+		*    colour only works while the pane *is* a surface. Over the canvas — and over
+		*    a theme's wallpaper — it is a coloured band sitting on the list. A mask
+		*    dissolves the rows and lets whatever is behind them through. The one thing
+		*    it must not dissolve is the scrollbar, which lives inside the element's
+		*    own painted box, so the mask is sized to stop short of the measured
+		*    gutter.
+		*/
+		/** The bar's width when the caller does not choose one, in CSS pixels. */
+		const BAR_WIDTH = 5;
+		/** How long the bar lingers after the pointer leaves, in seconds. */
+		const HIDE_DELAY = 1;
+		/** How far an edge shade reaches into the pane when the caller does not say. */
+		const SHADE_SIZE = 28;
+		/** The most a bar may be widened to, so a typo cannot swallow the pane. */
+		const BAR_WIDTH_MAX = 32;
+		/** Whether a value is a direction this component can draw. */
+		function readDirection(value) {
+			return value === "none" || value === "x" || value === "y" || value === "both" ? value : "both";
+		}
+		/**
+		* Read a bar opacity.
+		*
+		* @param value - the caller's number, in 0..1.
+		* @returns the value clamped into range, or fully opaque when it is not a number.
+		*/
+		function readOpacity(value) {
+			if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+			return Math.min(1, Math.max(0, value));
+		}
+		/**
+		* Read one length in CSS pixels.
+		*
+		* @param value - the caller's number.
+		* @param fallback - the length used when the value is missing or unusable.
+		* @returns a positive length, or the fallback.
+		*/
+		function readLength(value, fallback) {
+			if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return fallback;
+			return value;
+		}
+		/**
+		* Read the departure delay in seconds.
+		*
+		* Zero is legal and means the bar leaves with the pointer; a negative or
+		* non-finite value falls back to the default rather than turning a timer into an
+		* immediate hide through arithmetic nobody meant.
+		*
+		* @param value - the caller's delay, in seconds.
+		* @returns a non-negative delay in seconds.
+		*/
+		function readDelay(value) {
+			if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return HIDE_DELAY;
+			return value;
+		}
+		/** Set a custom property only when it would change, so a scroll frame invalidates as little as possible. */
+		function setVariable(element, name, value) {
+			if (element.style.getPropertyValue(name) === value) return;
+			element.style.setProperty(name, value);
+		}
+		/** Take every trace of the edge shade back out of the element. */
+		function clearShade(element) {
+			element.removeAttribute("data-shade-start");
+			element.removeAttribute("data-shade-end");
+			element.style.removeProperty(PANEL_VARS.gutterX);
+			element.style.removeProperty(PANEL_VARS.gutterY);
+		}
+		/**
+		* Read the scroller and publish what the shade rules need.
+		*
+		* The two attributes say which ends hide content, and the two gutter variables
+		* say how wide the scrollbars are, so the mask can stop short of them. Gutter
+		* variables are written even when the shade axis cannot scroll, because the
+		* other axis's bar may still be present.
+		*
+		* @param element - the scrollport.
+		* @param axis - the axis the shade runs along, or null to remove it.
+		* @param direction - which axes the port is allowed to scroll on.
+		*/
+		function syncShade(element, axis, direction) {
+			if (axis === null) {
+				clearShade(element);
+				return;
+			}
+			setVariable(element, PANEL_VARS.gutterX, `${element.offsetWidth - element.clientWidth}px`);
+			setVariable(element, PANEL_VARS.gutterY, `${element.offsetHeight - element.clientHeight}px`);
+			const scrollable = axis === "y" ? direction === "both" || direction === "y" : direction === "both" || direction === "x";
+			const start = axis === "y" ? element.scrollTop : element.scrollLeft;
+			const view = axis === "y" ? element.clientHeight : element.clientWidth;
+			const total = axis === "y" ? element.scrollHeight : element.scrollWidth;
+			const overflow = scrollable && total - view > 1;
+			element.toggleAttribute("data-shade-start", overflow && start > 1);
+			element.toggleAttribute("data-shade-end", overflow && start + view < total - 1);
+		}
+		/**
+		* Show the bar while the pointer, the keyboard or a scroll gesture is using it.
+		*
+		* The bar is hidden at rest, which is the shell's own treatment for its lists: a
+		* pane that keeps a permanent stripe reads as a different kind of surface. What
+		* this adds over the shell's `:hover` rule is the delay — the bar stays for
+		* `hideDelay` seconds after the last reason to show it goes away, so crossing a
+		* boundary on the way to a row does not make it flicker.
+		*
+		* @param ref - the scrollport.
+		* @param hideDelay - seconds to keep the bar after the last activity.
+		*/
+		function useBarVisibility(ref, hideDelay) {
+			const delay = (0, react.useRef)(hideDelay);
+			delay.current = hideDelay;
+			(0, react.useEffect)(() => {
+				const element = ref.current;
+				if (element === null) return;
+				let timer = null;
+				let hovered = false;
+				let focused = false;
+				const clear = () => {
+					if (timer === null) return;
+					clearTimeout(timer);
+					timer = null;
+				};
+				const show = () => {
+					clear();
+					element.setAttribute("data-bar", "show");
+				};
+				const hide = () => {
+					clear();
+					element.removeAttribute("data-bar");
+				};
+				/** Hide the bar once nobody is using it, after the caller's delay. */
+				const settle = () => {
+					if (hovered || focused) return;
+					clear();
+					const milliseconds = delay.current * 1e3;
+					if (milliseconds <= 0) {
+						hide();
+						return;
+					}
+					timer = setTimeout(hide, milliseconds);
+				};
+				const enter = () => {
+					hovered = true;
+					show();
+				};
+				const leave = () => {
+					hovered = false;
+					settle();
+				};
+				const focusIn = () => {
+					focused = true;
+					show();
+				};
+				const focusOut = (event) => {
+					const next = event.relatedTarget;
+					if (next instanceof Node && element.contains(next)) return;
+					focused = false;
+					settle();
+				};
+				const scroll = () => {
+					if (hovered || focused) return;
+					show();
+					settle();
+				};
+				element.addEventListener("pointerenter", enter);
+				element.addEventListener("pointerleave", leave);
+				element.addEventListener("focusin", focusIn);
+				element.addEventListener("focusout", focusOut);
+				element.addEventListener("scroll", scroll, { passive: true });
+				return () => {
+					element.removeEventListener("pointerenter", enter);
+					element.removeEventListener("pointerleave", leave);
+					element.removeEventListener("focusin", focusIn);
+					element.removeEventListener("focusout", focusOut);
+					element.removeEventListener("scroll", scroll);
+					clear();
+					element.removeAttribute("data-bar");
+				};
+			}, [ref]);
+		}
+		/**
+		* Keep the edge shade in step with the scroller.
+		*
+		* Two sources are needed and neither replaces the other. `scroll` covers the
+		* offset in between; `ResizeObserver` covers the box (a window resize, the
+		* sidebar's first layout, a scrollbar arriving). A list that grew *without* its
+		* box changing is the third case — a row was added, an empty state was replaced
+		* — and it arrives as a render, so every commit re-reads too. That is the same
+		* arrangement the terminal sidebar's edge fades use, and for the same reason:
+		* there is no event for "the content got taller".
+		*
+		* @param ref - the scrollport.
+		* @param axis - the axis the shade runs along, or null for a plain panel.
+		* @param direction - which axes the port is allowed to scroll on.
+		*/
+		function useEdgeShade(ref, axis, direction) {
+			const latest = (0, react.useRef)({
+				axis,
+				direction
+			});
+			latest.current = {
+				axis,
+				direction
+			};
+			(0, react.useEffect)(() => {
+				const element = ref.current;
+				if (element === null) return;
+				let frame = null;
+				const run = () => {
+					frame = null;
+					syncShade(element, latest.current.axis, latest.current.direction);
+				};
+				const schedule = () => {
+					if (frame !== null) return;
+					frame = window.requestAnimationFrame(run);
+				};
+				element.addEventListener("scroll", schedule, { passive: true });
+				const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+				observer?.observe(element);
+				return () => {
+					element.removeEventListener("scroll", schedule);
+					if (frame !== null) window.cancelAnimationFrame(frame);
+					observer?.disconnect();
+					clearShade(element);
+				};
+			}, [ref]);
+			(0, react.useLayoutEffect)(() => {
+				const element = ref.current;
+				if (element !== null) syncShade(element, axis, direction);
+			});
+		}
+		/**
+		* Render the shared scrollport.
+		*
+		* Not part of the package's public surface: a plugin picks the behaviour it
+		* wants by naming `PanelScroll` or `PanelShadow`, and the props that only make
+		* sense for one of them stay off the other's type.
+		*/
+		const Scrollport = (0, react.forwardRef)(function Scrollport(props, ref) {
+			const { direction, barOpacity, barWidth, hideDelay, shadeAxis = null, shadeSize, className, style, children, ...rest } = props;
+			const local = (0, react.useRef)(null);
+			useBarVisibility(local, readDelay(hideDelay));
+			useEdgeShade(local, shadeAxis, readDirection(direction));
+			const attach = (0, react.useCallback)((node) => {
+				local.current = node;
+				if (typeof ref === "function") ref(node);
+				else if (ref !== null) ref.current = node;
+			}, [ref]);
+			const variables = {
+				[PANEL_VARS.barAlpha]: `${readOpacity(barOpacity) * 100}%`,
+				[PANEL_VARS.barWidth]: `${Math.min(BAR_WIDTH_MAX, readLength(barWidth, BAR_WIDTH))}px`,
+				...shadeAxis === null ? {} : { [PANEL_VARS.shade]: `${readLength(shadeSize, SHADE_SIZE)}px` }
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				...rest,
+				ref: attach,
+				className: className === void 0 || className === "" ? uiClass("panel") : `${uiClass("panel")} ${className}`,
+				style: {
+					...style,
+					...variables
+				},
+				"data-scroll": readDirection(direction),
+				"data-shade": shadeAxis ?? void 0,
+				children
+			});
+		});
+		// ../../packages/ui/src/panel/panel-shadow.tsx
+		/**
+		* A scroll container that dissolves its own edges where content continues.
+		*
+		* The reference is the terminal sidebar: a column of rows runs under a fixed
+		* header and a fixed footer, and the eye needs one quiet signal that there is
+		* more list above or below the fold. The signal is not a border and not a
+		* shadow painted on the frame — both would be a line that is either always there
+		* or always missing, and a static line over a list that fits is a lie. It is a
+		* fade that appears only while the edge really hides something, so a list short
+		* enough to fit keeps an unmarked first row.
+		*
+		* ## Why a mask and not a veil
+		*
+		* The sidebar's first implementation painted a gradient veil in the pane's own
+		* surface colour over the rows. That only works while the pane *is* a surface:
+		* plugin pages are transparent windows onto whatever the app has behind them —
+		* the canvas colour, or a theme's wallpaper — so a veil is a coloured band
+		* sitting on the list instead of dissolving it. A `mask-image` on the scroller
+		* removes alpha from the rows themselves, and whatever is behind them shows
+		* through, the same way the console is a window.
+		*
+		* The price of a mask is that it also fades the scrollbar, which lives inside
+		* the element's own painted box. So the mask is sized to stop short of the
+		* measured gutter, in both axes, which is what `--dsh-ui-panel-gutter-x/y` carry.
+		*
+		* ## Why one axis
+		*
+		* An edge shade is read as "this column continues", and a pane with shades on
+		* both axes is a frame with four soft corners that says nothing in particular.
+		* The axis is therefore a single choice, and `y` is the one most panes want: a
+		* horizontal strip that overflows is usually better served by eliding its text
+		* than by growing a second scroll gesture.
+		*
+		* The mask is not interpolatable between two gradients, so the switch is instant
+		* rather than a fade-in — again the sidebar's finding, and the reason there is
+		* no transition in the rules for it.
+		*/
+		/**
+		* Render a panel whose edges dissolve while the content continues past them.
+		*
+		* @param props - the shade's axis and reach, the scroll behaviour, and any
+		*   attribute a `div` takes.
+		* @returns the scrollport element.
+		*/
+		const PanelShadow = (0, react.forwardRef)(function PanelShadow({ axis = "y", ...rest }, ref) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Scrollport, {
+				...rest,
+				ref,
+				shadeAxis: axis
+			});
+		});
 		// ../../packages/ui/src/shell/composer-seat.ts
 		/**
 		* Live under the Conversation shell's one resident composer seat.
@@ -2094,36 +2546,31 @@ window.__ModuleLoader__.load({
 			});
 		}
 		/**
-		* Ask the Host what this Workspace has chosen for generated messages.
+		* Ask the Host what the plugin has chosen for generated messages.
 		*
-		* Read when the Settings dialog opens rather than cached: which models exist and
+		* Read when the Settings page loads rather than cached: which models exist and
 		* which one DSH currently defaults to change with the rest of the app, and a
-		* dialog opened after a model switch must say what that switch now means. The
+		* page opened after a model switch must say what that switch now means. The
 		* answer also carries the built-in prompt, so the field can open on the text the
 		* default actually uses.
 		*
-		* @param sessionId - the session whose Workspace these choices belong to.
 		* @returns the settings payload.
 		*/
-		function fetchSettings(sessionId) {
-			return postJson(ROUTES.settings, { sessionId });
+		function fetchSettings() {
+			return postJson(ROUTES.settings, {});
 		}
 		/**
-		* Store this Workspace's choices for generated messages.
+		* Store the plugin's global choices for generated messages.
 		*
-		* Both fields are sent every time, because the dialog's Save is one answer to
-		* both questions: a null model or a blank prompt is how it asks for the default
-		* back. The Host keys the write by the session's own Workspace, never by
-		* anything the caller names, so one Workspace cannot write another's choices.
+		* Both fields are sent every time, because one save is one answer to both
+		* questions: a null model or a blank prompt is how it asks for the default back.
 		*
-		* @param sessionId - the session whose Workspace these choices belong to.
 		* @param model - the model to use, or null for DSH's current default.
 		* @param prompt - the system prompt to use, or null for the built-in one.
 		* @returns the save payload.
 		*/
-		function saveSettings(sessionId, model, prompt) {
+		function saveSettings(model, prompt) {
 			return postJson(ROUTES.settingsSave, {
-				sessionId,
 				model,
 				prompt
 			});
@@ -3026,6 +3473,54 @@ window.__ModuleLoader__.load({
 			if (file.oldPath !== "" && file.oldPath !== "/dev/null") return file.oldPath;
 			return file.header.replace(/^diff --git /, "");
 		}
+		// src/client/entry-settings.tsx
+		/**
+		* The plugin-entry switches rendered above the model and prompt controls.
+		*/
+		const h = react.createElement;
+		/** The switches in the order the details page shows them. */
+		const OPTIONS = [{
+			location: "conversationTab",
+			key: "entry.settings.conversationTab"
+		}, {
+			location: "rightSidebar",
+			key: "entry.settings.rightSidebar"
+		}];
+		/**
+		* Build the bundle-details entry settings section.
+		* @param t - live translator for the settings copy.
+		* @returns the section rendered above the model and prompt fields.
+		*/
+		function createEntrySettings(t) {
+			return function EntrySettings() {
+				const prefs = react.useSyncExternalStore(subscribeEntryPrefs, getEntryPrefs, getEntryPrefs);
+				return h("section", { className: "dsh-cg-entry-settings" }, h("div", {
+					key: "row",
+					className: "dsh-cg-entry-row"
+				}, h("span", {
+					key: "title",
+					className: "dsh-cg-entry-title"
+				}, t("entry.settings.title")), h("div", {
+					key: "options",
+					className: "dsh-cg-entry-options",
+					role: "group",
+					"aria-label": t("entry.settings.title")
+				}, OPTIONS.map(({ location, key }) => h("label", {
+					key: location,
+					className: "dsh-cg-entry-option"
+				}, h("input", {
+					type: "checkbox",
+					className: "dsh-cg-entry-check",
+					checked: prefs[location],
+					onChange: (event) => {
+						setEntryLocation(location, event.currentTarget.checked);
+					}
+				}), h("span", null, t(key)))))), h("p", {
+					key: "description",
+					className: "dsh-cg-entry-desc"
+				}, t("entry.settings.description")));
+			};
+		}
 		// src/client/layout.tsx
 		/**
 		* The Git page's two resizable boundaries, and the sizes they remember.
@@ -3090,6 +3585,18 @@ window.__ModuleLoader__.load({
 			mainMin: DIFF_MIN
 		};
 		/**
+		* The right sidebar's copy of the same boundary.
+		*
+		* That surface is much narrower than a Conversation tab, so its floor and
+		* diff-pane minimum are smaller and its width is remembered separately.
+		*/
+		const RIGHTBAR_SIDE_BOUNDS = {
+			fallback: 200,
+			min: 150,
+			max: 340,
+			mainMin: 150
+		};
+		/**
 		* The split's bounds.
 		*
 		* `fallback` and `max` are shares, because that is the unit that is saved;
@@ -3108,6 +3615,11 @@ window.__ModuleLoader__.load({
 		const SIDE_STORE = {
 			key: LAYOUT_KEY,
 			field: "sideWidth"
+		};
+		/** Where the right sidebar's narrower panel width is remembered. */
+		const RIGHTBAR_SIDE_STORE = {
+			key: LAYOUT_KEY,
+			field: "rightbarSideWidth"
 		};
 		/** Where the split's share is remembered. */
 		const FILES_STORE = {
@@ -3197,6 +3709,11 @@ window.__ModuleLoader__.load({
 				bounds: SIDE_BOUNDS,
 				declarations: "border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;"
 			}),
+			resizablePanelCss(".dsh-cg-root[data-rightbar] .dsh-cg-side", {
+				property: "--dsh-cg-side-width",
+				bounds: RIGHTBAR_SIDE_BOUNDS,
+				declarations: "border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;"
+			}),
 			`.dsh-cg-pane{display:flex;flex-direction:column;flex:1 1 0;min-height:${FILES_BOUNDS.min}px}`,
 			".dsh-cg-files{position:relative;flex-grow:var(--dsh-cg-files-grow,1)}",
 			".dsh-cg-history{flex-grow:var(--dsh-cg-history-grow,1)}",
@@ -3204,11 +3721,11 @@ window.__ModuleLoader__.load({
 			`.${GIT_ROOT_CLASS}[data-resizing],.${GIT_ROOT_CLASS}[data-resizing] *{user-select:none}`,
 			".dsh-cg-head{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px}",
 			".dsh-cg-head-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.02em}",
-			".dsh-cg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 8px 8px 8px}",
+			".dsh-cg-panel-list{flex:1 1 auto;min-height:0;padding:0 8px 8px 8px;scrollbar-gutter:stable}",
 			".dsh-cg-virtual{position:relative}",
 			".dsh-cg-slot{position:absolute;left:0;right:0}",
-			".dsh-cg-list,.dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}",
-			".dsh-cg-list:hover,.dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
+			".dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}",
+			".dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
 			".dsh-cg-commit-note:focus-visible{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}",
 			".dsh-cg-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;cursor:pointer}",
 			".dsh-cg-icon:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}",
@@ -3280,11 +3797,25 @@ window.__ModuleLoader__.load({
 			".dsh-cg-branch-list-wrap+.dsh-cg-dialog-hint{margin-top:8px}",
 			".dsh-cg-dialog-body{display:flex;flex-direction:column;gap:8px}",
 			".dsh-cg-dialog-text{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary);white-space:pre-wrap;word-break:break-word}",
-			".dsh-cg-settings-dialog{width:min(620px,100%)}",
-			".dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0}",
+			".dsh-cg-settings-detail{display:flex;flex-direction:column;gap:16px;min-width:0}",
+			".dsh-cg-settings-error{margin:0;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}",
+			".dsh-cg-entry-settings{display:flex;flex-direction:column;gap:8px;min-width:0}",
+			".dsh-cg-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}",
+			".dsh-cg-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}",
+			".dsh-cg-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}",
+			".dsh-cg-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}",
+			".dsh-cg-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}",
+			".dsh-cg-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}",
+			".dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}",
+			".dsh-cg-settings-loading{margin:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.7}",
 			".dsh-cg-settings-field{display:flex;flex-direction:column;gap:8px;min-width:0}",
+			".dsh-cg-settings-model-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;min-width:0}",
+			".dsh-cg-settings-model-copy{display:flex;flex-direction:column;gap:8px;flex:1 1 180px;min-width:0}",
+			".dsh-cg-settings-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}",
+			".dsh-cg-settings-field-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}",
+			".dsh-cg-settings-prompt-field{padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-cg-settings-label{color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}",
-			".dsh-cg-settings-picker{display:flex;flex-direction:column;min-width:0}",
+			".dsh-cg-settings-picker{display:flex;flex-direction:column;flex:0 1 420px;width:420px;max-width:100%;min-width:240px}",
 			".dsh-cg-settings-picker-trigger{anchor-name:var(--dsh-cg-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}",
 			".dsh-cg-settings-picker-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}",
 			".dsh-cg-settings-picker-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}",
@@ -3329,7 +3860,6 @@ window.__ModuleLoader__.load({
 			".dsh-cg-settings-prompt-frame{display:block;box-sizing:border-box;width:100%;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2)}",
 			".dsh-cg-settings-prompt-frame:focus-within{border-color:var(--dsw-alias-state-business-primary)}",
 			".dsh-cg-settings-prompt{display:block;box-sizing:border-box;width:100%;height:250px;padding:8px 10px;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.6;resize:none}",
-			".dsh-cg-settings-prompt-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}",
 			".dsh-cg-settings-note{margin:0;flex:1 1 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.5}",
 			".dsh-cg-settings-reset{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;line-height:1.5;cursor:pointer}",
 			".dsh-cg-settings-reset:hover:not(:disabled){text-decoration:underline}",
@@ -3352,17 +3882,15 @@ window.__ModuleLoader__.load({
 			".dsh-cg-commit-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 			".dsh-cg-commit-note{flex:none;margin:0;max-height:calc(5 * 1.45em);overflow-y:auto;overscroll-behavior:contain;padding-right:calc(var(--dsh-scrollbar-width,5px) + 4px);white-space:pre-line;overflow-wrap:anywhere;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:1.45}",
 			".dsh-cg-commit-note:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;border-radius:var(--dsw-radius-sm)}",
-			`.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:24px;border-radius:var(--dsw-radius-sm,6px)}`,
-			".dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}",
-			`.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:24px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
-			".dsh-cg-group-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}",
-			".dsh-cg-group-toggle[aria-expanded=true] .dsh-cg-group-chevron{transform:rotate(90deg)}",
-			".dsh-cg-group-chevron svg{width:14px;height:14px;display:block}",
-			".dsh-cg-group-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}",
-			".dsh-cg-group-head[data-actions=stage] .dsh-cg-group-toggle{padding-right:26px}",
-			".dsh-cg-group-head[data-actions=both] .dsh-cg-group-toggle{padding-right:46px}",
-			".dsh-cg-group-head .dsh-cg-row-action{height:24px}",
-			".dsh-cg-group-head:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-group-head .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}",
+			".dsh-cg-changes{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}",
+			".dsh-cg-change-filter{flex:none;display:flex;align-items:center;gap:4px;padding:0 16px 8px 10px}",
+			".dsh-cg-change-tags{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0}",
+			".dsh-cg-change-tags .dsh-cg-change-tag{flex:0 1 auto;min-width:0;gap:3px;height:20px;padding:0 6px;font-size:11px;line-height:16px}",
+			".dsh-cg-change-tag-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+			".dsh-cg-change-tag-count{flex:none;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}",
+			".dsh-cg-change-tag[aria-pressed=true] .dsh-cg-change-tag-count{color:var(--dsw-alias-label-secondary)}",
+			".dsh-cg-change-actions{flex:none;display:flex;align-items:center;gap:2px}",
+			".dsh-cg-change-actions .dsh-cg-row-action{opacity:1;pointer-events:auto;width:20px;height:20px}",
 			`.dsh-cg-row-wrap{position:relative;display:flex;align-items:center;height:26px;padding-right:4px;border-radius:var(--dsw-radius-sm,6px)}`,
 			".dsh-cg-row-wrap:hover{background:var(--dsw-alias-interactive-bg-hover)}",
 			".dsh-cg-row-wrap[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}",
@@ -3376,6 +3904,7 @@ window.__ModuleLoader__.load({
 			".dsh-cg-row-action:disabled{cursor:default}",
 			".dsh-cg-row-action[data-busy=true]{opacity:1;pointer-events:auto}",
 			".dsh-cg-row-action svg{width:16px;height:16px;display:block}",
+			".dsh-cg-row-action .dsh-cg-icon-discard{width:14px;height:14px}",
 			".dsh-cg-row-action[data-busy=true] svg{animation:dsh-cg-spin .9s linear infinite}",
 			".dsh-cg-badge{flex:none;width:13px;text-align:center;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary)}",
 			".dsh-cg-badge[data-kind=added]{color:var(--dsw-alias-state-success-primary)}",
@@ -3967,9 +4496,9 @@ window.__ModuleLoader__.load({
 			return `${side}:${path}`;
 		}
 		/**
-		* The identity one whole group's write is tracked under: a half and no path.
+		* The identity one whole list's write is tracked under: a half and no path.
 		*
-		* A group header's action covers every row in that half, so it is keyed by the
+		* The filter bar's bulk action covers every row in that half, so it is keyed by the
 		* half alone; the trailing separator is what keeps it from colliding with a path
 		* that happens to be empty.
 		*
@@ -4459,7 +4988,7 @@ window.__ModuleLoader__.load({
 		* padding computed here, so the row's spacing stays beside the rest of the
 		* tree's rules in `styles.ts` and a change of step is one declaration.
 		*
-		* @param depth - the row's level in the tree; a group header is 0 and its
+		* @param depth - the row's level in the tree; a top-level row is 0 and its
 		*   children start at 1.
 		* @returns the row's style.
 		*/
@@ -4474,22 +5003,6 @@ window.__ModuleLoader__.load({
 		*/
 		function refLabel(ref) {
 			return ref.replace(/^HEAD -> /, "").replace(/^tag: /, "");
-		}
-		/**
-		* One header's text: its label, and how many rows it is showing.
-		*
-		* The count is part of the line rather than a badge of its own, so the header
-		* reads as one sentence and stays one line however narrow the sidebar gets —
-		* the whole thing truncates as a unit instead of the count leaving first. It is
-		* written even at zero, because a pane or group that is empty and one the page
-		* never filled are two different states and only the count tells them apart.
-		*
-		* @param label - the header's name, already worded by the page's dictionary.
-		* @param count - the rows under it.
-		* @returns the header's text.
-		*/
-		function headText(label, count) {
-			return `${label} · ${count}`;
 		}
 		/**
 		* The busy glyph: the package's open ring, turned by the stylesheet.
@@ -4508,7 +5021,10 @@ window.__ModuleLoader__.load({
 		* @returns the Git page element.
 		*/
 		function GitView(props) {
-			const { t } = props;
+			const { t, pluginDetails, rightbar = false } = props;
+			const sideBounds = rightbar ? RIGHTBAR_SIDE_BOUNDS : SIDE_BOUNDS;
+			const sideStore = rightbar ? RIGHTBAR_SIDE_STORE : SIDE_STORE;
+			const pluginSettingsAvailable = (0, react.useSyncExternalStore)(pluginDetails.subscribe, pluginDetails.isAvailable, pluginDetails.isAvailable);
 			const page = (0, react.useRef)(null);
 			/** The changed-path pane at the top of the sidebar: the split's own box. */
 			const filesPane = (0, react.useRef)(null);
@@ -5204,7 +5720,7 @@ window.__ModuleLoader__.load({
 			* worktree.
 			*
 			* The request names no path: the Host resolves the side it acts on from the
-			* status it reads inside its write queue, so the group header covers every row
+			* status it reads inside its write queue, so the filter bar's bulk action covers every row
 			* that half holds without sending a tree of paths across the body. The half is
 			* the whole side, so the Host's routes for it match the group exactly.
 			*
@@ -5563,17 +6079,18 @@ window.__ModuleLoader__.load({
 			const current = doc !== null && doc.key === selectionKey(selection) ? doc : null;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				ref: page,
-				className: GIT_ROOT_CLASS,
+				className: rightbar ? `${GIT_ROOT_CLASS} dsh-cg-root-rightbar` : GIT_ROOT_CLASS,
 				"data-dsh-cool-git": "view",
-				"data-conversation-composer-overlay": "",
+				"data-rightbar": rightbar ? "" : void 0,
+				"data-conversation-composer-overlay": rightbar ? void 0 : "",
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(ResizablePanel, {
 						className: "dsh-cg-side",
 						root: page,
 						paneRef: column,
 						property: "--dsh-cg-side-width",
-						bounds: SIDE_BOUNDS,
-						store: SIDE_STORE,
+						bounds: sideBounds,
+						store: sideStore,
 						children: [
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(SideHead, {
 								t,
@@ -5599,7 +6116,9 @@ window.__ModuleLoader__.load({
 								commitScope,
 								onCommitScope: handleScopeChange,
 								undoing,
-								onUndoCommit: handleUndoCommit
+								onUndoCommit: handleUndoCommit,
+								showPluginSettings: pluginSettingsAvailable,
+								onOpenPluginSettings: () => pluginDetails.open()
 							}),
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitBar, {
 								t,
@@ -5645,7 +6164,7 @@ window.__ModuleLoader__.load({
 									className: "dsh-cg-head",
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: "dsh-cg-head-title",
-										children: headText(t("pane.history"), commits.length)
+										children: t("pane.history")
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 										className: "dsh-cg-tools",
 										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RemoteControl, {
@@ -5658,8 +6177,11 @@ window.__ModuleLoader__.load({
 											onPublish: publishRemote
 										})
 									})]
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "dsh-cg-list",
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+									className: "dsh-cg-panel-list",
+									axis: "y",
+									direction: "y",
+									shadeSize: LIST_SHADE_SIZE,
 									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(CommitList, {
 										t,
 										log,
@@ -5701,6 +6223,39 @@ window.__ModuleLoader__.load({
 					})
 				]
 			});
+		}
+		/**
+		* Bind the details-page navigation bridge to the conversation view.
+		*
+		* @param pluginDetails - late-bound navigation to this plugin's details page.
+		* @returns the conversation-View component.
+		*/
+		function createGitView(pluginDetails) {
+			return function GitPage(props) {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GitView, {
+					...props,
+					pluginDetails
+				});
+			};
+		}
+		/**
+		* Bind the details-page navigation bridge to the right-sidebar view.
+		*
+		* The right sidebar has no Conversation shell around it, so the root omits the
+		* composer-overlay opt-in and the stylesheet's rightbar rules replace the tab
+		* page's full-bleed assumptions.
+		*
+		* @param pluginDetails - late-bound navigation to this plugin's details page.
+		* @returns the right-sidebar tab component.
+		*/
+		function createGitRightbar(pluginDetails) {
+			return function GitRightbar(props) {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GitView, {
+					...props,
+					pluginDetails,
+					rightbar: true
+				});
+			};
 		}
 		/**
 		* The page's only error report.
@@ -5879,8 +6434,8 @@ window.__ModuleLoader__.load({
 			return `${group?.name ?? selection.provider} / ${model?.name ?? selection.model}`;
 		}
 		/**
-		* The Settings dialog: the model and prompt that write this Workspace's commit
-		* messages.
+		* The plugin-details settings form: the model and prompt that write a
+		* Workspace's commit messages.
 		*
 		* The two settings are asked together because they describe one call: Generate
 		* sends the changes to this model, told to answer in this prompt's terms, and a
@@ -5888,7 +6443,7 @@ window.__ModuleLoader__.load({
 		* too. Save writes both; the page reads both on every Generate, so nothing has
 		* to be refreshed or reloaded for the next generated message to use them.
 		*
-		* The model list is the deployment's catalog, read when the dialog opens rather
+		* The model list is the deployment's catalog, read when the form loads rather
 		* than at mount: models appear, disappear, and become available as providers are
 		* configured, and a list cached before a sign-in would offer routes the Host
 		* cannot call. It is drawn as the plugin's own picker rather than a native
@@ -5901,8 +6456,8 @@ window.__ModuleLoader__.load({
 		* keeps it against the field while the page scrolls or resizes, the platform's
 		* outside-pointer rule closes it on a click elsewhere (restated below, because
 		* the effort menu's portaled rows are the panel's own business), and
-		* `useModalLayer` puts it on the same layer stack as the dialog — so Escape
-		* closes the list before the dialog, Tab stays inside the open list, and focus
+		* `useModalLayer` puts it on the page's layer stack — so Escape closes the list
+		* first, Tab stays inside the open list, and focus
 		* returns to the field when the list closes. The panel is portaled to
 		* `document.body` because the dialog's body is a scrollport that would clip it.
 		*
@@ -5922,7 +6477,7 @@ window.__ModuleLoader__.load({
 		* they never look at. The ids are shown as the adapter spells them (`high`,
 		* `medium`, …) because that is exactly what a saved route stores.
 		*
-		* The field speaks the effective route: the saved one, or — while this Workspace
+		* The field speaks the effective route: the saved one, or — while the plugin
 		* has saved none — DSH's current default model, the one the user last chose in a
 		* session. The list holds only routes that can be saved, so it has no row for
 		* "the default" itself: choosing a model is what pins one, and until a reader does
@@ -5939,23 +6494,25 @@ window.__ModuleLoader__.load({
 		* retyping it — is how a later revision of the default reaches this Workspace.
 		* "Restore default" fills the box back in with today's text.
 		*
-		* The dialog is the platform's Modal, which owns the portal, the mask, Escape,
-		* focus return, and the two buttons' placement; the body is this plugin's own
-		* because the picker and the multi-line prompt field have no primitive here.
-		* Failures are the page's error dialog, not this card's body: the card is a
-		* form, and a request that never arrived is not one of its fields.
+		* The form lives on this plugin's details page rather than in a Modal. Both
+		* fields are written automatically: choosing a model saves at once, and a prompt
+		* edit saves shortly after typing stops and on blur. The form therefore has no
+		* Save control, and a failed write is stated in the form itself so the draft
+		* stays where it is for a retry.
 		*
-		* @param props.t - the page's translate seat.
-		* @param props.open - whether the dialog is showing.
-		* @param props.sessionId - the session whose Workspace these choices belong to.
-		* @param props.onClose - called by Cancel, the close button, Escape, or the mask.
-		* @param props.onError - called with the failure to state in the error dialog.
-		* @returns the dialog element.
+		* @param t - the plugin's translate seat.
+		* @returns the component registered in `plugins.bundle.config`.
 		*/
-		function SettingsDialog(props) {
-			const { t, open, sessionId, onClose, onError } = props;
-			const [loading, setLoading] = (0, react.useState)(false);
-			const [saving, setSaving] = (0, react.useState)(false);
+		function createGitSettings(t) {
+			return function GitSettings() {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(SettingsPanel, { t });
+			};
+		}
+		function SettingsPanel(props) {
+			const { t } = props;
+			const EntrySettings = (0, react.useMemo)(() => createEntrySettings(t), [t]);
+			const [loading, setLoading] = (0, react.useState)(true);
+			const [error, setError] = (0, react.useState)(null);
 			const [groups, setGroups] = (0, react.useState)([]);
 			const [defaultModel, setDefaultModel] = (0, react.useState)(null);
 			const [defaultPrompt, setDefaultPrompt] = (0, react.useState)("");
@@ -5985,11 +6542,63 @@ window.__ModuleLoader__.load({
 			const thumbRef = (0, react.useRef)(null);
 			/** Model keys whose effort list has been asked for, so one row asks once. */
 			const effortsAsked = (0, react.useRef)(/* @__PURE__ */ new Set());
+			/** The latest answer a save must carry; updated synchronously by its handlers. */
+			const latest = (0, react.useRef)({
+				selection: null,
+				prompt: ""
+			});
+			const alive = (0, react.useRef)(true);
+			const saveTimer = (0, react.useRef)(null);
+			const saveQueue = (0, react.useRef)(Promise.resolve());
+			/**
+			* Write both fields to the plugin-wide settings, serialized behind earlier
+			* writes so a quick model change and a prompt edit cannot land out of order.
+			*/
+			const persist = (0, react.useCallback)((nextSelection, nextPrompt) => {
+				saveQueue.current = saveQueue.current.then(async () => {
+					const result = await saveSettings(nextSelection, nextPrompt);
+					if (!alive.current) return;
+					if (result?.ok !== true) {
+						setError(failureLine(t, "label.settings", result ?? {}, "fallback.settings"));
+						return;
+					}
+					setError(null);
+				});
+			}, [t]);
+			const cancelPromptSave = (0, react.useCallback)(() => {
+				if (saveTimer.current !== null) {
+					clearTimeout(saveTimer.current);
+					saveTimer.current = null;
+				}
+			}, []);
+			/** Debounce prompt typing, so a long edit writes once after it settles. */
+			const queuePromptSave = (0, react.useCallback)(() => {
+				cancelPromptSave();
+				saveTimer.current = setTimeout(() => {
+					saveTimer.current = null;
+					persist(latest.current.selection, latest.current.prompt);
+				}, 500);
+			}, [cancelPromptSave, persist]);
+			/** Write a pending prompt edit at once, on blur or when leaving the page. */
+			const flushPromptSave = (0, react.useCallback)(() => {
+				if (saveTimer.current === null) return;
+				cancelPromptSave();
+				persist(latest.current.selection, latest.current.prompt);
+			}, [cancelPromptSave, persist]);
 			(0, react.useEffect)(() => {
-				if (!open) return;
+				alive.current = true;
+				return () => {
+					if (saveTimer.current !== null) {
+						cancelPromptSave();
+						persist(latest.current.selection, latest.current.prompt);
+					}
+					alive.current = false;
+				};
+			}, [cancelPromptSave, persist]);
+			(0, react.useEffect)(() => {
 				let cancelled = false;
 				setLoading(true);
-				setSaving(false);
+				setError(null);
 				setPickerOpen(false);
 				setQuery("");
 				setEffortOpen(null);
@@ -5997,39 +6606,31 @@ window.__ModuleLoader__.load({
 				setEffortFailures([]);
 				setEffortLoading([]);
 				effortsAsked.current.clear();
-				fetchSettings(sessionId).then((result) => {
+				fetchSettings().then((result) => {
 					if (cancelled) return;
 					setLoading(false);
 					if (result?.ok !== true) {
-						onClose();
-						onError({
-							title: t("title.settingsRead"),
-							lines: [failureLine(t, "label.settingsRead", result ?? {}, "fallback.settingsRead")]
-						});
+						setError(failureLine(t, "label.settingsRead", result ?? {}, "fallback.settingsRead"));
 						return;
 					}
 					const nextGroups = Array.isArray(result.groups) ? result.groups : [];
 					const builtIn = typeof result.defaultPrompt === "string" ? result.defaultPrompt : "";
+					const nextPrompt = typeof result.prompt === "string" ? result.prompt : builtIn;
+					const nextSelection = result.model ?? null;
 					setGroups(nextGroups);
 					setDefaultModel(result.defaultModel ?? null);
 					setDefaultPrompt(builtIn);
-					setPrompt(typeof result.prompt === "string" ? result.prompt : builtIn);
-					setSelection(result.model ?? null);
+					setPrompt(nextPrompt);
+					setSelection(nextSelection);
+					latest.current = {
+						selection: nextSelection,
+						prompt: nextPrompt
+					};
 				});
 				return () => {
 					cancelled = true;
 				};
-			}, [
-				open,
-				sessionId,
-				onClose,
-				onError,
-				t
-			]);
-			(0, react.useEffect)(() => {
-				if (!open || loading) return;
-				modelField.current?.focus();
-			}, [open, loading]);
+			}, [t]);
 			/**
 			* Close the list and forget what was typed into it.
 			*
@@ -6092,7 +6693,7 @@ window.__ModuleLoader__.load({
 				groups
 			]);
 			(0, react.useLayoutEffect)(() => {
-				if (!open || !pickerOpen) return;
+				if (!pickerOpen) return;
 				const measure = () => {
 					const trigger = modelField.current;
 					if (trigger === null) return;
@@ -6124,7 +6725,7 @@ window.__ModuleLoader__.load({
 					window.removeEventListener("resize", measure);
 					window.removeEventListener("scroll", followScroll, true);
 				};
-			}, [open, pickerOpen]);
+			}, [pickerOpen]);
 			(0, _deepseek_ai_dsh_client_ui_primitives.useModalLayer)(panelRef, pickerOpen, closePicker);
 			/**
 			* Close the panel on a click anywhere but the field, the panel, or a menu row.
@@ -6173,16 +6774,26 @@ window.__ModuleLoader__.load({
 			/**
 			* Take one route and close the list.
 			*
-			* Choosing a route is what pins it for this Workspace. The list has no row for
-			* "the default", so a Workspace that has saved nothing keeps following DSH
+			* Choosing a route is what pins it for the plugin. The list has no row for
+			* "the default", so a plugin that has saved nothing keeps following DSH
 			* until a model is actually chosen. Focus is the platform's: the layer this
 			* panel registered returns it to the field the list hung from when that layer
 			* closes.
 			*/
 			const choose = (0, react.useCallback)((next) => {
 				setSelection(next);
+				latest.current = {
+					selection: next,
+					prompt: latest.current.prompt
+				};
 				closePicker();
-			}, [closePicker]);
+				cancelPromptSave();
+				persist(next, latest.current.prompt);
+			}, [
+				cancelPromptSave,
+				closePicker,
+				persist
+			]);
 			/** Fold one provider's models away, or bring them back. */
 			const toggleGroup = (provider) => {
 				setCollapsed((current) => current.includes(provider) ? current.filter((entry) => entry !== provider) : [...current, provider]);
@@ -6227,48 +6838,6 @@ window.__ModuleLoader__.load({
 				setEffortOpen(key);
 				loadEfforts(route);
 			};
-			/**
-			* Close the dialog unless a save is in flight.
-			*
-			* The wrapper is stable because the platform's Modal takes `onClose` in its
-			* own effects: an inline function would re-register its layer on every
-			* keystroke and could pull focus back to the close button while the reader is
-			* editing the prompt.
-			*/
-			const requestClose = (0, react.useCallback)(() => {
-				if (!saving) onClose();
-			}, [onClose, saving]);
-			/**
-			* Store both answers and close on success.
-			*
-			* A failed write leaves the dialog open: the reason is in the page's error
-			* dialog, and the form still holds the choice that failed to save, so the
-			* reader can retry without reconstructing it.
-			*/
-			const submit = (0, react.useCallback)(() => {
-				if (loading || saving) return;
-				setSaving(true);
-				saveSettings(sessionId, selection, prompt).then((result) => {
-					setSaving(false);
-					if (result?.ok !== true) {
-						onError({
-							title: t("title.settings"),
-							lines: [failureLine(t, "label.settings", result ?? {}, "fallback.settings")]
-						});
-						return;
-					}
-					onClose();
-				});
-			}, [
-				loading,
-				onClose,
-				onError,
-				prompt,
-				saving,
-				selection,
-				sessionId,
-				t
-			]);
 			/**
 			* Draw one model row and the effort control that row owns.
 			*
@@ -6359,184 +6928,193 @@ window.__ModuleLoader__.load({
 					})]
 				}, key);
 			};
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
-				open,
-				onClose: requestClose,
-				title: t("settings.title"),
-				description: t("settings.description"),
-				closeLabel: t("dialog.close"),
-				className: "dsh-cg-settings-dialog",
-				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-					variant: "outline",
-					disabled: saving,
-					onClick: requestClose,
-					children: t("settings.cancel")
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
-					variant: "primary",
-					disabled: loading || saving,
-					onClick: submit,
-					children: saving ? t("settings.saving") : t("settings.save")
-				})] }),
-				children: loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-					className: "dsh-cg-dialog-hint",
-					children: t("settings.loading")
-				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: "dsh-cg-settings-body",
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cg-settings-field",
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
-								className: "dsh-cg-settings-label",
-								htmlFor: modelId,
-								children: t("settings.model")
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-								className: "dsh-cg-settings-picker",
-								children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-									ref: modelField,
-									id: modelId,
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: "dsh-cg-settings-detail",
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(EntrySettings, {}),
+					loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-cg-settings-loading",
+						children: t("settings.loading")
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: "dsh-cg-settings-body",
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: "dsh-cg-settings-field dsh-cg-settings-model-field",
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cg-settings-model-row",
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										className: "dsh-cg-settings-model-copy",
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+											className: "dsh-cg-settings-label",
+											htmlFor: modelId,
+											children: t("settings.model")
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+											className: "dsh-cg-settings-hint",
+											children: t("settings.modelHint")
+										})]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: "dsh-cg-settings-picker",
+										children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+											ref: modelField,
+											id: modelId,
+											type: "button",
+											className: "dsh-cg-settings-picker-trigger",
+											style: pickerAnchorStyle,
+											"aria-expanded": pickerOpen,
+											"aria-controls": pickerId,
+											onClick: () => {
+												setPickerOpen((current) => !current);
+												setQuery("");
+												setEffortOpen(null);
+											},
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												className: "dsh-cg-settings-picker-value",
+												children: triggerLabel
+											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												className: "dsh-cg-settings-picker-chevron",
+												"data-open": pickerOpen,
+												"aria-hidden": "true",
+												children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+											})]
+										})
+									}),
+									pickerOpen ? (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										id: pickerId,
+										ref: panelRef,
+										className: "dsh-cg-settings-popover",
+										role: "group",
+										"aria-label": t("settings.model"),
+										"data-side": pickerLayout.side,
+										style: {
+											...pickerAnchorStyle,
+											"--dsh-cg-picker-gap": `${PICKER_GAP}px`,
+											width: pickerLayout.width,
+											height: PICKER_HEIGHT,
+											zIndex: pickerLayout.zIndex
+										},
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+											className: "dsh-cg-settings-picker-search",
+											children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
+												type: "text",
+												className: "dsh-cg-settings-picker-input",
+												value: query,
+												placeholder: t("settings.modelSearch"),
+												"aria-label": t("settings.modelSearch"),
+												spellCheck: false,
+												onChange: (event) => setQuery(event.target.value)
+											})
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+											className: "dsh-cg-settings-picker-listwrap",
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+												className: "dsh-cg-settings-picker-list",
+												ref: listRef,
+												onScroll: measureThumb,
+												children: [
+													staleVisible && staleRoute !== null ? renderRouteRow(staleRoute, t("settings.modelUnavailable", { model: modelLabel(staleRoute, groups) }), true) : null,
+													staleVisible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+														className: "dsh-cg-settings-picker-rule",
+														role: "presentation"
+													}) : null,
+													visibleGroups.map((group) => {
+														const expanded = needle !== "" || !collapsed.includes(group.provider);
+														return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+															className: "dsh-cg-settings-picker-group",
+															children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+																className: "dsh-cg-settings-picker-group-sticky",
+																children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+																	type: "button",
+																	className: "dsh-cg-settings-picker-group-head",
+																	"aria-expanded": expanded,
+																	onClick: () => toggleGroup(group.provider),
+																	children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+																		className: "dsh-cg-settings-picker-group-name",
+																		children: group.name
+																	}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+																		className: "dsh-cg-settings-picker-group-arrow",
+																		"data-open": expanded,
+																		"aria-hidden": "true",
+																		children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
+																	})]
+																})
+															}), expanded ? group.models.map((option) => renderRouteRow({
+																provider: group.provider,
+																model: option.id
+															}, option.name, selection !== null && modelKey(selection) === modelKey({
+																provider: group.provider,
+																model: option.id
+															}))) : null]
+														}, group.provider);
+													}),
+													!staleVisible && visibleGroups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+														className: "dsh-cg-settings-picker-empty",
+														children: t("settings.searchEmpty")
+													}) : null
+												]
+											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+												ref: thumbRef,
+												className: "dsh-cg-settings-picker-thumb",
+												"aria-hidden": "true"
+											})]
+										})]
+									}), document.body) : null,
+									groups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+										className: "dsh-cg-settings-note",
+										children: t("settings.modelEmpty")
+									}) : null
+								]
+							})
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: "dsh-cg-settings-field dsh-cg-settings-prompt-field",
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: "dsh-cg-settings-field-head",
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
+									className: "dsh-cg-settings-label",
+									htmlFor: promptId,
+									children: t("settings.prompt")
+								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 									type: "button",
-									className: "dsh-cg-settings-picker-trigger",
-									style: pickerAnchorStyle,
-									"aria-expanded": pickerOpen,
-									"aria-controls": pickerId,
-									disabled: saving,
+									className: "dsh-cg-settings-reset",
+									disabled: defaultPrompt === "" || prompt === defaultPrompt,
 									onClick: () => {
-										setPickerOpen((current) => !current);
-										setQuery("");
-										setEffortOpen(null);
+										cancelPromptSave();
+										setPrompt(defaultPrompt);
+										latest.current = {
+											selection: latest.current.selection,
+											prompt: defaultPrompt
+										};
+										persist(latest.current.selection, defaultPrompt);
 									},
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: "dsh-cg-settings-picker-value",
-										children: triggerLabel
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										className: "dsh-cg-settings-picker-chevron",
-										"data-open": pickerOpen,
-										"aria-hidden": "true",
-										children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-									})]
-								})
-							}),
-							pickerOpen ? (0, react_dom.createPortal)(/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								id: pickerId,
-								ref: panelRef,
-								className: "dsh-cg-settings-popover",
-								role: "group",
-								"aria-label": t("settings.model"),
-								"data-side": pickerLayout.side,
-								style: {
-									...pickerAnchorStyle,
-									"--dsh-cg-picker-gap": `${PICKER_GAP}px`,
-									width: pickerLayout.width,
-									height: PICKER_HEIGHT,
-									zIndex: pickerLayout.zIndex
-								},
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-									className: "dsh-cg-settings-picker-search",
-									children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("input", {
-										type: "text",
-										className: "dsh-cg-settings-picker-input",
-										value: query,
-										placeholder: t("settings.modelSearch"),
-										"aria-label": t("settings.modelSearch"),
-										spellCheck: false,
-										onChange: (event) => setQuery(event.target.value)
-									})
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-									className: "dsh-cg-settings-picker-listwrap",
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-										className: "dsh-cg-settings-picker-list",
-										ref: listRef,
-										onScroll: measureThumb,
-										children: [
-											staleVisible && staleRoute !== null ? renderRouteRow(staleRoute, t("settings.modelUnavailable", { model: modelLabel(staleRoute, groups) }), true) : null,
-											staleVisible ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-												className: "dsh-cg-settings-picker-rule",
-												role: "presentation"
-											}) : null,
-											visibleGroups.map((group) => {
-												const expanded = needle !== "" || !collapsed.includes(group.provider);
-												return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-													className: "dsh-cg-settings-picker-group",
-													children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-														className: "dsh-cg-settings-picker-group-sticky",
-														children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-															type: "button",
-															className: "dsh-cg-settings-picker-group-head",
-															"aria-expanded": expanded,
-															onClick: () => toggleGroup(group.provider),
-															children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-																className: "dsh-cg-settings-picker-group-name",
-																children: group.name
-															}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-																className: "dsh-cg-settings-picker-group-arrow",
-																"data-open": expanded,
-																"aria-hidden": "true",
-																children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-															})]
-														})
-													}), expanded ? group.models.map((option) => renderRouteRow({
-														provider: group.provider,
-														model: option.id
-													}, option.name, selection !== null && modelKey(selection) === modelKey({
-														provider: group.provider,
-														model: option.id
-													}))) : null]
-												}, group.provider);
-											}),
-											!staleVisible && visibleGroups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-												className: "dsh-cg-settings-picker-empty",
-												children: t("settings.searchEmpty")
-											}) : null
-										]
-									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-										ref: thumbRef,
-										className: "dsh-cg-settings-picker-thumb",
-										"aria-hidden": "true"
-									})]
+									children: t("settings.promptReset")
 								})]
-							}), document.body) : null,
-							groups.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
-								className: "dsh-cg-settings-note",
-								children: t("settings.modelEmpty")
-							}) : null
-						]
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-						className: "dsh-cg-settings-field",
-						children: [
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("label", {
-								className: "dsh-cg-settings-label",
-								htmlFor: promptId,
-								children: t("settings.prompt")
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 								className: "dsh-cg-settings-prompt-frame",
 								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("textarea", {
 									id: promptId,
 									className: "dsh-cg-settings-prompt",
 									value: prompt,
-									disabled: saving,
 									maxLength: MAX_PROMPT_LENGTH,
 									spellCheck: false,
-									onChange: (event) => setPrompt(event.target.value)
+									onChange: (event) => {
+										const value = event.target.value;
+										setPrompt(value);
+										latest.current = {
+											selection: latest.current.selection,
+											prompt: value
+										};
+										queuePromptSave();
+									},
+									onBlur: flushPromptSave
 								})
-							}),
-							/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								className: "dsh-cg-settings-prompt-foot",
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-									className: "dsh-cg-settings-note",
-									children: t("settings.promptHint")
-								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-									type: "button",
-									className: "dsh-cg-settings-reset",
-									disabled: saving || defaultPrompt === "" || prompt === defaultPrompt,
-									onClick: () => setPrompt(defaultPrompt),
-									children: t("settings.promptReset")
-								})]
-							})
-						]
-					})]
-				})
+							})]
+						})]
+					}),
+					error === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+						className: "dsh-cg-settings-error",
+						role: "alert",
+						children: error
+					})
+				]
 			});
 		}
 		/**
@@ -6552,8 +7130,8 @@ window.__ModuleLoader__.load({
 		*
 		* The menu is read top to bottom as one sentence about the repository: the two
 		* rows that only re-read it (Refresh, Fetch) above the first rule, the two halves
-		* of the remote round trip taken on their own (Pull, Push) above the second, the
-		* branch rows (create, delete) above the third, and the merge under the last.
+		* of the remote round trip taken on their own (Pull, Push) above the second, and
+		* the three branch operations (merge, create, delete) under the third.
 		* Fetch sits with Refresh rather than with Pull because that is what it is — a
 		* read of the remotes, whose whole effect is that the numbers beside Sync and the
 		* remote branches in the picker become true — while Pull and Push sit apart from
@@ -6603,18 +7181,18 @@ window.__ModuleLoader__.load({
 		* @param props.onError - called with the failure to state in the error dialog.
 		* @param props.undoing - whether the last commit is being taken off the branch.
 		* @param props.onUndoCommit - called to take the last commit off the branch.
+		* @param props.showPluginSettings - whether DSH exposes plugin navigation.
+		* @param props.onOpenPluginSettings - opens this plugin's details page.
 		* @returns the header row.
 		*/
 		function SideHead(props) {
-			const { t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting, busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError, commitScope, onCommitScope, undoing, onUndoCommit } = props;
+			const { t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting, busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError, commitScope, onCommitScope, undoing, onUndoCommit, showPluginSettings, onOpenPluginSettings } = props;
 			/** Whether the More menu is showing. */
 			const [menuOpen, setMenuOpen] = (0, react.useState)(false);
 			/** Which decision the branch list is open for, or null while it is closed. */
 			const [pick, setPick] = (0, react.useState)(null);
 			/** Whether the delete dialog is showing. */
 			const [deleteOpen, setDeleteOpen] = (0, react.useState)(false);
-			/** Whether the Settings dialog is showing. */
-			const [settingsOpen, setSettingsOpen] = (0, react.useState)(false);
 			const onBranch = status?.ok === true;
 			const detached = status?.detached === true;
 			/**
@@ -6636,10 +7214,6 @@ window.__ModuleLoader__.load({
 			/** Close the delete dialog without deleting anything. */
 			const closeDelete = (0, react.useCallback)(() => {
 				setDeleteOpen(false);
-			}, []);
-			/** Close the Settings dialog without saving anything. */
-			const closeSettings = (0, react.useCallback)(() => {
-				setSettingsOpen(false);
 			}, []);
 			/**
 			* Delete the branches the dialog confirmed, and close it when the answer is in.
@@ -6699,14 +7273,15 @@ window.__ModuleLoader__.load({
 				else if (id === "branch-create") setPick("create");
 				else if (id === "branch-delete") setDeleteOpen(true);
 				else if (id === "merge-from") setPick("merge-from");
-				else if (id === "settings") setSettingsOpen(true);
+				else if (id === "settings") onOpenPluginSettings();
 			}, [
 				onRefresh,
 				onFetch,
 				onPull,
 				onPush,
 				onCommitScope,
-				onUndoCommit
+				onUndoCommit,
+				onOpenPluginSettings
 			]);
 			const menuItems = [
 				{
@@ -6751,6 +7326,10 @@ window.__ModuleLoader__.load({
 					id: "branches"
 				},
 				{
+					id: "merge-from",
+					label: t("head.mergeFrom")
+				},
+				{
 					id: "branch-create",
 					label: t("head.branchCreate")
 				},
@@ -6758,23 +7337,13 @@ window.__ModuleLoader__.load({
 					id: "branch-delete",
 					label: t("head.branchDelete")
 				},
-				{
-					type: "separator",
-					id: "merge"
-				},
-				{
-					id: "merge-from",
-					label: t("head.mergeFrom")
-				},
-				{
+				...showPluginSettings ? [{
 					type: "separator",
 					id: "settings-separator"
-				},
-				{
+				}, {
 					id: "settings",
-					label: t("head.settings"),
-					disabled: !onBranch
-				}
+					label: t("head.settings")
+				}] : []
 			];
 			const label = detached ? `HEAD ${status?.head?.short ?? ""}`.trim() : status?.branch === void 0 || status.branch === "" ? t("head.currentBranch") : status.branch;
 			const workspaceName = status?.workspace?.title ?? workspaceFallback(status);
@@ -6842,13 +7411,6 @@ window.__ModuleLoader__.load({
 						busy: deleting,
 						onClose: closeDelete,
 						onConfirm: confirmDelete,
-						onError
-					}),
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(SettingsDialog, {
-						t,
-						open: settingsOpen,
-						sessionId,
-						onClose: closeSettings,
 						onError
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -7147,9 +7709,10 @@ window.__ModuleLoader__.load({
 		* because there is no branch it could sensibly default to — and that mark is what
 		* the footer's button applies. The click itself applies nothing, because every
 		* one of these operations rewrites the working tree and a stray click on a
-		* scrolling list must not do that. The filter narrows the groups as it is typed,
-		* dropping a selection it has just hidden, and Escape closes the dialog the way
-		* the Modal's own layer does it.
+		* scrolling list must not do that; a switch's rows take a double-click as the
+		* deliberate confirm, while a create and a merge still wait for the footer. The
+		* filter narrows the groups as it is typed, dropping a selection it has just
+		* hidden, and Escape closes the dialog the way the Modal's own layer does it.
 		*
 		* The list is read when the dialog opens, never before and never cached: this is
 		* the only question the page asks that the tab's own mount does not already
@@ -7310,6 +7873,31 @@ window.__ModuleLoader__.load({
 			* @returns true when the footer may apply that branch.
 			*/
 			const applicable = (name) => mode === "create" ? name !== null && nameInput !== "" : name !== null && name !== current;
+			const canConfirm = applicable(picked);
+			/**
+			* Apply a branch, whether the footer was pressed or a switch row was
+			* double-clicked.
+			*/
+			const apply = (name) => {
+				if (name === null || !applicable(name)) return;
+				onConfirm(mode === "create" ? nameInput : name, name);
+			};
+			/** Apply the dialog's selection, for the footer button and Enter key alike. */
+			const confirm = () => {
+				apply(picked);
+			};
+			/**
+			* Confirm a create from the name or filter field on Enter.
+			*
+			* The IME guard keeps the Enter that commits a composition from also
+			* submitting the branch name.
+			*/
+			const confirmOnEnter = (event) => {
+				if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+				if (!canConfirm) return;
+				event.preventDefault();
+				confirm();
+			};
 			let content;
 			if (noRepo) content = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 				className: "dsh-cg-dialog-hint",
@@ -7331,7 +7919,8 @@ window.__ModuleLoader__.load({
 						const value = event.target.value;
 						setFilter(value);
 						setPicked(shownFor(value).some((row) => row.name === picked) ? picked : null);
-					}
+					},
+					onKeyDown: mode === "create" ? confirmOnEnter : void 0
 				}),
 				branches === null ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 					className: "dsh-cg-dialog-hint",
@@ -7362,6 +7951,10 @@ window.__ModuleLoader__.load({
 									event.preventDefault();
 								},
 								onClick: () => setPicked(row.name),
+								onDoubleClick: mode === "switch" ? () => {
+									setPicked(row.name);
+									apply(row.name);
+								} : void 0,
 								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: "dsh-cg-branch-row-name",
 									children: row.name
@@ -7383,7 +7976,6 @@ window.__ModuleLoader__.load({
 					children: t("branch.truncated")
 				}) : null
 			] });
-			const canConfirm = applicable(picked);
 			const confirmLabel = t(copy.confirm);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Modal, {
 				open,
@@ -7400,7 +7992,8 @@ window.__ModuleLoader__.load({
 						placeholder: t("create.name"),
 						"aria-label": t("create.name"),
 						modalAutofocus: true,
-						onChange: (event) => setName(event.target.value)
+						onChange: (event) => setName(event.target.value),
+						onKeyDown: confirmOnEnter
 					}) : null,
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						variant: "outline",
@@ -7410,9 +8003,7 @@ window.__ModuleLoader__.load({
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Button, {
 						variant: "primary",
 						disabled: !canConfirm,
-						onClick: () => {
-							if (picked !== null) onConfirm(mode === "create" ? nameInput : picked, picked);
-						},
+						onClick: confirm,
 						children: confirmLabel
 					})
 				] }),
@@ -8025,43 +8616,42 @@ window.__ModuleLoader__.load({
 		}
 		/** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
 		const CHANGE_OVERSCAN_ROWS = 8;
+		/** How far a sidebar list dissolves into its pane at a continued edge. */
+		const LIST_SHADE_SIZE = 28;
 		/**
-		* Flatten the open groups and folders into fixed-height rows.
+		* Flatten the open folders of the selected list into fixed-height rows.
 		*
-		* Only rows that are open are returned: a closed group stops after its header,
-		* and a closed folder stops before its children. The row order
-		* stays the tree's — staged above unstaged, folders before files at every level
-		* — so virtualising the list changes nothing about what is on screen.
+		* Only rows that are open are returned: a closed folder stops before its
+		* children. The row order stays the tree's — folders before files at every
+		* level — so virtualising the list changes nothing about what is on screen.
 		*
-		* @param visible - the paths of each half, in the order Git listed them.
-		* @param trees - the built folder tree of each half.
-		* @param closedSides - the halves whose children are folded away.
+		* @param side - the list the rows belong to.
+		* @param tree - the built folder tree of that list.
 		* @param collapsed - the folders whose children are folded away.
 		* @returns the rows with their offsets, and the total height.
 		*/
-		function buildChangeLayout(visible, trees, closedSides, collapsed) {
+		function buildChangeLayout(side, tree, collapsed) {
 			const rows = [];
 			let offset = 0;
-			let groups = 0;
-			const pushFile = (side, file, depth) => {
+			const pushFile = (file, depth) => {
 				rows.push({
 					key: `file:${rowKey(side, file.path)}`,
 					top: offset,
-					height: 26,
+					height: 28,
 					kind: "file",
 					side,
 					depth,
 					file
 				});
-				offset += 26;
+				offset += 28;
 			};
-			const pushFolder = (side, folder, depth) => {
+			const pushFolder = (folder, depth) => {
 				const key = rowKey(side, folder.path);
 				const open = !collapsed.has(key);
 				rows.push({
 					key: `folder:${key}`,
 					top: offset,
-					height: 24,
+					height: 26,
 					kind: "folder",
 					side,
 					depth,
@@ -8070,33 +8660,13 @@ window.__ModuleLoader__.load({
 					untracked: folder.untracked,
 					folder
 				});
-				offset += 24;
+				offset += 26;
 				if (!open) return;
-				for (const child of folder.folders) pushFolder(side, child, depth + 1);
-				for (const file of folder.files) pushFile(side, file, depth + 1);
+				for (const child of folder.folders) pushFolder(child, depth + 1);
+				for (const file of folder.files) pushFile(file, depth + 1);
 			};
-			for (const side of SIDES) {
-				const files = visible[side];
-				if (files.length === 0) continue;
-				if (groups > 0) offset += 4;
-				groups += 1;
-				const open = !closedSides.has(side);
-				const tree = trees[side];
-				rows.push({
-					key: `group:${side}`,
-					top: offset,
-					height: 24,
-					kind: "group",
-					side,
-					open,
-					count: files.length,
-					untracked: tree.untracked
-				});
-				offset += 24;
-				if (!open) continue;
-				for (const folder of tree.folders) pushFolder(side, folder, 1);
-				for (const file of tree.files) pushFile(side, file, 1);
-			}
+			for (const folder of tree.folders) pushFolder(folder, 0);
+			for (const file of tree.files) pushFile(file, 0);
 			return {
 				rows,
 				height: offset
@@ -8125,44 +8695,42 @@ window.__ModuleLoader__.load({
 			return low;
 		}
 		/**
-		* The changed-path pane: both halves, stacked.
+		* The changed-path pane: a filter bar above one directory tree.
 		*
-		* The index's rows come first, under `Staged changes`, then the worktree's under
-		* `Changes` — the order a commit reads in, and the order the old list switch
-		* cycled through. Drawing both at once means a reader can see what is already
-		* staged while staging the rest, and a path that is both staged and edited again
-		* is one row under each header: the worktree's row offers `+`, the index's `−`.
-		* A half with nothing in it is not drawn at all: its header is the tree's root
-		* for the rows under it, so an empty one would be a heading for a list that is
-		* not there, and a zero is nothing a reader can act on. A clean tree therefore
-		* leaves the pane blank — the commit form is disabled at zero and the diff pane
-		* is back at its empty hint, so there is nothing left to explain.
+		* The bar carries a tag per list — changes, staged, conflicts — each with its
+		* count, and the tree below shows only the selected tag's paths. Until the
+		* reader picks one, the active tag is Conflicts whenever any conflict exists,
+		* and otherwise the first non-empty list in the bar's order — so staging the
+		* last unstaged path moves to Staged on its own. When a conflict first appears
+		* the pane switches to Conflicts even if another tag had been chosen; resolving
+		* the last conflict returns it to the automatic choice. Within a
+		* list the paths are grouped by directory rather than listed flat, so a run of
+		* files from one directory reads as one block and the directory is named once
+		* above them instead of on every row. A directory that only holds the next
+		* directory is folded into it (`buildFileTree` explains the rule), so the tree
+		* spends its rows on the directories a reader can actually stop at. The active
+		* list's bulk actions sit at the bar's right edge: `+` and discard for changes,
+		* `−` for staged, and the resolve-all check for conflicts.
 		*
-		* Each half is a disclosure of its own (`GroupHeader`): folding one away is how
-		* the reader makes room for the other without the pane forgetting that it is
-		* there. Within a half the paths are grouped by directory rather than listed
-		* flat, so a run of files from one directory reads as one block and the
-		* directory is named once above them instead of on every row. A directory that
-		* only holds the next directory is folded into it (`buildFileTree` explains the
-		* rule), so the tree spends its rows on the directories a reader can actually
-		* stop at.
-		*
-		* Groups and folders open by default — the pane exists to show what changed,
-		* and a reader who has just opened the tab should not have to unfold every
-		* directory to find out. A group or folder the reader closes stays closed across
-		* status refreshes, which is why the closed sets live here rather than being
-		* derived from the answer; one that disappears simply stops being drawn, and a
-		* new one arrives open.
+		* The tree's folders open by default — the pane exists to show what changed, and
+		* a reader who has just opened the tab should not have to unfold every directory
+		* to find out. A folder the reader closes stays closed across status refreshes,
+		* which is why the closed set lives here rather than being derived from the
+		* answer; one that disappears simply stops being drawn, and a new one arrives
+		* open. A path that is both staged and edited again is one row under Staged and
+		* one under Changes, with `−` and `+` respectively.
 		*
 		* The open rows are laid out by height and only those in the scrollport (plus a
 		* small overscan) are mounted. A repository with tens of thousands of changed
 		* files therefore costs the same to paint and to scroll as one with a screenful:
 		* the list never creates the buttons and tooltips for every changed path at once.
+		* The scroller is `PanelShadow`, which masks the rows at whichever edge hides
+		* more of the tree and keeps the scrollbar outside that mask.
 		*
 		* @param props.t - the page's translate seat.
 		* @param props.status - the current status answer.
 		* @param props.loaded - at least one answer has arrived.
-		* @param props.files - every changed path; each half picks its own rows.
+		* @param props.files - every changed path; each tag picks its own rows.
 		* @param props.selection - the current selection, for the selected row's state.
 		* @param props.staging - the row whose index write is in flight, as `side:path`.
 		* @param props.discarding - the row whose discard is in flight, as `side:path`.
@@ -8175,20 +8743,33 @@ window.__ModuleLoader__.load({
 		* @param props.onMarkAllResolved - stages every conflicted path as resolved.
 		* @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
 		* @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
-		* @param props.onStageAll - moves one whole half in or out of the index.
+		* @param props.onStageAll - moves one whole list in or out of the index.
 		* @param props.onDiscardAll - opens the confirmation for every worktree change.
-		* @returns the list body.
+		* @returns the filter bar and list body.
 		*/
+		const CHANGE_TAG_ORDER = [
+			"unstaged",
+			"staged",
+			"conflict"
+		];
+		const CHANGE_TAG_KEY = {
+			staged: "filter.staged",
+			unstaged: "filter.unstaged",
+			conflict: "filter.conflict"
+		};
 		function ChangeList(props) {
 			const { t, status, loaded, files, selection, staging, discarding, marking, markingAll, onSelect, onToggleStage, onDiscard, onMarkResolved, onMarkAllResolved, onToggleFolderStage, onDiscardFolder, onStageAll, onDiscardAll } = props;
-			/** The groups the reader closed. */
-			const [closedSides, setClosedSides] = (0, react.useState)(() => /* @__PURE__ */ new Set());
+			/**
+			* The filter tag the reader explicitly chose, or null while the selection
+			* follows the automatic order: conflicts first, then the bar's own order.
+			*/
+			const [chosenSide, setChosenSide] = (0, react.useState)(null);
 			/**
 			* The folders the reader closed, keyed by `side:path`.
 			*
-			* The side is part of the key because every list is on screen at once: the
-			* same directory can hold an index row and a worktree row, and closing one
-			* tree must not close the other.
+			* The side is part of the key because switching tags returns to a tree whose
+			* folders keep their own state: the same directory can hold an index row and a
+			* worktree row, and closing one must not close the other.
 			*/
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const visible = (0, react.useMemo)(() => ({
@@ -8201,10 +8782,16 @@ window.__ModuleLoader__.load({
 				staged: buildFileTree(visible.staged),
 				unstaged: buildFileTree(visible.unstaged)
 			}), [visible]);
-			const layout = (0, react.useMemo)(() => buildChangeLayout(visible, trees, closedSides, collapsed), [
-				visible,
+			const conflictPresent = visible.conflict.length > 0;
+			const hadConflicts = (0, react.useRef)(conflictPresent);
+			(0, react.useEffect)(() => {
+				if (conflictPresent && !hadConflicts.current) setChosenSide(null);
+				hadConflicts.current = conflictPresent;
+			}, [conflictPresent]);
+			const activeSide = chosenSide ?? (conflictPresent ? "conflict" : CHANGE_TAG_ORDER.find((side) => visible[side].length > 0) ?? "unstaged");
+			const layout = (0, react.useMemo)(() => buildChangeLayout(activeSide, trees[activeSide], collapsed), [
+				activeSide,
 				trees,
-				closedSides,
 				collapsed
 			]);
 			const scroller = (0, react.useRef)(null);
@@ -8240,14 +8827,15 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => () => {
 				if (frame.current !== null) cancelAnimationFrame(frame.current);
 			}, []);
-			const toggleSide = (0, react.useCallback)((side) => {
-				setClosedSides((previous) => {
-					const next = new Set(previous);
-					if (next.has(side)) next.delete(side);
-					else next.add(side);
-					return next;
-				});
-			}, []);
+			/** Switch the filter tag and bring the new list back to its first row. */
+			const selectSide = (side) => {
+				setChosenSide(side);
+				const element = scroller.current;
+				if (element !== null) {
+					element.scrollTop = 0;
+					measure();
+				}
+			};
 			const toggleFolder = (0, react.useCallback)((key) => {
 				setCollapsed((previous) => {
 					const next = new Set(previous);
@@ -8273,21 +8861,7 @@ window.__ModuleLoader__.load({
 						top: row.top,
 						height: row.height
 					},
-					children: row.kind === "group" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GroupHeader, {
-						t,
-						side: row.side,
-						count: row.count,
-						untracked: row.untracked,
-						open: row.open,
-						onToggle: toggleSide,
-						staging,
-						discarding,
-						marking,
-						markingAll,
-						onMarkAllResolved,
-						onStageAll,
-						onDiscardAll
-					}) : row.kind === "folder" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
+					children: row.kind === "folder" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FolderRow, {
 						t,
 						side: row.side,
 						folder: row.folder,
@@ -8315,19 +8889,85 @@ window.__ModuleLoader__.load({
 					})
 				}, row.key))
 			});
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-				ref: scroller,
-				className: "dsh-cg-list",
-				onScroll: scheduleMeasure,
-				children: body
+			const activeCount = visible[activeSide].length;
+			const actionsBusy = staging !== null || discarding !== null || marking !== null;
+			const activeTree = trees[activeSide];
+			const showFilter = status === null || status.ok === true;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: "dsh-cg-changes",
+				children: [showFilter ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: "dsh-cg-change-filter",
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: "dsh-cg-change-tags",
+						role: "group",
+						"aria-label": t("filter.label"),
+						children: CHANGE_TAG_ORDER.map((side) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(_deepseek_ai_dsh_client_ui_primitives.Pill, {
+							className: "dsh-cg-change-tag",
+							active: activeSide === side,
+							"aria-pressed": activeSide === side,
+							onClick: () => selectSide(side),
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cg-change-tag-label",
+								children: t(CHANGE_TAG_KEY[side])
+							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: "dsh-cg-change-tag-count",
+								children: visible[side].length
+							})]
+						}, side))
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: "dsh-cg-change-actions",
+						children: activeSide === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.markAllResolved"),
+							busy: markingAll,
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onMarkAllResolved();
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
+						}) : activeSide === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.unstageAll"),
+							busy: staging === groupKey("staged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onStageAll("staged");
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {})
+						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.discardAll"),
+							busy: discarding === groupKey("unstaged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => onDiscardAll(activeCount, activeTree.untracked),
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
+							label: t("stage.stageAll"),
+							busy: staging === groupKey("unstaged"),
+							disabled: activeCount === 0 || actionsBusy,
+							onClick: () => {
+								setChosenSide(null);
+								onStageAll("unstaged");
+							},
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
+						})] })
+					})]
+				}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PanelShadow, {
+					ref: scroller,
+					className: "dsh-cg-panel-list",
+					axis: "y",
+					direction: "y",
+					shadeSize: LIST_SHADE_SIZE,
+					onScroll: scheduleMeasure,
+					children: body
+				})]
 			});
 		}
 		/**
 		* One trailing row action: a glyph button with this page's own bubble.
 		*
-		* Every row and group header ends in the controls that move its path, discard
-		* its change, or mark its conflict resolved, and those controls differ only in
-		* their glyph, their labels, and the write behind them. The bubble's pace and
+		* Every tree row and the filter bar's bulk actions end in controls that move its
+		* path, discard its change, or mark its conflict resolved, and those controls
+		* differ only in their glyph, their labels, and the write behind them. The bubble's pace and
 		* cap, the accessible name that is not always the bubble's text, and the spinner
 		* that stands in while the write is in flight are therefore stated once here
 		* rather than at each site.
@@ -8358,101 +8998,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* The header is the tree's root, styled and behaving like a folder row: the same
-		* height, type, chevron, hover fill and trailing actions. Its children — the root
-		* folders and the files that sit at the repository root — start one indentation
-		* step in (`depth` 1), so the two groups and the trees under them read as one
-		* tree rather than as two headings above two separate trees.
-		*
-		* The header is a disclosure button across the whole width — the row is the
-		* target, not a chevron beside it — and it carries the half's count, so the
-		* header and the rows under it always describe the same thing. Its trailing
-		* actions are the row actions' own glyphs, standing for the whole half: the
-		* index's offers `−` (unstage), the worktree's offers discard and `+`, and the
-		* conflict list offers its rows' own check. They share the rows' reveal and are
-		* siblings of the disclosure button, never children of it: a button inside a
-		* button is invalid markup, and its clicks would bubble as a fold.
-		*
-		* A group action covers paths the reader cannot see as well as the ones on
-		* screen — a closed folder or a folded group is still part of what `+` and `−`
-		* mean. The Host re-reads the status inside its write queue, so the request
-		* names no paths at all and the counts here are context rather than a list. The
-		* conflict list's check is the exception that proves the rule: `git add` names
-		* the files it resolves, so that one is sent one path at a time.
-		*
-		* @param props.t - the page's translate seat.
-		* @param props.side - the half this group draws.
-		* @param props.count - how many paths the half holds.
-		* @param props.untracked - whether any path in the half is untracked.
-		* @param props.open - whether the group is unfolded.
-		* @param props.onToggle - asks the page to fold or unfold the group.
-		* @param props.staging - the row whose index write is in flight, as `side:path`.
-		* @param props.discarding - the row whose discard is in flight, as `side:path`.
-		* @param props.marking - the conflicted path whose resolution write is in flight.
-		* @param props.markingAll - whether every conflicted path is being marked at once.
-		* @param props.onMarkAllResolved - stages every conflicted path as resolved.
-		* @param props.onStageAll - moves the whole half in or out of the index.
-		* @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
-		* @returns the group header.
-		*/
-		function GroupHeader(props) {
-			const { t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll, onMarkAllResolved, onStageAll, onDiscardAll } = props;
-			const actionsBusy = staging !== null || discarding !== null || marking !== null;
-			const stageBusy = staging === groupKey(side);
-			const discardBusy = discarding === groupKey("unstaged");
-			const actions = side === "unstaged" ? "both" : "stage";
-			const stageable = side === "conflict" ? null : side;
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				className: "dsh-cg-group-head",
-				"data-actions": actions,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
-					type: "button",
-					className: "dsh-cg-group-toggle",
-					"aria-expanded": open,
-					onClick: () => onToggle(side),
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cg-group-chevron",
-						"aria-hidden": "true",
-						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconChevronRight, {})
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: "dsh-cg-group-label",
-						children: headText(t(GROUP_KEY[side]), count)
-					})]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-					className: "dsh-cg-row-actions",
-					children: [
-						side === "conflict" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t("stage.markAllResolved"),
-							busy: markingAll,
-							disabled: count === 0 || actionsBusy,
-							onClick: onMarkAllResolved,
-							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconCheck, {})
-						}) : null,
-						side === "unstaged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t("stage.discardAll"),
-							busy: discardBusy,
-							disabled: count === 0 || actionsBusy,
-							onClick: () => onDiscardAll(count, untracked),
-							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
-						}) : null,
-						stageable === null ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
-							label: t(stageable === "staged" ? "stage.unstageAll" : "stage.stageAll"),
-							busy: stageBusy,
-							disabled: count === 0 || actionsBusy,
-							onClick: () => onStageAll(stageable),
-							icon: stageable === "staged" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconMinus, {}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconPlus, {})
-						})
-					]
-				})]
-			});
-		}
-		/** The dictionary entry each list's heading is worded from. */
-		const GROUP_KEY = {
-			staged: "stage.staged",
-			unstaged: "stage.unstaged",
-			conflict: "stage.conflict"
-		};
 		/**
 		* One folder row of the flattened tree.
 		*
@@ -8526,7 +9071,7 @@ window.__ModuleLoader__.load({
 						busy: discardBusy,
 						disabled: actionsBusy,
 						onClick: () => onDiscardFolder(folder.path, folder.count, folder.untracked),
-						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
+						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
 					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
 						label: t(side === "staged" ? "stage.unstage" : "stage.stage"),
 						ariaLabel: t(side === "staged" ? "stage.unstageFolder" : "stage.stageFolder", { path: folder.path }),
@@ -8658,7 +9203,7 @@ window.__ModuleLoader__.load({
 						busy: discardBusy,
 						disabled: actionsBusy,
 						onClick: () => onDiscard(file),
-						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, {})
+						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconUndo2, { className: "dsh-cg-icon-discard" })
 					}) : null, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowAction, {
 						label: actionTip,
 						ariaLabel: actionLabel,
@@ -8675,9 +9220,9 @@ window.__ModuleLoader__.load({
 		* rename's old path trailing it — then its state, spelled out rather than
 		* lettered, the same `· ` separator the pane headers use.
 		*
-		* The half the row stands for is deliberately absent: the group header above it
-		* already names the list, so repeating it in every bubble would only add a word
-		* the row cannot be mistaken about.
+		* The half the row stands for is deliberately absent: the selected filter tag
+		* above it already names the list, so repeating it in every bubble would only add
+		* a word the row cannot be mistaken about.
 		*
 		* @param t - the page's translate seat.
 		* @param file - the row's changed path.
@@ -9809,16 +10354,77 @@ window.__ModuleLoader__.load({
 				children: props.text
 			});
 		}
+		// src/client/plugin-icon.tsx
+		/**
+		* The plugin's own artwork for the right-sidebar guide entry.
+		*
+		* The browser half ships as one script, so the SVG is embedded at build time
+		* instead of resolving the package's `icon.svg` at runtime.
+		*/
+		const ICON_URL = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzQ1Nl83MikiPgo8cGF0aCBkPSJNMjQgOEMyNC43NDYgOC4wMDAwOSAyNS40NzcyIDguMjA4ODEgMjYuMTEwOSA4LjYwMjZDMjYuNzQ0NSA4Ljk5NjM5IDI3LjI1NTQgOS41NTk1NCAyNy41ODU4IDEwLjIyODRDMjcuOTE2MyAxMC44OTczIDI4LjA1MyAxMS42NDUzIDI3Ljk4MDcgMTIuMzg3OEMyNy45MDg0IDEzLjEzMDQgMjcuNjI5OCAxMy44Mzc5IDI3LjE3NjUgMTQuNDMwNEMyNi43MjMyIDE1LjAyMyAyNi4xMTMyIDE1LjQ3NjkgMjUuNDE1NSAxNS43NDFDMjQuNzE3NyAxNi4wMDUxIDIzLjk2IDE2LjA2ODggMjMuMjI4IDE1LjkyNDlDMjIuNDk2IDE1Ljc4MSAyMS44MTg4IDE1LjQzNTIgMjEuMjcyOSAxNC45MjY3QzIwLjcyNyAxNC40MTgxIDIwLjMzNDMgMTMuNzY3IDIwLjEzOSAxMy4wNDdDMTguMzI1NCAxMy4yNDM0IDE2LjYzMzUgMTQuMDUzOCAxNS4zNDM2IDE1LjM0MzZDMTQuMDUzOCAxNi42MzM1IDEzLjI0MzQgMTguMzI1NSAxMy4wNDcgMjAuMTM5QzEzLjk4MTUgMjAuMzkzOSAxNC43OTE4IDIwLjk3OTEgMTUuMzI3NSAyMS43ODYxQzE1Ljg2MzMgMjIuNTkzMSAxNi4wODgxIDIzLjU2NzEgMTUuOTYwMiAyNC41MjcyQzE1LjgzMjMgMjUuNDg3NCAxNS4zNjA0IDI2LjM2ODYgMTQuNjMyMiAyNy4wMDcyQzEzLjkwMzkgMjcuNjQ1OCAxMi45Njg2IDI3Ljk5ODYgMTIgMjhDMTEuMDI1NyAyOC4wMDEgMTAuMDg0NiAyNy42NDYzIDkuMzUzMjcgMjcuMDAyNkM4LjYyMTkzIDI2LjM1ODkgOC4xNTA2NiAyNS40NzA1IDguMDI3OTIgMjQuNTA0QzcuOTA1MTcgMjMuNTM3NSA4LjEzOTM5IDIyLjU1OTQgOC42ODY2IDIxLjc1MzNDOS4yMzM4MiAyMC45NDcyIDEwLjA1NjQgMjAuMzY4NiAxMSAyMC4xMjZWOUMxMSA4LjczNDc4IDExLjEwNTQgOC40ODA0MyAxMS4yOTI5IDguMjkyODlDMTEuNDgwNCA4LjEwNTM2IDExLjczNDggOCAxMiA4QzEyLjI2NTIgOCAxMi41MTk2IDguMTA1MzYgMTIuNzA3MSA4LjI5Mjg5QzEyLjg5NDYgOC40ODA0MyAxMyA4LjczNDc4IDEzIDlWMTUuMDAxQzEzLjg0MTkgMTMuODc4NyAxNC45MTA2IDEyLjk0NjEgMTYuMTM2NiAxMi4yNjM4QzE3LjM2MjYgMTEuNTgxNiAxOC43MTg0IDExLjE2NDkgMjAuMTE2IDExLjA0MUMyMC4zMzA0IDEwLjE3MjkgMjAuODI5NCA5LjQwMTczIDIxLjUzMzQgOC44NTA1MUMyMi4yMzc0IDguMjk5MjkgMjMuMTA1OSA3Ljk5OTg1IDI0IDhaIiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfNDU2XzcyKSIvPgo8L2c+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MF9saW5lYXJfNDU2XzcyIiB4MT0iMTcuOTk3OCIgeTE9IjgiIHgyPSIxNy45OTc4IiB5Mj0iMjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agb2Zmc2V0PSIwLjEwMDk2MiIgc3RvcC1jb2xvcj0iIzhGRThFOCIvPgo8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iIzdEOEZGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM3RDhGRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGNsaXBQYXRoIGlkPSJjbGlwMF80NTZfNzIiPgo8cmVjdCB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIGZpbGw9IndoaXRlIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2IDYpIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==";
+		/**
+		* Render the Git plugin's original gradient artwork.
+		* @param props - canvas size and layout class supplied by the guide.
+		* @returns an image of the package icon.
+		*/
+		function GitArtworkIcon({ size = 36, className, title }) {
+			return react.createElement("img", {
+				src: ICON_URL,
+				width: size,
+				height: size,
+				className,
+				alt: title ?? "",
+				"aria-hidden": title === void 0 ? true : void 0,
+				draggable: false
+			});
+		}
+		// src/client/plugin-details.ts
+		/**
+		* Create the bridge for one package's details page.
+		* @param packageName - npm package name of this plugin.
+		* @returns a bridge safe to read before any service has attached.
+		*/
+		function createPluginDetailsBridge(packageName) {
+			let source;
+			const listeners = /* @__PURE__ */ new Set();
+			const notify = () => {
+				for (const listener of [...listeners]) listener();
+			};
+			return {
+				attach(next) {
+					source = next;
+					notify();
+					return () => {
+						if (source !== next) return;
+						source = void 0;
+						notify();
+					};
+				},
+				subscribe(listener) {
+					listeners.add(listener);
+					return () => {
+						listeners.delete(listener);
+					};
+				},
+				isAvailable() {
+					return source !== void 0;
+				},
+				open() {
+					source?.openBundle(packageName);
+				}
+			};
+		}
 		// src/client/index.ts
 		/**
 		* Client entry for dsh-cool-git.
 		*
 		* Contributes the 'conversation.view' entry that becomes a tab in the session's
-		* tab bar. The page reads the session's repository over this package's own
-		* same-origin routes (see the Host half), so there are no optional collaborators
-		* here. The shell's composer seat and transcript width handles step aside while
-		* this tab is mounted — the handles through the root's composer-overlay hook,
-		* the seat through the View itself plus the stylesheet below.
+		* tab bar, and a matching tab in the right sidebar. Both read the session's
+		* repository over this package's own same-origin routes (see the Host half) and
+		* can be switched independently from the plugin's details page. The shell's
+		* composer seat and transcript width handles step aside while the conversation
+		* tab is mounted — the handles through the root's composer-overlay hook, the
+		* seat through the View itself plus the stylesheet below.
 		*
 		* The tab's copy enters through the locale service, which owns the active
 		* language and re-renders this entry when it changes: the dictionaries are
@@ -9839,6 +10445,33 @@ window.__ModuleLoader__.load({
 		* run in is without it.
 		*/
 		const inject = ["slots", "locale"];
+		/** The id shared by the right-sidebar tab type and its pane registration. */
+		const RIGHTBAR_TAB_ID = "dsh-cool-git";
+		const RIGHTBAR_TAB_KIND = "cool-git";
+		/**
+		* Keep one slot registration alive while its entry-location switch is on.
+		* @param location - the preference that decides whether the entry exists.
+		* @param register - install the registration and return its disposer.
+		* @returns a disposer that removes both the subscription and the entry.
+		*/
+		function bindEntry(location, register) {
+			let dispose;
+			const sync = () => {
+				if (getEntryPrefs()[location]) {
+					if (dispose === void 0) dispose = register();
+				} else if (dispose !== void 0) {
+					dispose();
+					dispose = void 0;
+				}
+			};
+			const unsubscribe = subscribeEntryPrefs(sync);
+			sync();
+			return () => {
+				unsubscribe();
+				dispose?.();
+				dispose = void 0;
+			};
+		}
 		function apply(ctx) {
 			const slots = ctx.get("slots");
 			if (slots === void 0) return;
@@ -9849,13 +10482,62 @@ window.__ModuleLoader__.load({
 				en
 			}), "dsh-cool-git: dictionaries");
 			const t = locale.bind(NS);
-			slots.inject("conversation.view", () => slots.register({
+			const pluginDetails = createPluginDetailsBridge("dsh-cool-git");
+			const gitView = createGitView(pluginDetails);
+			const gitRightbar = createGitRightbar(pluginDetails);
+			if (typeof ctx.inject === "function") ctx.inject(["pluginNavigation"], (navigationCtx) => {
+				const navigation = navigationCtx.get("pluginNavigation");
+				if (navigation === void 0) return;
+				navigationCtx.effect(() => pluginDetails.attach(navigation), "dsh-cool-git: plugin details navigation");
+			});
+			slots.inject("plugins.bundle.config", () => slots.register({
+				name: "plugins.bundle.config",
+				key: "dsh-cool-git",
+				locale: NS
+			}, createGitSettings(t)));
+			const conversationEntry = {
 				name: "conversation.view",
 				id: "git",
 				order: 12,
 				locale: NS,
 				label: () => t("view.git")
-			}, GitView));
+			};
+			ctx.effect(() => bindEntry("conversationTab", () => slots.inject("conversation.view", () => slots.register(conversationEntry, gitView))), "dsh-cool-git: conversation view entry");
+			if (typeof ctx.inject === "function") ctx.inject(["sidebarRight", "sidebarRightTabs"], (rightbarCtx) => {
+				const sidebarRight = rightbarCtx.get("sidebarRight");
+				const rightbarTabs = rightbarCtx.get("sidebarRightTabs");
+				const rightbarSlots = rightbarCtx.get("slots");
+				if (sidebarRight === void 0 || rightbarTabs === void 0 || rightbarSlots === void 0) return;
+				rightbarCtx.effect(() => bindEntry("rightSidebar", () => {
+					const disposers = [];
+					disposers.push(rightbarTabs.register({
+						id: RIGHTBAR_TAB_ID,
+						kind: RIGHTBAR_TAB_KIND,
+						keepMounted: true,
+						title: () => t("view.git"),
+						guide: [{
+							id: "cool-git",
+							order: 50,
+							title: () => t("view.git"),
+							description: () => t("rightbar.description"),
+							icon: GitArtworkIcon
+						}]
+					}));
+					disposers.push(rightbarSlots.inject("sidebar.right.pane.tab", () => rightbarSlots.register({
+						name: "sidebar.right.pane.tab",
+						key: RIGHTBAR_TAB_ID,
+						locale: NS
+					}, gitRightbar)));
+					return () => {
+						try {
+							if (typeof sidebarRight.closeIn === "function") {
+								for (const open of sidebarRight.openTabs.getSnapshot()) if (open.kind === RIGHTBAR_TAB_KIND) sidebarRight.closeIn(open.sessionId, open.tabId);
+							}
+						} catch {}
+						for (const dispose of disposers.reverse()) dispose();
+					};
+				}), "dsh-cool-git: right sidebar entries");
+			});
 		}
 		exports.apply = apply;
 		exports.inject = inject;

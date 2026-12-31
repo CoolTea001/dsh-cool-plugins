@@ -74,12 +74,12 @@ import { generateCommitMessage } from './message.js'
 import { defaultSelection, readModelEfforts, readModelGroups } from './model.js'
 import { coded, type Refusal } from './refusal.js'
 import {
+  readMessageSettings,
   readModelChoice,
   readPromptChoice,
-  readWorkspaceSettings,
-  saveWorkspaceSettings,
+  saveMessageSettings,
 } from './settings.js'
-import { resolveWorkspace, workspaceSettingsKey } from './workspace.js'
+import { resolveWorkspace } from './workspace.js'
 
 // Re-exported so the Host entry keeps its `ROUTES` export; the table itself
 // lives in the shared contract, beside the payloads it addresses.
@@ -276,41 +276,6 @@ async function resolveWorkdir(
     }
   }
   return process.cwd() === '' ? coded('no-workdir') : { workdir: process.cwd() }
-}
-
-/** The Workspace key a settings request belongs to, or why there is none. */
-type SettingsTarget =
-  | { readonly ok: true; readonly key: string; readonly workspace?: SettingsPayload['workspace'] }
-  | { readonly ok: false; readonly refusal: Refusal; readonly reason: 'no-repo' | 'error' }
-
-/**
- * Resolve the Workspace a settings request is about.
- *
- * The repository root is the identity of last resort: a deployment without a
- * Workspace registry still has a directory, and the same directory must key the
- * same choices whether the registry answered or not. When the registry can name
- * a Workspace, its canonical path wins, because that is the path every session
- * attached to that Workspace resolves to — including a session opened from a
- * subdirectory of it.
- *
- * @param ctx - the Host plugin context.
- * @param sessionId - the session the request named.
- * @param target - the process substrate and the session's directory.
- * @returns the key and the Workspace, or the refusal to report.
- */
-async function resolveSettingsTarget(
-  ctx: any,
-  sessionId: unknown,
-  target: GitTarget,
-): Promise<SettingsTarget> {
-  const root = await readRepositoryRoot(target)
-  if ('refusal' in root) return { ok: false, refusal: root.refusal, reason: root.reason }
-  const workspace = await resolveWorkspace(ctx, sessionId, root.root)
-  return {
-    ok: true,
-    key: workspaceSettingsKey(workspace, root.root),
-    ...(workspace === undefined ? {} : { workspace }),
-  }
 }
 
 /**
@@ -913,49 +878,55 @@ export function registerRoutes(ctx: any): () => void {
         readScope(body),
       ))),
 
-    // The Settings dialog's read. It answers with the Workspace's saved choices
-    // beside the defaults they fall back to — the current default model and the
-    // built-in prompt — because the dialog has to show the effective value even
-    // when the Workspace has saved nothing of its own.
-    route(ROUTES.settings, (req, res) => handle(ctx, req, res, 'read', async (body, target) => {
-      const resolved = await resolveSettingsTarget(ctx, body.sessionId, target)
-      if (resolved.ok !== true) return { ok: false, ...resolved.refusal, reason: resolved.reason }
+    // The Settings page's read. It answers with the plugin's saved choices beside
+    // the defaults they fall back to — the current default model and the built-in
+    // prompt — because the page has to show the effective value even when nothing
+    // has been saved. Deliberately outside `handle`: these are global plugin
+    // preferences and need neither a session nor a repository.
+    route(ROUTES.settings, async (req, res) => {
+      if (!methodAllowed(req, res, ['POST'])) return
+      const body = await readJsonBody(req, res)
+      if (body === undefined) return
       const [saved, groups] = await Promise.all([
-        readWorkspaceSettings(ctx, resolved.key),
+        readMessageSettings(ctx),
         readModelGroups(ctx),
       ])
       const defaultModel = defaultSelection(ctx)
       const payload: SettingsPayload = {
         ok: true,
-        ...(resolved.workspace === undefined ? {} : { workspace: resolved.workspace }),
         model: saved.model ?? null,
         prompt: saved.prompt ?? null,
         defaultModel: defaultModel ?? null,
         defaultPrompt: DEFAULT_MESSAGE_PROMPT,
         groups,
       }
-      return payload
-    })),
+      sendJson(res, 200, payload)
+    }),
 
-    // The Settings dialog's write. It changes the user's preferences, not the
-    // repository, so it is a read effect: a session the Host has not resumed yet
-    // can still store a choice for the Workspace its durable header names. Both
-    // fields are replaced by every request — the dialog sends the complete
-    // answer — and a null or blank field clears that override.
-    route(ROUTES.settingsSave, (req, res) => handle(ctx, req, res, 'read', async (body, target) => {
-      const resolved = await resolveSettingsTarget(ctx, body.sessionId, target)
-      if (resolved.ok !== true) return { ok: false, ...resolved.refusal, reason: resolved.reason }
+    // The Settings page's write. Both fields are replaced by every request —
+    // the form sends the complete answer — and a null or blank field clears
+    // that override.
+    route(ROUTES.settingsSave, async (req, res) => {
+      if (!methodAllowed(req, res, ['POST'])) return
+      const body = await readJsonBody(req, res)
+      if (body === undefined) return
       const model = readModelChoice(body.model)
-      if (model.ok !== true) return { ok: false, error: 'invalid model selection' }
+      if (model.ok !== true) {
+        sendJson(res, 200, { ok: false, error: 'invalid model selection' })
+        return
+      }
       const prompt = readPromptChoice(body.prompt)
-      if (prompt.ok !== true) return { ok: false, error: 'invalid prompt' }
-      await saveWorkspaceSettings(ctx, resolved.key, {
+      if (prompt.ok !== true) {
+        sendJson(res, 200, { ok: false, error: 'invalid prompt' })
+        return
+      }
+      await saveMessageSettings(ctx, {
         ...(model.value === undefined ? {} : { model: model.value }),
         ...(prompt.value === undefined ? {} : { prompt: prompt.value }),
       })
       const payload: SaveSettingsPayload = { ok: true }
-      return payload
-    })),
+      sendJson(res, 200, payload)
+    }),
 
     // The Settings picker's effort control: what one model route may be saved
     // with. Deliberately outside `handle` — this is a question about the

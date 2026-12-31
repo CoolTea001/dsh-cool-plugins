@@ -33,7 +33,11 @@
  */
 
 import { composerSeatCss, insertPluginStyles, resizablePanelCss, wallpaperCss } from '@dsh-cool/ui'
-import { FILES_BOUNDS, SIDE_BOUNDS } from './layout.js'
+import {
+  FILES_BOUNDS,
+  RIGHTBAR_SIDE_BOUNDS,
+  SIDE_BOUNDS,
+} from './layout.js'
 
 /** Build-time define from tsdown.config.ts: the id the loader registers this bundle under. */
 declare const __DSH_CG_PLUGIN_ID__: string
@@ -47,10 +51,10 @@ export const GIT_ROOT_CLASS = 'dsh-cg-root'
  * The list virtualises by arithmetic rather than by measuring, so these are the
  * same numbers its window and this stylesheet both use.
  */
-export const CHANGE_GROUP_HEIGHT = 24
 export const CHANGE_FOLDER_HEIGHT = 24
 export const CHANGE_FILE_HEIGHT = 26
-export const CHANGE_GROUP_GAP = 4
+/** Blank space below each row, so touching hover fills read as separate items. */
+export const CHANGE_ROW_GAP = 2
 
 /** CSS rules, one selector per line. */
 const GIT_CSS = [
@@ -85,6 +89,13 @@ const GIT_CSS = [
   resizablePanelCss('.dsh-cg-side', {
     property: '--dsh-cg-side-width',
     bounds: SIDE_BOUNDS,
+    declarations: 'border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;',
+  }),
+  // The right sidebar is narrower than a Conversation tab, so its copy of the
+  // same panel has its own floor and ceiling while the separator stays shared.
+  resizablePanelCss('.dsh-cg-root[data-rightbar] .dsh-cg-side', {
+    property: '--dsh-cg-side-width',
+    bounds: RIGHTBAR_SIDE_BOUNDS,
     declarations: 'border-right:.5px solid var(--dsw-alias-border-l3);background:transparent;',
   }),
   // The two panes are shares of the column rather than fixed heights: the split is
@@ -124,7 +135,7 @@ const GIT_CSS = [
   // A pane's header: the pane's name and its row count, separated by a middle
   // dot, on the left, and whatever that pane's own control is on the right.
   // Commit history draws one, carrying the remote control there; the changed-path
-  // pane does not, because its structure is the two group headers under it. The
+  // pane does not, because its structure is the filter bar under it. The
   // name is the one part that gives ground, so the count leaves with it as a unit;
   // the control is `flex:none` through `.dsh-cg-tools`, which is what keeps the two
   // ends from ever trading widths.
@@ -135,7 +146,9 @@ const GIT_CSS = [
   // out a weight and a tracking heavier than the same button draws in the sidebar.
   '.dsh-cg-head{flex:none;display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 12px}',
   '.dsh-cg-head-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600;letter-spacing:.02em}',
-  '.dsh-cg-list{flex:1 1 auto;min-height:0;overflow:auto;padding:0 8px 8px 8px}',
+  // Both sidebar lists are `@dsh-cool/ui`'s `PanelShadow`, which owns the
+  // vertical scroll and masks the rows where content continues past an edge.
+  '.dsh-cg-panel-list{flex:1 1 auto;min-height:0;padding:0 8px 8px 8px;scrollbar-gutter:stable}',
   '.dsh-cg-virtual{position:relative}',
   '.dsh-cg-slot{position:absolute;left:0;right:0}',
   // Every scrollport the tab owns — the sidebar's two panes here, the branch
@@ -156,8 +169,8 @@ const GIT_CSS = [
   // looks like every other one; a scroller that styles `::-webkit-scrollbar`
   // itself does not, which is what made the diff pane's bar a different width,
   // shape and colour from the lists beside it.
-  '.dsh-cg-list,.dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}',
-  '.dsh-cg-list:hover,.dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}',
+  '.dsh-cg-branch-list,.dsh-cg-diff,.dsh-cg-file-body,.dsh-cg-commit-note{--dsh-scrollbar-thumb:transparent;--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}',
+  '.dsh-cg-branch-list:hover,.dsh-cg-diff:hover,.dsh-cg-file-body:hover,.dsh-cg-commit-note:hover{--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2)}',
   // The note is the one scroller here the keyboard can reach, and a keyboard
   // reader cannot hover it: the bar is shown for the length of that focus, or a
   // note scrolled to its sixth line would be a bar nobody can see or grab.
@@ -502,21 +515,37 @@ const GIT_CSS = [
   // below): the card's body scrolls, so a panel drawn inside it would be clipped
   // by that scrollport, while one drawn at the body's level never is. Its list is
   // bounded, so a large catalog scrolls rather than stretching the page.
-  '.dsh-cg-settings-dialog{width:min(620px,100%)}',
-  '.dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0}',
+  '.dsh-cg-settings-detail{display:flex;flex-direction:column;gap:16px;min-width:0}',
+  '.dsh-cg-settings-error{margin:0;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px}',
+  // Bundle details: one row of independent entry-location checkboxes above the
+  // model and prompt fields.
+  '.dsh-cg-entry-settings{display:flex;flex-direction:column;gap:8px;min-width:0}',
+  '.dsh-cg-entry-row{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}',
+  '.dsh-cg-entry-title{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500}',
+  '.dsh-cg-entry-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}',
+  '.dsh-cg-entry-option{display:inline-flex;align-items:center;gap:6px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;white-space:nowrap;cursor:pointer}',
+  '.dsh-cg-entry-check{width:14px;height:14px;margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}',
+  '.dsh-cg-entry-desc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+  '.dsh-cg-settings-body{display:flex;flex-direction:column;gap:16px;min-width:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+  '.dsh-cg-settings-loading{margin:0;padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.7}',
   '.dsh-cg-settings-field{display:flex;flex-direction:column;gap:8px;min-width:0}',
+  '.dsh-cg-settings-model-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;min-width:0}',
+  '.dsh-cg-settings-model-copy{display:flex;flex-direction:column;gap:8px;flex:1 1 180px;min-width:0}',
+  '.dsh-cg-settings-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+  '.dsh-cg-settings-field-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}',
+  '.dsh-cg-settings-prompt-field{padding-top:16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
   '.dsh-cg-settings-label{color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}',
   // The trigger repeats the prompt frame's material — the half-pixel border, the
   // layer fill, and the business token on focus — because the two are the
   // dialog's two fields. The value is the part that gives ground to the chevron.
-  '.dsh-cg-settings-picker{display:flex;flex-direction:column;min-width:0}',
+  '.dsh-cg-settings-picker{display:flex;flex-direction:column;flex:0 1 420px;width:420px;max-width:100%;min-width:240px}',
   '.dsh-cg-settings-picker-trigger{anchor-name:var(--dsh-cg-model-anchor);display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:34px;text-align:left;cursor:pointer}',
   '.dsh-cg-settings-picker-trigger:hover:not(:disabled){border-color:var(--dsw-alias-border-l3)}',
   '.dsh-cg-settings-picker-trigger:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary)}',
   '.dsh-cg-settings-picker-trigger:disabled{opacity:.6;cursor:default}',
   '.dsh-cg-settings-picker-value{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   // One glyph, two states: pointing down while the panel is closed and up while
-  // it is open. The group headers below use the same asset turned a quarter the
+  // it is open. The folder rows below use the same asset turned a quarter the
   // other way, because there the mark names a row that opens under it.
   '.dsh-cg-settings-picker-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}',
   '.dsh-cg-settings-picker-chevron svg{display:block;width:14px;height:14px;transform:rotate(90deg);transition:transform .12s ease}',
@@ -614,11 +643,9 @@ const GIT_CSS = [
   '.dsh-cg-settings-prompt-frame{display:block;box-sizing:border-box;width:100%;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2)}',
   '.dsh-cg-settings-prompt-frame:focus-within{border-color:var(--dsw-alias-state-business-primary)}',
   '.dsh-cg-settings-prompt{display:block;box-sizing:border-box;width:100%;height:250px;padding:8px 10px;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1.6;resize:none}',
-  // The hint and the restore control share the row under the field: the hint is
-  // the part that gives ground, because it is a sentence and the control is a
-  // word. The control is a bare text button rather than the platform's Button so
-  // it does not compete with the footer's two actions.
-  '.dsh-cg-settings-prompt-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}',
+  // The restore control sits at the row's right end beside the field's label. It
+  // is a bare text button rather than the platform's Button so it stays quiet
+  // beside the field it restores.
   '.dsh-cg-settings-note{margin:0;flex:1 1 auto;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:1.5}',
   '.dsh-cg-settings-reset{flex:none;padding:0;border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:11px;line-height:1.5;cursor:pointer}',
   '.dsh-cg-settings-reset:hover:not(:disabled){text-decoration:underline}',
@@ -746,38 +773,21 @@ const GIT_CSS = [
   '.dsh-cg-commit-note{flex:none;margin:0;max-height:calc(5 * 1.45em);overflow-y:auto;overscroll-behavior:contain;padding-right:calc(var(--dsh-scrollbar-width,5px) + 4px);white-space:pre-line;overflow-wrap:anywhere;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:1.45}',
   '.dsh-cg-commit-note:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;border-radius:var(--dsw-radius-sm)}',
 
-  // The changed-path pane is one tree: the two halves are its roots, and the
-  // folders and files under them are its branches. A group header is a row of
-  // that tree rather than a heading above it — same height, type, chevron, hover
-  // fill and trailing actions as a folder row — so the only things separating a
-  // root from a folder are one indentation step and the count it carries. That is
-  // what keeps the pane from reading as two headings above two separate trees. A
-  // half with no rows under it draws no root at all (`ChangeList`), because a
-  // root without branches would be the heading the header is not.
-  `.dsh-cg-group-head{position:relative;display:flex;align-items:center;height:${CHANGE_GROUP_HEIGHT}px;border-radius:var(--dsw-radius-sm,6px)}`,
-  '.dsh-cg-group-head:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-  `.dsh-cg-group-toggle{display:flex;align-items:center;gap:2px;width:100%;height:${CHANGE_GROUP_HEIGHT}px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}`,
-  // The chevron is the folder rows' own: one 16px seat with a 12px mark, turned a
-  // quarter once the group is open. The group sits at depth 0 (see `treeDepth`),
-  // so its children's rows begin one indent step further in.
-  '.dsh-cg-group-chevron{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}',
-  '.dsh-cg-group-toggle[aria-expanded=true] .dsh-cg-group-chevron{transform:rotate(90deg)}',
-  '.dsh-cg-group-chevron svg{width:14px;height:14px;display:block}',
-  // The group's name is the folder name's type, not a pane title's: both are
-  // paths in the same tree, and the count is part of the name rather than a
-  // badge of its own.
-  '.dsh-cg-group-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
-  // The group's trailing actions are the row controls' own glyphs, revealed the
-  // same way: absent at rest, present once the header is hovered or one of those
-  // actions holds keyboard focus. Collapsing the group is not hovering it, so
-  // the disclosure button's own focus must not put them on screen, and a
-  // disabled action never appears at all (see the row controls below).
-  // A staged group reserves one action's width, an unstaged group two, so
-  // revealing them never moves the count.
-  '.dsh-cg-group-head[data-actions=stage] .dsh-cg-group-toggle{padding-right:26px}',
-  '.dsh-cg-group-head[data-actions=both] .dsh-cg-group-toggle{padding-right:46px}',
-  '.dsh-cg-group-head .dsh-cg-row-action{height:24px}',
-  '.dsh-cg-group-head:hover .dsh-cg-row-action:not(:disabled),.dsh-cg-group-head .dsh-cg-row-action:focus-visible{opacity:1;pointer-events:auto}',
+  // The changed-path pane's filter bar: one pill per list — changes, staged,
+  // conflicts — each carrying its count and narrowing the tree below to that
+  // list. The bar sits above the scroller, so switching does not scroll it away.
+  // The active list's bulk actions keep the row controls' glyphs at the bar's
+  // right edge, always visible rather than revealed on hover, because they act
+  // on the whole list rather than on a row the pointer is crossing.
+  '.dsh-cg-changes{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}',
+  '.dsh-cg-change-filter{flex:none;display:flex;align-items:center;gap:4px;padding:0 16px 8px 10px}',
+  '.dsh-cg-change-tags{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0}',
+  '.dsh-cg-change-tags .dsh-cg-change-tag{flex:0 1 auto;min-width:0;gap:3px;height:20px;padding:0 6px;font-size:11px;line-height:16px}',
+  '.dsh-cg-change-tag-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.dsh-cg-change-tag-count{flex:none;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
+  '.dsh-cg-change-tag[aria-pressed=true] .dsh-cg-change-tag-count{color:var(--dsw-alias-label-secondary)}',
+  '.dsh-cg-change-actions{flex:none;display:flex;align-items:center;gap:2px}',
+  '.dsh-cg-change-actions .dsh-cg-row-action{opacity:1;pointer-events:auto;width:20px;height:20px}',
 
   // Changed-path rows. The selected row keeps the hover fill's colour family but
   // takes the next step up the platform's ramp (`active` over `hover`), so the
@@ -825,6 +835,9 @@ const GIT_CSS = [
   '.dsh-cg-row-action:disabled{cursor:default}',
   '.dsh-cg-row-action[data-busy=true]{opacity:1;pointer-events:auto}',
   '.dsh-cg-row-action svg{width:16px;height:16px;display:block}',
+  // The undo glyph fills more of its viewBox than the plus beside it, so it is
+  // drawn one step smaller to keep the two optically even.
+  '.dsh-cg-row-action .dsh-cg-icon-discard{width:14px;height:14px}',
   '.dsh-cg-row-action[data-busy=true] svg{animation:dsh-cg-spin .9s linear infinite}',
   '.dsh-cg-badge{flex:none;width:13px;text-align:center;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;font-weight:500;color:var(--dsw-alias-label-tertiary)}',
   '.dsh-cg-badge[data-kind=added]{color:var(--dsw-alias-state-success-primary)}',

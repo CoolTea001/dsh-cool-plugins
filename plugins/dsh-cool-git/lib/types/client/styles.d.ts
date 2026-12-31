@@ -39,10 +39,10 @@ export declare const GIT_ROOT_CLASS = "dsh-cg-root";
  * The list virtualises by arithmetic rather than by measuring, so these are the
  * same numbers its window and this stylesheet both use.
  */
-export declare const CHANGE_GROUP_HEIGHT = 24;
 export declare const CHANGE_FOLDER_HEIGHT = 24;
 export declare const CHANGE_FILE_HEIGHT = 26;
-export declare const CHANGE_GROUP_GAP = 4;
+/** Blank space below each row, so touching hover fills read as separate items. */
+export declare const CHANGE_ROW_GAP = 2;
 /**
  * Insert the stylesheet once for the plugin lifetime.
  *

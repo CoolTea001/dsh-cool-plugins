@@ -59,7 +59,9 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -70,6 +72,8 @@ import {
   Input,
   Menu,
   Modal,
+  PanelShadow,
+  Pill,
   Tooltip,
   ResizablePanel,
   ResizeHandle,
@@ -140,20 +144,23 @@ import {
   IconUndo2 as IconDiscard,
 } from '@dsh-cool/icons'
 import { displayPath, parsePatch, type DiffDoc, type DiffFile, type DiffLine } from './diff.js'
+import { createEntrySettings } from './entry-settings.js'
 import {
   FILES_BOUNDS,
   FILES_STORE,
+  RIGHTBAR_SIDE_BOUNDS,
+  RIGHTBAR_SIDE_STORE,
   SIDE_BOUNDS,
   SIDE_STORE,
   shareOf,
   trackHeight,
 } from './layout.js'
 import type { MessageKey, Translate } from './locales.js'
+import type { PluginDetailsBridge } from './plugin-details.js'
 import {
   CHANGE_FILE_HEIGHT,
   CHANGE_FOLDER_HEIGHT,
-  CHANGE_GROUP_GAP,
-  CHANGE_GROUP_HEIGHT,
+  CHANGE_ROW_GAP,
   GIT_ROOT_CLASS,
 } from './styles.js'
 import {
@@ -357,9 +364,9 @@ function rowKey(side: DiffSide, path: string): string {
 }
 
 /**
- * The identity one whole group's write is tracked under: a half and no path.
+ * The identity one whole list's write is tracked under: a half and no path.
  *
- * A group header's action covers every row in that half, so it is keyed by the
+ * The filter bar's bulk action covers every row in that half, so it is keyed by the
  * half alone; the trailing separator is what keeps it from colliding with a path
  * that happens to be empty.
  *
@@ -419,7 +426,7 @@ const SIDES: readonly DiffSide[] = ['conflict', 'staged', 'unstaged']
  * The halves a bulk action moves between the index and the worktree.
  *
  * Conflicts are not one of them: `git add` on an unmerged path means "resolved",
- * which is a per-path decision no group header can make.
+ * which is a per-path decision no bulk action can make.
  */
 type StageableSide = Exclude<DiffSide, 'conflict'>
 
@@ -1020,7 +1027,7 @@ function compareTreeNames(left: string, right: string): number {
  * padding computed here, so the row's spacing stays beside the rest of the
  * tree's rules in `styles.ts` and a change of step is one declaration.
  *
- * @param depth - the row's level in the tree; a group header is 0 and its
+ * @param depth - the row's level in the tree; a top-level row is 0 and its
  *   children start at 1.
  * @returns the row's style.
  */
@@ -1036,23 +1043,6 @@ function treeDepth(depth: number): CSSProperties {
  */
 function refLabel(ref: string): string {
   return ref.replace(/^HEAD -> /, '').replace(/^tag: /, '')
-}
-
-/**
- * One header's text: its label, and how many rows it is showing.
- *
- * The count is part of the line rather than a badge of its own, so the header
- * reads as one sentence and stays one line however narrow the sidebar gets —
- * the whole thing truncates as a unit instead of the count leaving first. It is
- * written even at zero, because a pane or group that is empty and one the page
- * never filled are two different states and only the count tells them apart.
- *
- * @param label - the header's name, already worded by the page's dictionary.
- * @param count - the rows under it.
- * @returns the header's text.
- */
-function headText(label: string, count: number): string {
-  return `${label} · ${count}`
 }
 
 /**
@@ -1075,8 +1065,17 @@ const SPINNER_ICON = <IconLoaderCircle />
 export function GitView(props: {
   readonly sessionId?: unknown
   readonly t: Translate
+  readonly pluginDetails: PluginDetailsBridge
+  readonly rightbar?: boolean
 }): ReactElement {
-  const { t } = props
+  const { t, pluginDetails, rightbar = false } = props
+  const sideBounds = rightbar ? RIGHTBAR_SIDE_BOUNDS : SIDE_BOUNDS
+  const sideStore = rightbar ? RIGHTBAR_SIDE_STORE : SIDE_STORE
+  const pluginSettingsAvailable = useSyncExternalStore(
+    pluginDetails.subscribe,
+    pluginDetails.isAvailable,
+    pluginDetails.isAvailable,
+  )
   const page = useRef<HTMLDivElement | null>(null)
   /** The changed-path pane at the top of the sidebar: the split's own box. */
   const filesPane = useRef<HTMLElement | null>(null)
@@ -1799,7 +1798,7 @@ export function GitView(props: {
    * worktree.
    *
    * The request names no path: the Host resolves the side it acts on from the
-   * status it reads inside its write queue, so the group header covers every row
+   * status it reads inside its write queue, so the filter bar's bulk action covers every row
    * that half holds without sending a tree of paths across the body. The half is
    * the whole side, so the Host's routes for it match the group exactly.
    *
@@ -2171,12 +2170,13 @@ export function GitView(props: {
   return (
     <div
       ref={page}
-      className={GIT_ROOT_CLASS}
+      className={rightbar ? `${GIT_ROOT_CLASS} dsh-cg-root-rightbar` : GIT_ROOT_CLASS}
       data-dsh-cool-git="view"
+      data-rightbar={rightbar ? '' : undefined}
       // The shell's full-bleed opt-in, the hook the trajectory and terminal views
       // declare: the shell then drops the transcript width handles and gives
       // this View the whole conversation body.
-      data-conversation-composer-overlay=""
+      data-conversation-composer-overlay={rightbar ? undefined : ''}
       // No `data-resizing` here: the boundaries set that attribute on this very
       // element for the length of a drag, so the page's cursor and its selection
       // lock follow the gesture without this View re-rendering.
@@ -2189,8 +2189,8 @@ export function GitView(props: {
         root={page}
         paneRef={column}
         property="--dsh-cg-side-width"
-        bounds={SIDE_BOUNDS}
-        store={SIDE_STORE}
+        bounds={sideBounds}
+        store={sideStore}
       >
         <SideHead
           t={t}
@@ -2217,6 +2217,8 @@ export function GitView(props: {
           onCommitScope={handleScopeChange}
           undoing={undoing}
           onUndoCommit={handleUndoCommit}
+          showPluginSettings={pluginSettingsAvailable}
+          onOpenPluginSettings={() => pluginDetails.open()}
         />
         {/* The commit form is the sidebar's own third row, under the toolbar and
             above both panes: what it commits is the changed-path pane's list, but
@@ -2250,11 +2252,10 @@ export function GitView(props: {
             edge rather than between the panes, so the split takes no layout of its
             own and the panes stay the only flow children of the column. */}
         <section ref={filesPane} className="dsh-cg-pane dsh-cg-files">
-          {/* The pane draws both halves at once, each under its own disclosure
-              (see `ChangeList`): the index's rows above the worktree's, so a
-              reader can stage from the same screen they commit from. There is no
-              pane-level title and no switch; the two group headers are the
-              pane's structure, and each carries its own count and bulk actions. */}
+          {/* The pane shows one list at a time behind a row of filter tags (see
+              `ChangeList`): each tag carries its count, and the tree below it
+              belongs to the selected tag. There is no pane-level title; the tags
+              and the active list's bulk actions are the pane's controls. */}
           <ChangeList
             t={t}
             status={status}
@@ -2280,7 +2281,7 @@ export function GitView(props: {
 
         <section className="dsh-cg-pane dsh-cg-history">
           <header className="dsh-cg-head">
-            <span className="dsh-cg-head-title">{headText(t('pane.history'), commits.length)}</span>
+            <span className="dsh-cg-head-title">{t('pane.history')}</span>
             {/* The header's own right-hand group, holding the one operation that
                 moves what is listed under it. */}
             <div className="dsh-cg-tools">
@@ -2295,7 +2296,12 @@ export function GitView(props: {
               />
             </div>
           </header>
-          <div className="dsh-cg-list">
+          <PanelShadow
+            className="dsh-cg-panel-list"
+            axis="y"
+            direction="y"
+            shadeSize={LIST_SHADE_SIZE}
+          >
             <CommitList
               t={t}
               log={log}
@@ -2304,7 +2310,7 @@ export function GitView(props: {
               selection={selection}
               onSelect={commit => setSelection({ kind: 'commit', commit })}
             />
-          </div>
+          </PanelShadow>
         </section>
 
       </ResizablePanel>
@@ -2331,6 +2337,40 @@ export function GitView(props: {
       <ErrorDialog t={t} error={error} onClose={() => setError(null)} />
     </div>
   )
+}
+
+/**
+ * Bind the details-page navigation bridge to the conversation view.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the conversation-View component.
+ */
+export function createGitView(pluginDetails: PluginDetailsBridge): (props: {
+  readonly sessionId?: unknown
+  readonly t: Translate
+}) => ReactElement {
+  return function GitPage(props): ReactElement {
+    return <GitView {...props} pluginDetails={pluginDetails} />
+  }
+}
+
+/**
+ * Bind the details-page navigation bridge to the right-sidebar view.
+ *
+ * The right sidebar has no Conversation shell around it, so the root omits the
+ * composer-overlay opt-in and the stylesheet's rightbar rules replace the tab
+ * page's full-bleed assumptions.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the right-sidebar tab component.
+ */
+export function createGitRightbar(pluginDetails: PluginDetailsBridge): (props: {
+  readonly sessionId?: unknown
+  readonly t: Translate
+}) => ReactElement {
+  return function GitRightbar(props): ReactElement {
+    return <GitView {...props} pluginDetails={pluginDetails} rightbar />
+  }
 }
 
 /**
@@ -2516,7 +2556,7 @@ const PICKER_Z_STEP = 10
  */
 interface PickerLayout {
   readonly width: number
-  /** Above every layer the modal put over the page (mask and card). */
+  /** Above every layer surrounding the trigger on the details page. */
   readonly zIndex: number
   /** Below the field when there is room, above it when there is not. */
   readonly side: 'bottom' | 'top'
@@ -2553,8 +2593,8 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
 }
 
 /**
- * The Settings dialog: the model and prompt that write this Workspace's commit
- * messages.
+ * The plugin-details settings form: the model and prompt that write a
+ * Workspace's commit messages.
  *
  * The two settings are asked together because they describe one call: Generate
  * sends the changes to this model, told to answer in this prompt's terms, and a
@@ -2562,7 +2602,7 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * too. Save writes both; the page reads both on every Generate, so nothing has
  * to be refreshed or reloaded for the next generated message to use them.
  *
- * The model list is the deployment's catalog, read when the dialog opens rather
+ * The model list is the deployment's catalog, read when the form loads rather
  * than at mount: models appear, disappear, and become available as providers are
  * configured, and a list cached before a sign-in would offer routes the Host
  * cannot call. It is drawn as the plugin's own picker rather than a native
@@ -2575,8 +2615,8 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * keeps it against the field while the page scrolls or resizes, the platform's
  * outside-pointer rule closes it on a click elsewhere (restated below, because
  * the effort menu's portaled rows are the panel's own business), and
- * `useModalLayer` puts it on the same layer stack as the dialog — so Escape
- * closes the list before the dialog, Tab stays inside the open list, and focus
+ * `useModalLayer` puts it on the page's layer stack — so Escape closes the list
+ * first, Tab stays inside the open list, and focus
  * returns to the field when the list closes. The panel is portaled to
  * `document.body` because the dialog's body is a scrollport that would clip it.
  *
@@ -2596,7 +2636,7 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * they never look at. The ids are shown as the adapter spells them (`high`,
  * `medium`, …) because that is exactly what a saved route stores.
  *
- * The field speaks the effective route: the saved one, or — while this Workspace
+ * The field speaks the effective route: the saved one, or — while the plugin
  * has saved none — DSH's current default model, the one the user last chose in a
  * session. The list holds only routes that can be saved, so it has no row for
  * "the default" itself: choosing a model is what pins one, and until a reader does
@@ -2613,29 +2653,28 @@ function modelLabel(selection: MessageModel, groups: readonly MessageModelGroup[
  * retyping it — is how a later revision of the default reaches this Workspace.
  * "Restore default" fills the box back in with today's text.
  *
- * The dialog is the platform's Modal, which owns the portal, the mask, Escape,
- * focus return, and the two buttons' placement; the body is this plugin's own
- * because the picker and the multi-line prompt field have no primitive here.
- * Failures are the page's error dialog, not this card's body: the card is a
- * form, and a request that never arrived is not one of its fields.
+ * The form lives on this plugin's details page rather than in a Modal. Both
+ * fields are written automatically: choosing a model saves at once, and a prompt
+ * edit saves shortly after typing stops and on blur. The form therefore has no
+ * Save control, and a failed write is stated in the form itself so the draft
+ * stays where it is for a retry.
  *
- * @param props.t - the page's translate seat.
- * @param props.open - whether the dialog is showing.
- * @param props.sessionId - the session whose Workspace these choices belong to.
- * @param props.onClose - called by Cancel, the close button, Escape, or the mask.
- * @param props.onError - called with the failure to state in the error dialog.
- * @returns the dialog element.
+ * @param t - the plugin's translate seat.
+ * @returns the component registered in `plugins.bundle.config`.
  */
-function SettingsDialog(props: {
+export function createGitSettings(t: Translate): () => ReactElement {
+  return function GitSettings(): ReactElement {
+    return <SettingsPanel t={t} />
+  }
+}
+
+function SettingsPanel(props: {
   readonly t: Translate
-  readonly open: boolean
-  readonly sessionId: string | undefined
-  readonly onClose: () => void
-  readonly onError: (error: GitError) => void
 }): ReactElement {
-  const { t, open, sessionId, onClose, onError } = props
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const { t } = props
+  const EntrySettings = useMemo(() => createEntrySettings(t), [t])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [groups, setGroups] = useState<readonly MessageModelGroup[]>([])
   const [defaultModel, setDefaultModel] = useState<MessageModel | null>(null)
   const [defaultPrompt, setDefaultPrompt] = useState('')
@@ -2676,18 +2715,73 @@ function SettingsDialog(props: {
   const thumbRef = useRef<HTMLSpanElement | null>(null)
   /** Model keys whose effort list has been asked for, so one row asks once. */
   const effortsAsked = useRef<Set<string>>(new Set())
+  /** The latest answer a save must carry; updated synchronously by its handlers. */
+  const latest = useRef<{ selection: MessageModel | null; prompt: string }>({
+    selection: null,
+    prompt: '',
+  })
+  const alive = useRef(true)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
 
-  // A fresh read on every open. The cleanup discards a late answer and a save in
-  // flight, so reopening the dialog after closing it mid-request starts from the
-  // Host's state rather than from a response the previous opening asked for. The
-  // picker's transient state — what is open, what was searched for, which effort
-  // lists were already read — starts over with it, because the catalog the next
-  // opening reads need not have the same rows.
+  /**
+   * Write both fields to the plugin-wide settings, serialized behind earlier
+   * writes so a quick model change and a prompt edit cannot land out of order.
+   */
+  const persist = useCallback((nextSelection: MessageModel | null, nextPrompt: string): void => {
+    saveQueue.current = saveQueue.current.then(async () => {
+      const result = await saveSettings(nextSelection, nextPrompt)
+      if (!alive.current) return
+      if (result?.ok !== true) {
+        setError(failureLine(t, 'label.settings', result ?? {}, 'fallback.settings'))
+        return
+      }
+      setError(null)
+    })
+  }, [t])
+
+  const cancelPromptSave = useCallback((): void => {
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+  }, [])
+
+  /** Debounce prompt typing, so a long edit writes once after it settles. */
+  const queuePromptSave = useCallback((): void => {
+    cancelPromptSave()
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      persist(latest.current.selection, latest.current.prompt)
+    }, 500)
+  }, [cancelPromptSave, persist])
+
+  /** Write a pending prompt edit at once, on blur or when leaving the page. */
+  const flushPromptSave = useCallback((): void => {
+    if (saveTimer.current === null) return
+    cancelPromptSave()
+    persist(latest.current.selection, latest.current.prompt)
+  }, [cancelPromptSave, persist])
+
   useEffect(() => {
-    if (!open) return
+    alive.current = true
+    return () => {
+      if (saveTimer.current !== null) {
+        cancelPromptSave()
+        persist(latest.current.selection, latest.current.prompt)
+      }
+      alive.current = false
+    }
+  }, [cancelPromptSave, persist])
+
+  // A fresh read on mount. The cleanup discards a late answer. The picker's
+  // transient state — what is open, what was searched for, which effort lists
+  // were already read — starts empty because the catalog read here need not
+  // have the same rows as an earlier mount's.
+  useEffect(() => {
     let cancelled = false
     setLoading(true)
-    setSaving(false)
+    setError(null)
     setPickerOpen(false)
     setQuery('')
     setEffortOpen(null)
@@ -2695,38 +2789,28 @@ function SettingsDialog(props: {
     setEffortFailures([])
     setEffortLoading([])
     effortsAsked.current.clear()
-    void fetchSettings(sessionId).then(result => {
+    void fetchSettings().then(result => {
       if (cancelled) return
       setLoading(false)
       if (result?.ok !== true) {
-        onClose()
-        onError({
-          title: t('title.settingsRead'),
-          lines: [failureLine(t, 'label.settingsRead', result ?? {}, 'fallback.settingsRead')],
-        })
+        setError(failureLine(t, 'label.settingsRead', result ?? {}, 'fallback.settingsRead'))
         return
       }
       const nextGroups = Array.isArray(result.groups) ? result.groups : []
       const builtIn = typeof result.defaultPrompt === 'string' ? result.defaultPrompt : ''
+      const nextPrompt = typeof result.prompt === 'string' ? result.prompt : builtIn
+      const nextSelection = result.model ?? null
       setGroups(nextGroups)
       setDefaultModel(result.defaultModel ?? null)
       setDefaultPrompt(builtIn)
-      setPrompt(typeof result.prompt === 'string' ? result.prompt : builtIn)
-      setSelection(result.model ?? null)
+      setPrompt(nextPrompt)
+      setSelection(nextSelection)
+      latest.current = { selection: nextSelection, prompt: nextPrompt }
     })
     return () => {
       cancelled = true
     }
-  }, [open, sessionId, onClose, onError, t])
-
-  // The model field is the dialog's first answer and the one the reader is most
-  // likely to change, so the keyboard lands there once the read has filled it.
-  // The Modal's own autofocus runs before that answer arrives, which is why this
-  // effect exists rather than a marker on the field.
-  useEffect(() => {
-    if (!open || loading) return
-    modelField.current?.focus()
-  }, [open, loading])
+  }, [t])
 
   /**
    * Close the list and forget what was typed into it.
@@ -2798,7 +2882,7 @@ function SettingsDialog(props: {
   // it would be clipped by that scrollport — so its layer is read off the
   // trigger's own ancestors rather than guessed at.
   useLayoutEffect(() => {
-    if (!open || !pickerOpen) return
+    if (!pickerOpen) return
     const measure = (): void => {
       const trigger = modelField.current
       if (trigger === null) return
@@ -2840,7 +2924,7 @@ function SettingsDialog(props: {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', followScroll, true)
     }
-  }, [open, pickerOpen])
+  }, [pickerOpen])
 
   // The platform's own popover plumbing, minus the position hook it used to
   // expose: `useAnchoredPosition` was removed from
@@ -2922,16 +3006,19 @@ function SettingsDialog(props: {
   /**
    * Take one route and close the list.
    *
-   * Choosing a route is what pins it for this Workspace. The list has no row for
-   * "the default", so a Workspace that has saved nothing keeps following DSH
+   * Choosing a route is what pins it for the plugin. The list has no row for
+   * "the default", so a plugin that has saved nothing keeps following DSH
    * until a model is actually chosen. Focus is the platform's: the layer this
    * panel registered returns it to the field the list hung from when that layer
    * closes.
    */
   const choose = useCallback((next: MessageModel): void => {
     setSelection(next)
+    latest.current = { selection: next, prompt: latest.current.prompt }
     closePicker()
-  }, [closePicker])
+    cancelPromptSave()
+    persist(next, latest.current.prompt)
+  }, [cancelPromptSave, closePicker, persist])
 
   /** Fold one provider's models away, or bring them back. */
   const toggleGroup = (provider: string): void => {
@@ -2977,41 +3064,6 @@ function SettingsDialog(props: {
     setEffortOpen(key)
     loadEfforts(route)
   }
-
-  /**
-   * Close the dialog unless a save is in flight.
-   *
-   * The wrapper is stable because the platform's Modal takes `onClose` in its
-   * own effects: an inline function would re-register its layer on every
-   * keystroke and could pull focus back to the close button while the reader is
-   * editing the prompt.
-   */
-  const requestClose = useCallback((): void => {
-    if (!saving) onClose()
-  }, [onClose, saving])
-
-  /**
-   * Store both answers and close on success.
-   *
-   * A failed write leaves the dialog open: the reason is in the page's error
-   * dialog, and the form still holds the choice that failed to save, so the
-   * reader can retry without reconstructing it.
-   */
-  const submit = useCallback((): void => {
-    if (loading || saving) return
-    setSaving(true)
-    void saveSettings(sessionId, selection, prompt).then(result => {
-      setSaving(false)
-      if (result?.ok !== true) {
-        onError({
-          title: t('title.settings'),
-          lines: [failureLine(t, 'label.settings', result ?? {}, 'fallback.settings')],
-        })
-        return
-      }
-      onClose()
-    })
-  }, [loading, onClose, onError, prompt, saving, selection, sessionId, t])
 
   /**
    * Draw one model row and the effort control that row owns.
@@ -3103,29 +3155,19 @@ function SettingsDialog(props: {
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={requestClose}
-      title={t('settings.title')}
-      description={t('settings.description')}
-      closeLabel={t('dialog.close')}
-      className="dsh-cg-settings-dialog"
-      footer={(
-        <>
-          <Button variant="outline" disabled={saving} onClick={requestClose}>{t('settings.cancel')}</Button>
-          <Button variant="primary" disabled={loading || saving} onClick={submit}>
-            {saving ? t('settings.saving') : t('settings.save')}
-          </Button>
-        </>
-      )}
-    >
+    <section className="dsh-cg-settings-detail">
+      <EntrySettings />
       {loading
-        ? <p className="dsh-cg-dialog-hint">{t('settings.loading')}</p>
+        ? <p className="dsh-cg-settings-loading">{t('settings.loading')}</p>
         : (
           <div className="dsh-cg-settings-body">
-            <div className="dsh-cg-settings-field">
-              <label className="dsh-cg-settings-label" htmlFor={modelId}>{t('settings.model')}</label>
-              <div className="dsh-cg-settings-picker">
+            <div className="dsh-cg-settings-field dsh-cg-settings-model-field">
+              <div className="dsh-cg-settings-model-row">
+                <div className="dsh-cg-settings-model-copy">
+                  <label className="dsh-cg-settings-label" htmlFor={modelId}>{t('settings.model')}</label>
+                  <p className="dsh-cg-settings-hint">{t('settings.modelHint')}</p>
+                </div>
+                <div className="dsh-cg-settings-picker">
                 <button
                   ref={modelField}
                   id={modelId}
@@ -3134,7 +3176,6 @@ function SettingsDialog(props: {
                   style={pickerAnchorStyle}
                   aria-expanded={pickerOpen}
                   aria-controls={pickerId}
-                  disabled={saving}
                   onClick={() => {
                     setPickerOpen(current => !current)
                     setQuery('')
@@ -3245,39 +3286,50 @@ function SettingsDialog(props: {
               {groups.length === 0
                 ? <p className="dsh-cg-settings-note">{t('settings.modelEmpty')}</p>
                 : null}
+              </div>
             </div>
 
-            <div className="dsh-cg-settings-field">
-              <label className="dsh-cg-settings-label" htmlFor={promptId}>{t('settings.prompt')}</label>
+            <div className="dsh-cg-settings-field dsh-cg-settings-prompt-field">
+              <div className="dsh-cg-settings-field-head">
+                <label className="dsh-cg-settings-label" htmlFor={promptId}>{t('settings.prompt')}</label>
+                <button
+                  type="button"
+                  className="dsh-cg-settings-reset"
+                  disabled={defaultPrompt === '' || prompt === defaultPrompt}
+                  onClick={() => {
+                    cancelPromptSave()
+                    setPrompt(defaultPrompt)
+                    latest.current = { selection: latest.current.selection, prompt: defaultPrompt }
+                    persist(latest.current.selection, defaultPrompt)
+                  }}
+                >
+                  {t('settings.promptReset')}
+                </button>
+              </div>
               <span className="dsh-cg-settings-prompt-frame">
                 <textarea
                   id={promptId}
                   className="dsh-cg-settings-prompt"
                   value={prompt}
-                  disabled={saving}
                   // The Host refuses a prompt beyond this bound rather than
                   // storing a file; the field stops the typing at the same place
-                  // so a long paste cannot turn Save into a refusal.
+                  // so a long paste cannot turn an auto-save into a refusal.
                   maxLength={MAX_PROMPT_LENGTH}
                   spellCheck={false}
-                  onChange={event => setPrompt(event.target.value)}
+                  onChange={event => {
+                    const value = event.target.value
+                    setPrompt(value)
+                    latest.current = { selection: latest.current.selection, prompt: value }
+                    queuePromptSave()
+                  }}
+                  onBlur={flushPromptSave}
                 />
               </span>
-              <div className="dsh-cg-settings-prompt-foot">
-                <span className="dsh-cg-settings-note">{t('settings.promptHint')}</span>
-                <button
-                  type="button"
-                  className="dsh-cg-settings-reset"
-                  disabled={saving || defaultPrompt === '' || prompt === defaultPrompt}
-                  onClick={() => setPrompt(defaultPrompt)}
-                >
-                  {t('settings.promptReset')}
-                </button>
-              </div>
             </div>
           </div>
         )}
-    </Modal>
+      {error === null ? null : <p className="dsh-cg-settings-error" role="alert">{error}</p>}
+    </section>
   )
 }
 
@@ -3294,8 +3346,8 @@ function SettingsDialog(props: {
  *
  * The menu is read top to bottom as one sentence about the repository: the two
  * rows that only re-read it (Refresh, Fetch) above the first rule, the two halves
- * of the remote round trip taken on their own (Pull, Push) above the second, the
- * branch rows (create, delete) above the third, and the merge under the last.
+ * of the remote round trip taken on their own (Pull, Push) above the second, and
+ * the three branch operations (merge, create, delete) under the third.
  * Fetch sits with Refresh rather than with Pull because that is what it is — a
  * read of the remotes, whose whole effect is that the numbers beside Sync and the
  * remote branches in the picker become true — while Pull and Push sit apart from
@@ -3345,6 +3397,8 @@ function SettingsDialog(props: {
  * @param props.onError - called with the failure to state in the error dialog.
  * @param props.undoing - whether the last commit is being taken off the branch.
  * @param props.onUndoCommit - called to take the last commit off the branch.
+ * @param props.showPluginSettings - whether DSH exposes plugin navigation.
+ * @param props.onOpenPluginSettings - opens this plugin's details page.
  * @returns the header row.
  */
 function SideHead(props: {
@@ -3374,11 +3428,15 @@ function SideHead(props: {
   /** Whether the menu's undo of the last commit is in flight. */
   readonly undoing: boolean
   readonly onUndoCommit: () => void
+  /** Whether DSH exposes its plugin navigation service. */
+  readonly showPluginSettings: boolean
+  /** Open this plugin's details page in the Plugins panel. */
+  readonly onOpenPluginSettings: () => void
 }): ReactElement {
   const {
     t, status, sessionId, refreshing, fetching, syncing, switching, merging, creating, deleting,
     busy, onRefresh, onFetch, onPull, onPush, onCheckout, onMerge, onCreate, onDelete, onError,
-    commitScope, onCommitScope, undoing, onUndoCommit,
+    commitScope, onCommitScope, undoing, onUndoCommit, showPluginSettings, onOpenPluginSettings,
   } = props
   /** Whether the More menu is showing. */
   const [menuOpen, setMenuOpen] = useState(false)
@@ -3386,8 +3444,6 @@ function SideHead(props: {
   const [pick, setPick] = useState<BranchPick | null>(null)
   /** Whether the delete dialog is showing. */
   const [deleteOpen, setDeleteOpen] = useState(false)
-  /** Whether the Settings dialog is showing. */
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const onBranch = status?.ok === true
   const detached = status?.detached === true
@@ -3413,11 +3469,6 @@ function SideHead(props: {
   /** Close the delete dialog without deleting anything. */
   const closeDelete = useCallback((): void => {
     setDeleteOpen(false)
-  }, [])
-
-  /** Close the Settings dialog without saving anything. */
-  const closeSettings = useCallback((): void => {
-    setSettingsOpen(false)
   }, [])
 
   /**
@@ -3475,14 +3526,14 @@ function SideHead(props: {
     else if (id === 'branch-create') setPick('create')
     else if (id === 'branch-delete') setDeleteOpen(true)
     else if (id === 'merge-from') setPick('merge-from')
-    else if (id === 'settings') setSettingsOpen(true)
-  }, [onRefresh, onFetch, onPull, onPush, onCommitScope, onUndoCommit])
+    else if (id === 'settings') onOpenPluginSettings()
+  }, [onRefresh, onFetch, onPull, onPush, onCommitScope, onUndoCommit, onOpenPluginSettings])
 
   // The rows, in the order a reader meets them: the two that only re-read the
   // repository and then run at once, the two halves of the remote round trip,
   // the two that set what the commit button commits and the one that takes the
-  // last commit back off the branch, the two that move branches, then the one
-  // that merges them. Each rule says which of the five groups the rows under it
+  // last commit back off the branch, then the three operations on branches as
+  // one group. Each rule says which of the five groups the rows under it
   // belong to, so the grouping is argued in the order alone. No row carries a
   // glyph: the words are the whole of what each row does, and icons in a 144px
   // card would only take width from them. No row carries a trailing ellipsis
@@ -3511,7 +3562,9 @@ function SideHead(props: {
   //
   // Settings is set apart under the last rule rather than filed with the
   // repository rows above it: every other row acts on the repository, while this
-  // one only decides how a message about it is written.
+  // one leaves the page for the plugin details form. The row exists only while
+  // `pluginNavigation` is available, the same condition the details page itself
+  // is reached under.
   const menuItems = [
     { id: 'refresh', label: t('head.refresh') },
     { id: 'fetch', label: t('head.fetch') },
@@ -3525,16 +3578,15 @@ function SideHead(props: {
     // quieter than a row that opens a dialog only to say so.
     { id: 'commit-undo', label: t('head.undoCommit'), disabled: status?.hasHead !== true },
     { type: 'separator' as const, id: 'branches' },
+    { id: 'merge-from', label: t('head.mergeFrom') },
     { id: 'branch-create', label: t('head.branchCreate') },
     { id: 'branch-delete', label: t('head.branchDelete') },
-    { type: 'separator' as const, id: 'merge' },
-    { id: 'merge-from', label: t('head.mergeFrom') },
-    { type: 'separator' as const, id: 'settings-separator' },
-    // Settings is about the message this page generates for a repository, so
-    // there is nothing to configure until a repository has answered. A disabled
-    // row is quieter than a dialog that opens only to report that the directory
-    // is not one.
-    { id: 'settings', label: t('head.settings'), disabled: !onBranch },
+    ...(showPluginSettings
+      ? [
+          { type: 'separator' as const, id: 'settings-separator' },
+          { id: 'settings', label: t('head.settings') },
+        ]
+      : []),
   ]
 
   const label = detached
@@ -3613,13 +3665,6 @@ function SideHead(props: {
         busy={deleting}
         onClose={closeDelete}
         onConfirm={confirmDelete}
-        onError={onError}
-      />
-      <SettingsDialog
-        t={t}
-        open={settingsOpen}
-        sessionId={sessionId}
-        onClose={closeSettings}
         onError={onError}
       />
       <div className="dsh-cg-tools">
@@ -4029,9 +4074,10 @@ function useListFades(
  * because there is no branch it could sensibly default to — and that mark is what
  * the footer's button applies. The click itself applies nothing, because every
  * one of these operations rewrites the working tree and a stray click on a
- * scrolling list must not do that. The filter narrows the groups as it is typed,
- * dropping a selection it has just hidden, and Escape closes the dialog the way
- * the Modal's own layer does it.
+ * scrolling list must not do that; a switch's rows take a double-click as the
+ * deliberate confirm, while a create and a merge still wait for the footer. The
+ * filter narrows the groups as it is typed, dropping a selection it has just
+ * hidden, and Escape closes the dialog the way the Modal's own layer does it.
  *
  * The list is read when the dialog opens, never before and never cached: this is
  * the only question the page asks that the tab's own mount does not already
@@ -4221,6 +4267,35 @@ function BranchDialog(props: {
     ? name !== null && nameInput !== ''
     : name !== null && name !== current)
 
+  const canConfirm = applicable(picked)
+
+  /**
+   * Apply a branch, whether the footer was pressed or a switch row was
+   * double-clicked.
+   */
+  const apply = (name: string | null): void => {
+    if (name === null || !applicable(name)) return
+    onConfirm(mode === 'create' ? nameInput : name, name)
+  }
+
+  /** Apply the dialog's selection, for the footer button and Enter key alike. */
+  const confirm = (): void => {
+    apply(picked)
+  }
+
+  /**
+   * Confirm a create from the name or filter field on Enter.
+   *
+   * The IME guard keeps the Enter that commits a composition from also
+   * submitting the branch name.
+   */
+  const confirmOnEnter = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!canConfirm) return
+    event.preventDefault()
+    confirm()
+  }
+
   // The dialog's states, with the filter first in the tree that carries one. That
   // order is not cosmetic: the Modal looks for `data-modal-autofocus` in the frame
   // the layer opens the dialog — one render *before* the branches arrive — so a
@@ -4258,6 +4333,7 @@ function BranchDialog(props: {
             setFilter(value)
             setPicked(shownFor(value).some(row => row.name === picked) ? picked : null)
           }}
+          onKeyDown={mode === 'create' ? confirmOnEnter : undefined}
         />
         {branches === null
           ? <p className="dsh-cg-dialog-hint">{t('branch.loading')}</p>
@@ -4300,8 +4376,14 @@ function BranchDialog(props: {
                         onMouseDown={event => { event.preventDefault() }}
                         // The click selects, it does not switch: a checkout rewrites
                         // the working tree, so the footer's button is what applies the
-                        // choice.
+                        // choice. A double-click is the switch's deliberate shortcut.
                         onClick={() => setPicked(row.name)}
+                        onDoubleClick={mode === 'switch'
+                          ? () => {
+                            setPicked(row.name)
+                            apply(row.name)
+                          }
+                          : undefined}
                       >
                         <span className="dsh-cg-branch-row-name">{row.name}</span>
                       </button>
@@ -4323,8 +4405,6 @@ function BranchDialog(props: {
       </>
     )
   }
-
-  const canConfirm = applicable(picked)
 
   // What the footer's button says is the operation and nothing else: the button
   // carries the same word as the menu row that opened the dialog, so the click
@@ -4363,6 +4443,7 @@ function BranchDialog(props: {
                 aria-label={t('create.name')}
                 modalAutofocus
                 onChange={event => setName(event.target.value)}
+                onKeyDown={confirmOnEnter}
               />
             )
             : null}
@@ -4373,7 +4454,7 @@ function BranchDialog(props: {
             // A create answers with two values — the name the reader typed and
             // the point the list is on — while the other two answer with the one
             // row that was picked. The second argument is what tells them apart.
-            onClick={() => { if (picked !== null) onConfirm(mode === 'create' ? nameInput : picked, picked) }}
+            onClick={confirm}
           >
             {confirmLabel}
           </Button>
@@ -5132,17 +5213,10 @@ function CommitBar(props: {
  */
 interface ChangeListRowBase {
   readonly key: string
-  /** Offset from the top of the virtual list, including any preceding group gap. */
+  /** Offset from the top of the virtual list. */
   readonly top: number
   readonly height: number
   readonly side: DiffSide
-}
-
-interface ChangeGroupListRow extends ChangeListRowBase {
-  readonly kind: 'group'
-  readonly open: boolean
-  readonly count: number
-  readonly untracked: boolean
 }
 
 interface ChangeFolderListRow extends ChangeListRowBase {
@@ -5160,7 +5234,7 @@ interface ChangeFileListRow extends ChangeListRowBase {
   readonly file: ChangedFile
 }
 
-type ChangeListRow = ChangeGroupListRow | ChangeFolderListRow | ChangeFileListRow
+type ChangeListRow = ChangeFolderListRow | ChangeFileListRow
 
 /** The flattened visible list and the height of its scroller content. */
 interface ChangeListLayout {
@@ -5171,50 +5245,49 @@ interface ChangeListLayout {
 /** Rows kept mounted beyond each edge of the viewport, so scrolling and Tab find content. */
 const CHANGE_OVERSCAN_ROWS = 8
 
+/** How far a sidebar list dissolves into its pane at a continued edge. */
+const LIST_SHADE_SIZE = 28
+
 /**
- * Flatten the open groups and folders into fixed-height rows.
+ * Flatten the open folders of the selected list into fixed-height rows.
  *
- * Only rows that are open are returned: a closed group stops after its header,
- * and a closed folder stops before its children. The row order
- * stays the tree's — staged above unstaged, folders before files at every level
- * — so virtualising the list changes nothing about what is on screen.
+ * Only rows that are open are returned: a closed folder stops before its
+ * children. The row order stays the tree's — folders before files at every
+ * level — so virtualising the list changes nothing about what is on screen.
  *
- * @param visible - the paths of each half, in the order Git listed them.
- * @param trees - the built folder tree of each half.
- * @param closedSides - the halves whose children are folded away.
+ * @param side - the list the rows belong to.
+ * @param tree - the built folder tree of that list.
  * @param collapsed - the folders whose children are folded away.
  * @returns the rows with their offsets, and the total height.
  */
 function buildChangeLayout(
-  visible: Readonly<Record<DiffSide, readonly ChangedFile[]>>,
-  trees: Readonly<Record<DiffSide, FileTreeFolder>>,
-  closedSides: ReadonlySet<DiffSide>,
+  side: DiffSide,
+  tree: FileTreeFolder,
   collapsed: ReadonlySet<string>,
 ): ChangeListLayout {
   const rows: ChangeListRow[] = []
   let offset = 0
-  let groups = 0
 
-  const pushFile = (side: DiffSide, file: ChangedFile, depth: number): void => {
+  const pushFile = (file: ChangedFile, depth: number): void => {
     rows.push({
       key: `file:${rowKey(side, file.path)}`,
       top: offset,
-      height: CHANGE_FILE_HEIGHT,
+      height: CHANGE_FILE_HEIGHT + CHANGE_ROW_GAP,
       kind: 'file',
       side,
       depth,
       file,
     })
-    offset += CHANGE_FILE_HEIGHT
+    offset += CHANGE_FILE_HEIGHT + CHANGE_ROW_GAP
   }
 
-  const pushFolder = (side: DiffSide, folder: FileTreeFolder, depth: number): void => {
+  const pushFolder = (folder: FileTreeFolder, depth: number): void => {
     const key = rowKey(side, folder.path)
     const open = !collapsed.has(key)
     rows.push({
       key: `folder:${key}`,
       top: offset,
-      height: CHANGE_FOLDER_HEIGHT,
+      height: CHANGE_FOLDER_HEIGHT + CHANGE_ROW_GAP,
       kind: 'folder',
       side,
       depth,
@@ -5223,34 +5296,14 @@ function buildChangeLayout(
       untracked: folder.untracked,
       folder,
     })
-    offset += CHANGE_FOLDER_HEIGHT
+    offset += CHANGE_FOLDER_HEIGHT + CHANGE_ROW_GAP
     if (!open) return
-    for (const child of folder.folders) pushFolder(side, child, depth + 1)
-    for (const file of folder.files) pushFile(side, file, depth + 1)
+    for (const child of folder.folders) pushFolder(child, depth + 1)
+    for (const file of folder.files) pushFile(file, depth + 1)
   }
 
-  for (const side of SIDES) {
-    const files = visible[side]
-    if (files.length === 0) continue
-    if (groups > 0) offset += CHANGE_GROUP_GAP
-    groups += 1
-    const open = !closedSides.has(side)
-    const tree = trees[side]
-    rows.push({
-      key: `group:${side}`,
-      top: offset,
-      height: CHANGE_GROUP_HEIGHT,
-      kind: 'group',
-      side,
-      open,
-      count: files.length,
-      untracked: tree.untracked,
-    })
-    offset += CHANGE_GROUP_HEIGHT
-    if (!open) continue
-    for (const folder of tree.folders) pushFolder(side, folder, 1)
-    for (const file of tree.files) pushFile(side, file, 1)
-  }
+  for (const folder of tree.folders) pushFolder(folder, 0)
+  for (const file of tree.files) pushFile(file, 0)
 
   return { rows, height: offset }
 }
@@ -5279,44 +5332,42 @@ function firstRowBelow(rows: readonly ChangeListRow[], y: number): number {
 }
 
 /**
- * The changed-path pane: both halves, stacked.
+ * The changed-path pane: a filter bar above one directory tree.
  *
- * The index's rows come first, under `Staged changes`, then the worktree's under
- * `Changes` — the order a commit reads in, and the order the old list switch
- * cycled through. Drawing both at once means a reader can see what is already
- * staged while staging the rest, and a path that is both staged and edited again
- * is one row under each header: the worktree's row offers `+`, the index's `−`.
- * A half with nothing in it is not drawn at all: its header is the tree's root
- * for the rows under it, so an empty one would be a heading for a list that is
- * not there, and a zero is nothing a reader can act on. A clean tree therefore
- * leaves the pane blank — the commit form is disabled at zero and the diff pane
- * is back at its empty hint, so there is nothing left to explain.
+ * The bar carries a tag per list — changes, staged, conflicts — each with its
+ * count, and the tree below shows only the selected tag's paths. Until the
+ * reader picks one, the active tag is Conflicts whenever any conflict exists,
+ * and otherwise the first non-empty list in the bar's order — so staging the
+ * last unstaged path moves to Staged on its own. When a conflict first appears
+ * the pane switches to Conflicts even if another tag had been chosen; resolving
+ * the last conflict returns it to the automatic choice. Within a
+ * list the paths are grouped by directory rather than listed flat, so a run of
+ * files from one directory reads as one block and the directory is named once
+ * above them instead of on every row. A directory that only holds the next
+ * directory is folded into it (`buildFileTree` explains the rule), so the tree
+ * spends its rows on the directories a reader can actually stop at. The active
+ * list's bulk actions sit at the bar's right edge: `+` and discard for changes,
+ * `−` for staged, and the resolve-all check for conflicts.
  *
- * Each half is a disclosure of its own (`GroupHeader`): folding one away is how
- * the reader makes room for the other without the pane forgetting that it is
- * there. Within a half the paths are grouped by directory rather than listed
- * flat, so a run of files from one directory reads as one block and the
- * directory is named once above them instead of on every row. A directory that
- * only holds the next directory is folded into it (`buildFileTree` explains the
- * rule), so the tree spends its rows on the directories a reader can actually
- * stop at.
- *
- * Groups and folders open by default — the pane exists to show what changed,
- * and a reader who has just opened the tab should not have to unfold every
- * directory to find out. A group or folder the reader closes stays closed across
- * status refreshes, which is why the closed sets live here rather than being
- * derived from the answer; one that disappears simply stops being drawn, and a
- * new one arrives open.
+ * The tree's folders open by default — the pane exists to show what changed, and
+ * a reader who has just opened the tab should not have to unfold every directory
+ * to find out. A folder the reader closes stays closed across status refreshes,
+ * which is why the closed set lives here rather than being derived from the
+ * answer; one that disappears simply stops being drawn, and a new one arrives
+ * open. A path that is both staged and edited again is one row under Staged and
+ * one under Changes, with `−` and `+` respectively.
  *
  * The open rows are laid out by height and only those in the scrollport (plus a
  * small overscan) are mounted. A repository with tens of thousands of changed
  * files therefore costs the same to paint and to scroll as one with a screenful:
  * the list never creates the buttons and tooltips for every changed path at once.
+ * The scroller is `PanelShadow`, which masks the rows at whichever edge hides
+ * more of the tree and keeps the scrollbar outside that mask.
  *
  * @param props.t - the page's translate seat.
  * @param props.status - the current status answer.
  * @param props.loaded - at least one answer has arrived.
- * @param props.files - every changed path; each half picks its own rows.
+ * @param props.files - every changed path; each tag picks its own rows.
  * @param props.selection - the current selection, for the selected row's state.
  * @param props.staging - the row whose index write is in flight, as `side:path`.
  * @param props.discarding - the row whose discard is in flight, as `side:path`.
@@ -5329,10 +5380,17 @@ function firstRowBelow(rows: readonly ChangeListRow[], y: number): number {
  * @param props.onMarkAllResolved - stages every conflicted path as resolved.
  * @param props.onToggleFolderStage - moves every path under one folder in or out of the index.
  * @param props.onDiscardFolder - opens the confirmation for one folder's worktree changes.
- * @param props.onStageAll - moves one whole half in or out of the index.
+ * @param props.onStageAll - moves one whole list in or out of the index.
  * @param props.onDiscardAll - opens the confirmation for every worktree change.
- * @returns the list body.
+ * @returns the filter bar and list body.
  */
+const CHANGE_TAG_ORDER: readonly DiffSide[] = ['unstaged', 'staged', 'conflict']
+const CHANGE_TAG_KEY: Readonly<Record<DiffSide, MessageKey>> = {
+  staged: 'filter.staged',
+  unstaged: 'filter.unstaged',
+  conflict: 'filter.conflict',
+}
+
 function ChangeList(props: {
   readonly t: Translate
   readonly status: StatusPayload | null
@@ -5360,14 +5418,17 @@ function ChangeList(props: {
     onDiscardFolder, onStageAll, onDiscardAll,
   } = props
 
-  /** The groups the reader closed. */
-  const [closedSides, setClosedSides] = useState<ReadonlySet<DiffSide>>(() => new Set())
+  /**
+   * The filter tag the reader explicitly chose, or null while the selection
+   * follows the automatic order: conflicts first, then the bar's own order.
+   */
+  const [chosenSide, setChosenSide] = useState<DiffSide | null>(null)
   /**
    * The folders the reader closed, keyed by `side:path`.
    *
-   * The side is part of the key because every list is on screen at once: the
-   * same directory can hold an index row and a worktree row, and closing one
-   * tree must not close the other.
+   * The side is part of the key because switching tags returns to a tree whose
+   * folders keep their own state: the same directory can hold an index row and a
+   * worktree row, and closing one must not close the other.
    */
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -5385,9 +5446,21 @@ function ChangeList(props: {
     unstaged: buildFileTree(visible.unstaged),
   }), [visible])
 
+  const conflictPresent = visible.conflict.length > 0
+  const hadConflicts = useRef(conflictPresent)
+  useEffect(() => {
+    if (conflictPresent && !hadConflicts.current) setChosenSide(null)
+    hadConflicts.current = conflictPresent
+  }, [conflictPresent])
+
+  const activeSide = chosenSide ?? (
+    conflictPresent
+      ? 'conflict'
+      : CHANGE_TAG_ORDER.find(side => visible[side].length > 0) ?? 'unstaged'
+  )
   const layout = useMemo(
-    () => buildChangeLayout(visible, trees, closedSides, collapsed),
-    [visible, trees, closedSides, collapsed],
+    () => buildChangeLayout(activeSide, trees[activeSide], collapsed),
+    [activeSide, trees, collapsed],
   )
 
   const scroller = useRef<HTMLDivElement>(null)
@@ -5424,14 +5497,15 @@ function ChangeList(props: {
     if (frame.current !== null) cancelAnimationFrame(frame.current)
   }, [])
 
-  const toggleSide = useCallback((side: DiffSide): void => {
-    setClosedSides(previous => {
-      const next = new Set(previous)
-      if (next.has(side)) next.delete(side)
-      else next.add(side)
-      return next
-    })
-  }, [])
+  /** Switch the filter tag and bring the new list back to its first row. */
+  const selectSide = (side: DiffSide): void => {
+    setChosenSide(side)
+    const element = scroller.current
+    if (element !== null) {
+      element.scrollTop = 0
+      measure()
+    }
+  }
 
   const toggleFolder = useCallback((key: string): void => {
     setCollapsed(previous => {
@@ -5470,65 +5544,128 @@ function ChangeList(props: {
             className="dsh-cg-slot"
             style={{ top: row.top, height: row.height }}
           >
-            {row.kind === 'group'
+            {row.kind === 'folder'
               ? (
-                <GroupHeader
+                <FolderRow
                   t={t}
                   side={row.side}
-                  count={row.count}
-                  untracked={row.untracked}
+                  folder={row.folder}
+                  depth={row.depth}
                   open={row.open}
-                  onToggle={toggleSide}
+                  onToggle={toggleFolder}
                   staging={staging}
                   discarding={discarding}
                   marking={marking}
-                  markingAll={markingAll}
-                  onMarkAllResolved={onMarkAllResolved}
-                  onStageAll={onStageAll}
-                  onDiscardAll={onDiscardAll}
+                  onToggleFolderStage={onToggleFolderStage}
+                  onDiscardFolder={onDiscardFolder}
                 />
               )
-              : row.kind === 'folder'
-                ? (
-                  <FolderRow
-                    t={t}
-                    side={row.side}
-                    folder={row.folder}
-                    depth={row.depth}
-                    open={row.open}
-                    onToggle={toggleFolder}
-                    staging={staging}
-                    discarding={discarding}
-                    marking={marking}
-                    onToggleFolderStage={onToggleFolderStage}
-                    onDiscardFolder={onDiscardFolder}
-                  />
-                )
-                : (
-                  <ChangeRow
-                    t={t}
-                    file={row.file}
-                    side={row.side}
-                    depth={row.depth}
-                    selection={selection}
-                    staging={staging}
-                    discarding={discarding}
-                    marking={marking}
-                    onSelect={onSelect}
-                    onToggleStage={onToggleStage}
-                    onDiscard={onDiscard}
-                    onMarkResolved={onMarkResolved}
-                  />
-                )}
+              : (
+                <ChangeRow
+                  t={t}
+                  file={row.file}
+                  side={row.side}
+                  depth={row.depth}
+                  selection={selection}
+                  staging={staging}
+                  discarding={discarding}
+                  marking={marking}
+                  onSelect={onSelect}
+                  onToggleStage={onToggleStage}
+                  onDiscard={onDiscard}
+                  onMarkResolved={onMarkResolved}
+                />
+              )}
           </div>
         ))}
       </div>
     )
   }
 
+  const activeCount = visible[activeSide].length
+  const actionsBusy = staging !== null || discarding !== null || marking !== null
+  const activeTree = trees[activeSide]
+  const showFilter = status === null || status.ok === true
+
   return (
-    <div ref={scroller} className="dsh-cg-list" onScroll={scheduleMeasure}>
-      {body}
+    <div className="dsh-cg-changes">
+      {showFilter ? (
+        <div className="dsh-cg-change-filter">
+          <div className="dsh-cg-change-tags" role="group" aria-label={t('filter.label')}>
+            {CHANGE_TAG_ORDER.map(side => (
+              <Pill
+                key={side}
+                className="dsh-cg-change-tag"
+                active={activeSide === side}
+                aria-pressed={activeSide === side}
+                onClick={() => selectSide(side)}
+              >
+                <span className="dsh-cg-change-tag-label">{t(CHANGE_TAG_KEY[side])}</span>
+                <span className="dsh-cg-change-tag-count">{visible[side].length}</span>
+              </Pill>
+            ))}
+          </div>
+          <span className="dsh-cg-change-actions">
+            {activeSide === 'conflict'
+              ? (
+                <RowAction
+                  label={t('stage.markAllResolved')}
+                  busy={markingAll}
+                  disabled={activeCount === 0 || actionsBusy}
+                  onClick={() => {
+                    setChosenSide(null)
+                    onMarkAllResolved()
+                  }}
+                  icon={<IconCheck />}
+                />
+              )
+              : activeSide === 'staged'
+                ? (
+                  <RowAction
+                    label={t('stage.unstageAll')}
+                    busy={staging === groupKey('staged')}
+                    disabled={activeCount === 0 || actionsBusy}
+                    onClick={() => {
+                      setChosenSide(null)
+                      onStageAll('staged')
+                    }}
+                    icon={<IconMinus />}
+                  />
+                )
+                : (
+                  <>
+                    <RowAction
+                      label={t('stage.discardAll')}
+                      busy={discarding === groupKey('unstaged')}
+                      disabled={activeCount === 0 || actionsBusy}
+                      onClick={() => onDiscardAll(activeCount, activeTree.untracked)}
+                      icon={<IconDiscard className="dsh-cg-icon-discard" />}
+                    />
+                    <RowAction
+                      label={t('stage.stageAll')}
+                      busy={staging === groupKey('unstaged')}
+                      disabled={activeCount === 0 || actionsBusy}
+                      onClick={() => {
+                        setChosenSide(null)
+                        onStageAll('unstaged')
+                      }}
+                      icon={<IconPlus />}
+                    />
+                  </>
+                )}
+          </span>
+        </div>
+      ) : null}
+      <PanelShadow
+        ref={scroller}
+        className="dsh-cg-panel-list"
+        axis="y"
+        direction="y"
+        shadeSize={LIST_SHADE_SIZE}
+        onScroll={scheduleMeasure}
+      >
+        {body}
+      </PanelShadow>
     </div>
   )
 }
@@ -5536,9 +5673,9 @@ function ChangeList(props: {
 /**
  * One trailing row action: a glyph button with this page's own bubble.
  *
- * Every row and group header ends in the controls that move its path, discard
- * its change, or mark its conflict resolved, and those controls differ only in
- * their glyph, their labels, and the write behind them. The bubble's pace and
+ * Every tree row and the filter bar's bulk actions end in controls that move its
+ * path, discard its change, or mark its conflict resolved, and those controls
+ * differ only in their glyph, their labels, and the write behind them. The bubble's pace and
  * cap, the accessible name that is not always the bubble's text, and the spinner
  * that stands in while the write is in flight are therefore stated once here
  * rather than at each site.
@@ -5579,129 +5716,6 @@ function RowAction(props: {
       </button>
     </Tooltip>
   )
-}
-
-/**
- * The header is the tree's root, styled and behaving like a folder row: the same
- * height, type, chevron, hover fill and trailing actions. Its children — the root
- * folders and the files that sit at the repository root — start one indentation
- * step in (`depth` 1), so the two groups and the trees under them read as one
- * tree rather than as two headings above two separate trees.
- *
- * The header is a disclosure button across the whole width — the row is the
- * target, not a chevron beside it — and it carries the half's count, so the
- * header and the rows under it always describe the same thing. Its trailing
- * actions are the row actions' own glyphs, standing for the whole half: the
- * index's offers `−` (unstage), the worktree's offers discard and `+`, and the
- * conflict list offers its rows' own check. They share the rows' reveal and are
- * siblings of the disclosure button, never children of it: a button inside a
- * button is invalid markup, and its clicks would bubble as a fold.
- *
- * A group action covers paths the reader cannot see as well as the ones on
- * screen — a closed folder or a folded group is still part of what `+` and `−`
- * mean. The Host re-reads the status inside its write queue, so the request
- * names no paths at all and the counts here are context rather than a list. The
- * conflict list's check is the exception that proves the rule: `git add` names
- * the files it resolves, so that one is sent one path at a time.
- *
- * @param props.t - the page's translate seat.
- * @param props.side - the half this group draws.
- * @param props.count - how many paths the half holds.
- * @param props.untracked - whether any path in the half is untracked.
- * @param props.open - whether the group is unfolded.
- * @param props.onToggle - asks the page to fold or unfold the group.
- * @param props.staging - the row whose index write is in flight, as `side:path`.
- * @param props.discarding - the row whose discard is in flight, as `side:path`.
- * @param props.marking - the conflicted path whose resolution write is in flight.
- * @param props.markingAll - whether every conflicted path is being marked at once.
- * @param props.onMarkAllResolved - stages every conflicted path as resolved.
- * @param props.onStageAll - moves the whole half in or out of the index.
- * @param props.onDiscardAll - opens the confirmation for the half's worktree changes.
- * @returns the group header.
- */
-function GroupHeader(props: {
-  readonly t: Translate
-  readonly side: DiffSide
-  readonly count: number
-  readonly untracked: boolean
-  readonly open: boolean
-  readonly onToggle: (side: DiffSide) => void
-  readonly staging: string | null
-  readonly discarding: string | null
-  readonly marking: string | null
-  readonly markingAll: boolean
-  readonly onMarkAllResolved: () => void
-  readonly onStageAll: (side: StageableSide) => void
-  readonly onDiscardAll: (count: number, untracked: boolean) => void
-}): ReactElement {
-  const {
-    t, side, count, untracked, open, onToggle, staging, discarding, marking, markingAll,
-    onMarkAllResolved, onStageAll, onDiscardAll,
-  } = props
-
-  const actionsBusy = staging !== null || discarding !== null || marking !== null
-  const stageBusy = staging === groupKey(side)
-  const discardBusy = discarding === groupKey('unstaged')
-  // The trailing slot's width comes from this attribute, so a group with no
-  // action must say so rather than draw an empty one that reserves the space.
-  const actions = side === 'unstaged' ? 'both' : 'stage'
-  const stageable: StageableSide | null = side === 'conflict' ? null : side
-
-  return (
-    <div className="dsh-cg-group-head" data-actions={actions}>
-      <button
-        type="button"
-        className="dsh-cg-group-toggle"
-        aria-expanded={open}
-        onClick={() => onToggle(side)}
-      >
-        <span className="dsh-cg-group-chevron" aria-hidden="true"><IconArrowRight /></span>
-        <span className="dsh-cg-group-label">{headText(t(GROUP_KEY[side]), count)}</span>
-      </button>
-      <span className="dsh-cg-row-actions">
-        {side === 'conflict'
-          ? (
-            <RowAction
-              label={t('stage.markAllResolved')}
-              busy={markingAll}
-              disabled={count === 0 || actionsBusy}
-              onClick={onMarkAllResolved}
-              icon={<IconCheck />}
-            />
-          )
-          : null}
-        {side === 'unstaged'
-          ? (
-            <RowAction
-              label={t('stage.discardAll')}
-              busy={discardBusy}
-              disabled={count === 0 || actionsBusy}
-              onClick={() => onDiscardAll(count, untracked)}
-              icon={<IconDiscard />}
-            />
-          )
-          : null}
-        {stageable === null
-          ? null
-          : (
-            <RowAction
-              label={t(stageable === 'staged' ? 'stage.unstageAll' : 'stage.stageAll')}
-              busy={stageBusy}
-              disabled={count === 0 || actionsBusy}
-              onClick={() => onStageAll(stageable)}
-              icon={stageable === 'staged' ? <IconMinus /> : <IconPlus />}
-            />
-          )}
-      </span>
-    </div>
-  )
-}
-
-/** The dictionary entry each list's heading is worded from. */
-const GROUP_KEY: Readonly<Record<DiffSide, MessageKey>> = {
-  staged: 'stage.staged',
-  unstaged: 'stage.unstaged',
-  conflict: 'stage.conflict',
 }
 
 /**
@@ -5798,7 +5812,7 @@ function FolderRow(props: {
                   busy={discardBusy}
                   disabled={actionsBusy}
                   onClick={() => onDiscardFolder(folder.path, folder.count, folder.untracked)}
-                  icon={<IconDiscard />}
+                  icon={<IconDiscard className="dsh-cg-icon-discard" />}
                 />
               )
               : null}
@@ -5969,7 +5983,7 @@ function ChangeRow(props: {
                   busy={discardBusy}
                   disabled={actionsBusy}
                   onClick={() => onDiscard(file)}
-                  icon={<IconDiscard />}
+                  icon={<IconDiscard className="dsh-cg-icon-discard" />}
                 />
               )
               : null}
@@ -5992,9 +6006,9 @@ function ChangeRow(props: {
  * rename's old path trailing it — then its state, spelled out rather than
  * lettered, the same `· ` separator the pane headers use.
  *
- * The half the row stands for is deliberately absent: the group header above it
- * already names the list, so repeating it in every bubble would only add a word
- * the row cannot be mistaken about.
+ * The half the row stands for is deliberately absent: the selected filter tag
+ * above it already names the list, so repeating it in every bubble would only add
+ * a word the row cannot be mistaken about.
  *
  * @param t - the page's translate seat.
  * @param file - the row's changed path.

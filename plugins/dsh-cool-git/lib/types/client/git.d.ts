@@ -51,6 +51,7 @@
  */
 import { type ReactElement } from 'react';
 import type { Translate } from './locales.js';
+import type { PluginDetailsBridge } from './plugin-details.js';
 /**
  * Render the Git tab's body.
  *
@@ -62,5 +63,102 @@ import type { Translate } from './locales.js';
 export declare function GitView(props: {
     readonly sessionId?: unknown;
     readonly t: Translate;
+    readonly pluginDetails: PluginDetailsBridge;
+    readonly rightbar?: boolean;
 }): ReactElement;
+/**
+ * Bind the details-page navigation bridge to the conversation view.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the conversation-View component.
+ */
+export declare function createGitView(pluginDetails: PluginDetailsBridge): (props: {
+    readonly sessionId?: unknown;
+    readonly t: Translate;
+}) => ReactElement;
+/**
+ * Bind the details-page navigation bridge to the right-sidebar view.
+ *
+ * The right sidebar has no Conversation shell around it, so the root omits the
+ * composer-overlay opt-in and the stylesheet's rightbar rules replace the tab
+ * page's full-bleed assumptions.
+ *
+ * @param pluginDetails - late-bound navigation to this plugin's details page.
+ * @returns the right-sidebar tab component.
+ */
+export declare function createGitRightbar(pluginDetails: PluginDetailsBridge): (props: {
+    readonly sessionId?: unknown;
+    readonly t: Translate;
+}) => ReactElement;
+/**
+ * The plugin-details settings form: the model and prompt that write a
+ * Workspace's commit messages.
+ *
+ * The two settings are asked together because they describe one call: Generate
+ * sends the changes to this model, told to answer in this prompt's terms, and a
+ * Workspace that wants a different voice usually wants it from a different model
+ * too. Save writes both; the page reads both on every Generate, so nothing has
+ * to be refreshed or reloaded for the next generated message to use them.
+ *
+ * The model list is the deployment's catalog, read when the form loads rather
+ * than at mount: models appear, disappear, and become available as providers are
+ * configured, and a list cached before a sign-in would offer routes the Host
+ * cannot call. It is drawn as the plugin's own picker rather than a native
+ * `select`, because a route is three answers and a `select` can only hold one: a
+ * row per model, a search field over the whole list, provider groups that fold
+ * away, and a per-row effort control do not exist in the platform's select.
+ *
+ * The platform has no `Popover` component to hand, but it does expose the parts
+ * its own menus are built from, and the panel uses them: CSS anchor positioning
+ * keeps it against the field while the page scrolls or resizes, the platform's
+ * outside-pointer rule closes it on a click elsewhere (restated below, because
+ * the effort menu's portaled rows are the panel's own business), and
+ * `useModalLayer` puts it on the page's layer stack — so Escape closes the list
+ * first, Tab stays inside the open list, and focus
+ * returns to the field when the list closes. The panel is portaled to
+ * `document.body` because the dialog's body is a scrollport that would clip it.
+ *
+ * The panel is a sheet of its own height rather than a box that hugs its rows:
+ * the search sits above a scrolling list, and narrowing the catalog to two
+ * matches leaves the surface the same size as before instead of flickering
+ * shorter under the pointer. The provider rows fold their models away and carry
+ * that mark at the far right of the row, opposite the name; the row itself stays
+ * at the top of the list while its own models scroll under it, so a model is
+ * never read without the provider it belongs to.
+ *
+ * A row names a model, and its right-hand control names the reasoning effort the
+ * route pins — `Default` when it pins none, so the adapter's own level applies.
+ * That control opens the platform's `Menu` on the adapter's levels, read when the
+ * control is first opened, one model at a time: it is adapter-owned metadata, and
+ * resolving every model as the dialog opens would charge the reader for lists
+ * they never look at. The ids are shown as the adapter spells them (`high`,
+ * `medium`, …) because that is exactly what a saved route stores.
+ *
+ * The field speaks the effective route: the saved one, or — while the plugin
+ * has saved none — DSH's current default model, the one the user last chose in a
+ * session. The list holds only routes that can be saved, so it has no row for
+ * "the default" itself: choosing a model is what pins one, and until a reader does
+ * that the Workspace goes on following DSH. A field that shows the default route
+ * but no row claiming to be it is the honest shape of that state.
+ *
+ * The prompt field opens on the effective prompt: the Workspace's own text when
+ * it has one, and the built-in text otherwise, so the default is readable before
+ * it is changed. Whatever the field holds when Save is pressed is what the Host
+ * stores and what every later Generate is told — the built-in text included,
+ * which is the point of opening on it: the box is the answer, and a reader who
+ * left it as it stood asked for those words. Only an empty box drops the override
+ * and puts the Workspace back on the built-in prompt, so clearing it — not
+ * retyping it — is how a later revision of the default reaches this Workspace.
+ * "Restore default" fills the box back in with today's text.
+ *
+ * The form lives on this plugin's details page rather than in a Modal. Both
+ * fields are written automatically: choosing a model saves at once, and a prompt
+ * edit saves shortly after typing stops and on blur. The form therefore has no
+ * Save control, and a failed write is stated in the form itself so the draft
+ * stays where it is for a retry.
+ *
+ * @param t - the plugin's translate seat.
+ * @returns the component registered in `plugins.bundle.config`.
+ */
+export declare function createGitSettings(t: Translate): () => ReactElement;
 //# sourceMappingURL=git.d.ts.map

@@ -1230,26 +1230,6 @@ async function resolveRepo(target) {
 	};
 }
 /**
-* Resolve the repository root alone, without reading its status or history.
-*
-* The Settings routes need the repository's identity and nothing else: the
-* Workspace key is a directory, and a settings dialog that paid for a full
-* `git status` just to learn where it is would be slower than the request it
-* is about to make. This is the same `rev-parse` every other route starts
-* with, so the root it names is the same root they use.
-*
-* @param target - the process substrate and the session's directory.
-* @returns the root, or the coded refusal and its reason.
-*/
-async function readRepositoryRoot(target) {
-	const repo = await resolveRepo(target);
-	if ("refusal" in repo) return {
-		refusal: repo.refusal,
-		reason: repo.reason
-	};
-	return { root: repo.root };
-}
-/**
 * Read the current branch, its upstream, and every changed path.
 *
 * @param target - the process substrate and the session's directory.
@@ -4811,40 +4791,36 @@ async function readModelEfforts(ctx, provider, model) {
 }
 // src/host/settings.ts
 /**
-* Durable per-Workspace choices for generated commit messages.
+* Durable plugin-wide choices for generated commit messages.
 *
-* A Workspace owns two questions about the model call that writes its commit
-* messages: which model writes them, and what prompt it is told. Both are
-* Workspace preferences rather than repository facts, so they are stored beside
-* the rest of the harness's user data instead of in the working tree — a Git
-* tab must not leave a settings file behind in the repository it is showing.
+* The Git plugin owns two questions about the model call that writes its commit
+* messages: which model writes them, and what prompt it is told. Both are plugin
+* preferences rather than repository facts, so the same choice applies to every
+* Workspace and is stored beside the rest of the harness's user data instead of
+* in the working tree — a Git tab must not leave a settings file behind in the
+* repository it is showing.
 *
 * The file is one JSON document at `<dsh home>/cool-git/settings.json`:
 *
 *   {
-*     "version": 1,
-*     "workspaces": {
-*       "/canonical/workspace/path": {
-*         "model": { "provider": "…", "model": "…" },
-*         "prompt": "…"
-*       }
-*     }
+*     "version": 2,
+*     "model": { "provider": "…", "model": "…" },
+*     "prompt": "…"
 *   }
 *
 * The pre-rename location, `<dsh home>/dsh-cool-git/settings.json`, is still read
 * while the current path holds no document. Nothing writes there any more: the
-* next save lands on the current path and carries the whole map with it, so the
-* rename moves what a Workspace had chosen instead of resetting it.
+* next save lands on the current path.
 *
 * A missing member is the meaningful state: no `model` means "use DSH's current
 * default selection", and no `prompt` means "use the built-in prompt". The prompt
-* field opens on the built-in text, so whatever it holds at Save is what this file
-* stores — that text verbatim included — and only clearing the field removes the
-* override. A model is never copied that way: following the default selection
+* field opens on the built-in text, so whatever it holds when saved is what this
+* file stores — that text verbatim included — and only clearing the field removes
+* the override. A model is never copied that way: following the default selection
 * stays "no member".
 *
 * Reads and writes are serialized through one promise chain. A Generate request
-* reads this file while the Settings dialog may be saving it, and a read that
+* reads this file while the settings page may be saving it, and a read that
 * landed between a truncation and the completed write would see an empty
 * document. Serializing inside this process is enough: the file is one user's
 * preferences, and a second DSH process writing it at the same instant is a
@@ -4854,7 +4830,7 @@ async function readModelEfforts(ctx, provider, model) {
 * the same answer as an empty one — the defaults — because a settings file that
 * cannot be parsed is not a reason to refuse to generate a commit message. A
 * write is different: it can fail, and the route reports that failure to the
-* dialog rather than pretending the choice was stored.
+* page rather than pretending the choice was stored.
 */
 /** Serialize this module's reads and writes; see the module note above. */
 let queue = Promise.resolve();
@@ -4903,11 +4879,9 @@ function settingsFilePath(ctx) {
 /**
 * The document this plugin wrote before its directory was renamed.
 *
-* Read only, and only while `settingsFilePath` holds no document: a Workspace that
-* chose a model or a prompt before the rename keeps that choice, and starting over
-* from the defaults would be a silent reset of something the user set. Nothing
-* writes here any more, so a file this path names is a leftover its owner may
-* delete once the next save has moved the whole map to the current path.
+* Read only, and only while `settingsFilePath` holds no document. Nothing writes
+* here any more, so a file this path names is a leftover its owner may delete
+* once the next save has moved the settings to the current path.
 *
 * @param ctx - the Host plugin context.
 * @returns the absolute path of the pre-rename document.
@@ -4959,10 +4933,9 @@ function parsePrompt(value) {
 * The document's text, from the current path or the pre-rename one.
 *
 * A path that cannot be read, and one that holds nothing but whitespace, both
-* leave the question open: a document with no bytes holds no Workspace entry, and
+* leave the question open: a document with no bytes holds no settings, and
 * `JSON.parse` would only read it as a malformed file. The first location with
-* something to parse wins, so a Workspace whose only document predates the rename
-* is read exactly as it was before it.
+* something to parse wins, so settings saved before the rename keep working.
 *
 * @param ctx - the Host plugin context.
 * @returns the text to parse, or undefined when neither location holds a document.
@@ -4982,11 +4955,11 @@ async function readDocumentText(ctx) {
 /**
 * Read the whole document, treating every unreadable state as empty.
 *
-* The per-entry sanitizing happens here rather than at each caller, so a
-* hand-edited file can only ever contribute the fields this plugin knows about.
+* The field sanitizing happens here rather than at each caller, so a hand-edited
+* file can only ever contribute the fields this plugin knows about.
 *
 * @param ctx - the Host plugin context.
-* @returns the Workspace entries, or an empty map.
+* @returns the stored settings, or an empty record.
 */
 async function readDocument(ctx) {
 	const text = await readDocumentText(ctx);
@@ -4997,68 +4970,54 @@ async function readDocument(ctx) {
 	} catch {
 		return {};
 	}
-	if (!isRecord(parsed) || !isRecord(parsed.workspaces)) return {};
-	const workspaces = {};
-	for (const [key, value] of Object.entries(parsed.workspaces)) {
-		if (!isRecord(value)) continue;
-		const model = parseModel(value.model);
-		const prompt = parsePrompt(value.prompt);
-		if (model === void 0 && prompt === void 0) continue;
-		workspaces[key] = {
-			...model === void 0 ? {} : { model },
-			...prompt === void 0 ? {} : { prompt }
-		};
-	}
-	return workspaces;
+	if (!isRecord(parsed)) return {};
+	const model = parseModel(parsed.model);
+	const prompt = parsePrompt(parsed.prompt);
+	return {
+		...model === void 0 ? {} : { model },
+		...prompt === void 0 ? {} : { prompt }
+	};
 }
 /**
 * Write the whole document, creating its directory when needed.
 *
 * @param ctx - the Host plugin context.
-* @param workspaces - the entries to persist.
+* @param settings - the fields to persist.
 */
-async function writeDocument(ctx, workspaces) {
+async function writeDocument(ctx, settings) {
 	const file = settingsFilePath(ctx);
 	const document = {
-		version: 1,
-		workspaces
+		version: 2,
+		...settings.model === void 0 ? {} : { model: settings.model },
+		...settings.prompt === void 0 ? {} : { prompt: settings.prompt }
 	};
 	await mkdir(dirname(file), { recursive: true });
 	await writeFile(file, `${JSON.stringify(document, null, 2)}\n`, "utf8");
 }
 /**
-* Read one Workspace's overrides.
+* Read the plugin-wide overrides.
 *
 * @param ctx - the Host plugin context.
-* @param workspacePath - the Workspace's canonical path, or the repository root.
 * @returns the stored choices; empty when nothing has been saved.
 */
-function readWorkspaceSettings(ctx, workspacePath) {
-	return serialized(async () => {
-		return (await readDocument(ctx))[workspacePath] ?? {};
-	});
+function readMessageSettings(ctx) {
+	return serialized(() => readDocument(ctx));
 }
 /**
-* Replace one Workspace's overrides with the given choices.
+* Replace the plugin-wide overrides with the given choices.
 *
-* An absent `model` or `prompt` removes that override, which is how the dialog
-* says "use the default again". An entry with neither is removed outright, so
-* the document holds only Workspaces that actually differ from the defaults.
+* An absent `model` or `prompt` removes that override, which is how the page
+* says "use the default again".
 *
 * @param ctx - the Host plugin context.
-* @param workspacePath - the Workspace's canonical path, or the repository root.
 * @param next - the choices to store; absent members clear their override.
 */
-function saveWorkspaceSettings(ctx, workspacePath, next) {
+function saveMessageSettings(ctx, next) {
 	return serialized(async () => {
-		const workspaces = await readDocument(ctx);
-		const entry = {
+		await writeDocument(ctx, {
 			...next.model === void 0 ? {} : { model: next.model },
 			...next.prompt === void 0 ? {} : { prompt: next.prompt }
-		};
-		if (entry.model === void 0 && entry.prompt === void 0) delete workspaces[workspacePath];
-		else workspaces[workspacePath] = entry;
-		await writeDocument(ctx, workspaces);
+		});
 	});
 }
 /**
@@ -5086,7 +5045,7 @@ function readModelChoice(value) {
 /**
 * Read one request's prompt field.
 *
-* An empty field is the dialog's way of saying "follow the built-in prompt", so
+* An empty field is the page's way of saying "follow the built-in prompt", so
 * an absent field, a null, and a blank one all mean "no override". Anything else
 * is stored as written, the built-in text included: the field opens on that text,
 * and a reader who saved the box as it stood asked for the words they saw rather
@@ -5109,90 +5068,6 @@ function readPromptChoice(value) {
 		ok: true,
 		value
 	};
-}
-// src/host/workspace.ts
-/**
-* Find the Workspace that owns this request's session, or its directory.
-*
-* @param ctx - the Host plugin context.
-* @param sessionId - the session the page belongs to, when it named one.
-* @param directory - the directory Git ran in, as a fallback identity.
-* @returns the Workspace, or undefined when none can be named.
-*/
-async function resolveWorkspace(ctx, sessionId, directory) {
-	const registry = ctx.get("workspaceRegistry");
-	if (registry === void 0) return void 0;
-	if (typeof sessionId === "string" && sessionId !== "") {
-		const owner = bySession(registry, sessionId);
-		if (owner !== void 0) return owner;
-	}
-	try {
-		const resolved = await registry.resolveByPath(directory);
-		const path = resolved === void 0 ? void 0 : directoryOf(registry, resolved);
-		if (resolved !== void 0 && path !== void 0) return {
-			title: resolved.title,
-			path
-		};
-	} catch {}
-}
-/**
-* The key one Workspace's saved choices are stored under.
-*
-* The registry's canonical path when it can name a Workspace — that is the path
-* every session attached to it resolves to, a session opened from a subdirectory
-* included — and the repository root otherwise, because a deployment without the
-* registry still has a directory to key by. The Settings route and the message
-* writer both call this: a save under one key and a read under another would
-* leave the dialog looking like it never stored anything.
-*
-* @param workspace - the Workspace, when the registry named one.
-* @param root - the repository root, as the fallback identity.
-* @returns the settings key.
-*/
-function workspaceSettingsKey(workspace, root) {
-	return workspace?.path === void 0 || workspace.path === "" ? root : workspace.path;
-}
-/**
-* Find the Workspace whose session account contains this id.
-*
-* @param registry - the Workspace registry service.
-* @param sessionId - the session to look up.
-* @returns the Workspace, or undefined when no account lists the session.
-*/
-function bySession(registry, sessionId) {
-	try {
-		for (const workspace of registry.list()) {
-			if (!Array.isArray(workspace?.sessionIds)) continue;
-			if (!workspace.sessionIds.includes(sessionId)) continue;
-			if (typeof workspace.title !== "string") continue;
-			const path = directoryOf(registry, workspace);
-			if (path === void 0) continue;
-			return {
-				title: workspace.title,
-				path
-			};
-		}
-	} catch {}
-}
-/**
-* The directory a Workspace record starts in.
-*
-* DSH 0.4 removed `path` from the Workspace entity; the directory now lives in
-* its default environment. Older registries still expose `path` directly.
-*
-* @param registry - the Workspace registry service.
-* @param workspace - one Workspace record from the registry.
-* @returns the directory, or undefined when the record names none.
-*/
-function directoryOf(registry, workspace) {
-	if (typeof workspace?.path === "string" && workspace.path !== "") return workspace.path;
-	if (workspace?.defaultEnvironmentId === void 0) return void 0;
-	try {
-		const path = registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId);
-		return typeof path === "string" && path !== "" ? path : void 0;
-	} catch {
-		return;
-	}
 }
 // src/host/message.ts
 /**
@@ -5331,8 +5206,8 @@ function promptText(digest) {
 * @param selection - the route to call.
 * @param prompt - the user message's text.
 * @param sessionId - the session the request belongs to, when the route named one.
-* @param systemPrompt - the system prompt this Workspace uses: the built-in one,
-*   or the text the Settings dialog stored for it.
+* @param systemPrompt - the system prompt this plugin uses: the built-in one, or
+*   the text the settings page stored for it.
 * @returns the assembled answer, or the refusal to report.
 */
 async function askModel(llm, selection, prompt, sessionId, systemPrompt) {
@@ -5429,13 +5304,10 @@ function splitAnswer(raw) {
 * with nothing changed is refused before any model is looked for, because a
 * missing model is not what the user needs to hear about a clean tree.
 *
-* The Workspace's own choices are read here rather than carried on the request.
-* The page asks for a message and nothing else, so a stale tab cannot write with
-* a model or prompt the Workspace has since changed, and a request forged from
-* the same origin cannot point the model at text the Settings dialog never
-* stored. Which Workspace that is, is the Host's answer: the registry's path
-* when it can name one, and the repository root the digest just resolved
-* otherwise.
+* The plugin's settings are read here rather than carried on the request. The
+* page asks for a message and nothing else, so a stale tab cannot write with a
+* model or prompt the plugin has since changed, and a request forged from the
+* same origin cannot point the model at text the settings page never stored.
 *
 * @param ctx - the Host plugin context.
 * @param target - the process substrate and the session's directory.
@@ -5457,7 +5329,7 @@ async function generateCommitMessage(ctx, target, sessionId, scope = "all") {
 		...coded(scope === "staged" ? "commit-nothing-staged" : "commit-clean"),
 		reason: "clean"
 	};
-	const settings = await readWorkspaceSettings(ctx, workspaceSettingsKey(await resolveWorkspace(ctx, sessionId, digest.root), digest.root));
+	const settings = await readMessageSettings(ctx);
 	const llm = ctx.get("llm");
 	if (llm === void 0 || typeof llm.stream !== "function") return {
 		ok: false,
@@ -5483,6 +5355,73 @@ async function generateCommitMessage(ctx, target, sessionId, scope = "all") {
 		message,
 		...warnings.length === 0 ? {} : { warnings }
 	};
+}
+// src/host/workspace.ts
+/**
+* Find the Workspace that owns this request's session, or its directory.
+*
+* @param ctx - the Host plugin context.
+* @param sessionId - the session the page belongs to, when it named one.
+* @param directory - the directory Git ran in, as a fallback identity.
+* @returns the Workspace, or undefined when none can be named.
+*/
+async function resolveWorkspace(ctx, sessionId, directory) {
+	const registry = ctx.get("workspaceRegistry");
+	if (registry === void 0) return void 0;
+	if (typeof sessionId === "string" && sessionId !== "") {
+		const owner = bySession(registry, sessionId);
+		if (owner !== void 0) return owner;
+	}
+	try {
+		const resolved = await registry.resolveByPath(directory);
+		const path = resolved === void 0 ? void 0 : directoryOf(registry, resolved);
+		if (resolved !== void 0 && path !== void 0) return {
+			title: resolved.title,
+			path
+		};
+	} catch {}
+}
+/**
+* Find the Workspace whose session account contains this id.
+*
+* @param registry - the Workspace registry service.
+* @param sessionId - the session to look up.
+* @returns the Workspace, or undefined when no account lists the session.
+*/
+function bySession(registry, sessionId) {
+	try {
+		for (const workspace of registry.list()) {
+			if (!Array.isArray(workspace?.sessionIds)) continue;
+			if (!workspace.sessionIds.includes(sessionId)) continue;
+			if (typeof workspace.title !== "string") continue;
+			const path = directoryOf(registry, workspace);
+			if (path === void 0) continue;
+			return {
+				title: workspace.title,
+				path
+			};
+		}
+	} catch {}
+}
+/**
+* The directory a Workspace record starts in.
+*
+* DSH 0.4 removed `path` from the Workspace entity; the directory now lives in
+* its default environment. Older registries still expose `path` directly.
+*
+* @param registry - the Workspace registry service.
+* @param workspace - one Workspace record from the registry.
+* @returns the directory, or undefined when the record names none.
+*/
+function directoryOf(registry, workspace) {
+	if (typeof workspace?.path === "string" && workspace.path !== "") return workspace.path;
+	if (workspace?.defaultEnvironmentId === void 0) return void 0;
+	try {
+		const path = registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId);
+		return typeof path === "string" && path !== "" ? path : void 0;
+	} catch {
+		return;
+	}
 }
 // src/host/routes.ts
 /**
@@ -5671,35 +5610,6 @@ async function resolveWorkdir(ctx, sessionId, effect) {
 		if (persisted !== void 0) return effect === "write" ? coded("not-ready") : { workdir: persisted };
 	}
 	return process.cwd() === "" ? coded("no-workdir") : { workdir: process.cwd() };
-}
-/**
-* Resolve the Workspace a settings request is about.
-*
-* The repository root is the identity of last resort: a deployment without a
-* Workspace registry still has a directory, and the same directory must key the
-* same choices whether the registry answered or not. When the registry can name
-* a Workspace, its canonical path wins, because that is the path every session
-* attached to that Workspace resolves to — including a session opened from a
-* subdirectory of it.
-*
-* @param ctx - the Host plugin context.
-* @param sessionId - the session the request named.
-* @param target - the process substrate and the session's directory.
-* @returns the key and the Workspace, or the refusal to report.
-*/
-async function resolveSettingsTarget(ctx, sessionId, target) {
-	const root = await readRepositoryRoot(target);
-	if ("refusal" in root) return {
-		ok: false,
-		refusal: root.refusal,
-		reason: root.reason
-	};
-	const workspace = await resolveWorkspace(ctx, sessionId, root.root);
-	return {
-		ok: true,
-		key: workspaceSettingsKey(workspace, root.root),
-		...workspace === void 0 ? {} : { workspace }
-	};
 }
 /**
 * Run one JSON route body against Git.
@@ -6213,48 +6123,46 @@ function registerRoutes(ctx) {
 		})),
 		route(ROUTES.undoCommit, (req, res) => handle(ctx, req, res, "write", (_body, target) => undoLastCommit(target))),
 		route(ROUTES.message, (req, res) => handle(ctx, req, res, "read", (body, target) => generateCommitMessage(ctx, target, typeof body.sessionId === "string" ? body.sessionId : void 0, readScope(body)))),
-		route(ROUTES.settings, (req, res) => handle(ctx, req, res, "read", async (body, target) => {
-			const resolved = await resolveSettingsTarget(ctx, body.sessionId, target);
-			if (resolved.ok !== true) return {
-				ok: false,
-				...resolved.refusal,
-				reason: resolved.reason
-			};
-			const [saved, groups] = await Promise.all([readWorkspaceSettings(ctx, resolved.key), readModelGroups(ctx)]);
+		route(ROUTES.settings, async (req, res) => {
+			if (!methodAllowed(req, res, ["POST"])) return;
+			if (await readJsonBody(req, res) === void 0) return;
+			const [saved, groups] = await Promise.all([readMessageSettings(ctx), readModelGroups(ctx)]);
 			const defaultModel = defaultSelection(ctx);
-			return {
+			sendJson(res, 200, {
 				ok: true,
-				...resolved.workspace === void 0 ? {} : { workspace: resolved.workspace },
 				model: saved.model ?? null,
 				prompt: saved.prompt ?? null,
 				defaultModel: defaultModel ?? null,
 				defaultPrompt: DEFAULT_MESSAGE_PROMPT,
 				groups
-			};
-		})),
-		route(ROUTES.settingsSave, (req, res) => handle(ctx, req, res, "read", async (body, target) => {
-			const resolved = await resolveSettingsTarget(ctx, body.sessionId, target);
-			if (resolved.ok !== true) return {
-				ok: false,
-				...resolved.refusal,
-				reason: resolved.reason
-			};
+			});
+		}),
+		route(ROUTES.settingsSave, async (req, res) => {
+			if (!methodAllowed(req, res, ["POST"])) return;
+			const body = await readJsonBody(req, res);
+			if (body === void 0) return;
 			const model = readModelChoice(body.model);
-			if (model.ok !== true) return {
-				ok: false,
-				error: "invalid model selection"
-			};
+			if (model.ok !== true) {
+				sendJson(res, 200, {
+					ok: false,
+					error: "invalid model selection"
+				});
+				return;
+			}
 			const prompt = readPromptChoice(body.prompt);
-			if (prompt.ok !== true) return {
-				ok: false,
-				error: "invalid prompt"
-			};
-			await saveWorkspaceSettings(ctx, resolved.key, {
+			if (prompt.ok !== true) {
+				sendJson(res, 200, {
+					ok: false,
+					error: "invalid prompt"
+				});
+				return;
+			}
+			await saveMessageSettings(ctx, {
 				...model.value === void 0 ? {} : { model: model.value },
 				...prompt.value === void 0 ? {} : { prompt: prompt.value }
 			});
-			return { ok: true };
-		})),
+			sendJson(res, 200, { ok: true });
+		}),
 		route(ROUTES.modelEfforts, async (req, res) => {
 			if (!methodAllowed(req, res, ["POST"])) return;
 			const body = await readJsonBody(req, res);

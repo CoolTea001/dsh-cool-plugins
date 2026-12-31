@@ -193,32 +193,28 @@ export declare function discardAll(sessionId: string | undefined): Promise<Index
  */
 export declare function generateMessage(sessionId: string | undefined, scope: CommitScope): Promise<MessagePayload>;
 /**
- * Ask the Host what this Workspace has chosen for generated messages.
+ * Ask the Host what the plugin has chosen for generated messages.
  *
- * Read when the Settings dialog opens rather than cached: which models exist and
+ * Read when the Settings page loads rather than cached: which models exist and
  * which one DSH currently defaults to change with the rest of the app, and a
- * dialog opened after a model switch must say what that switch now means. The
+ * page opened after a model switch must say what that switch now means. The
  * answer also carries the built-in prompt, so the field can open on the text the
  * default actually uses.
  *
- * @param sessionId - the session whose Workspace these choices belong to.
  * @returns the settings payload.
  */
-export declare function fetchSettings(sessionId: string | undefined): Promise<SettingsPayload>;
+export declare function fetchSettings(): Promise<SettingsPayload>;
 /**
- * Store this Workspace's choices for generated messages.
+ * Store the plugin's global choices for generated messages.
  *
- * Both fields are sent every time, because the dialog's Save is one answer to
- * both questions: a null model or a blank prompt is how it asks for the default
- * back. The Host keys the write by the session's own Workspace, never by
- * anything the caller names, so one Workspace cannot write another's choices.
+ * Both fields are sent every time, because one save is one answer to both
+ * questions: a null model or a blank prompt is how it asks for the default back.
  *
- * @param sessionId - the session whose Workspace these choices belong to.
  * @param model - the model to use, or null for DSH's current default.
  * @param prompt - the system prompt to use, or null for the built-in one.
  * @returns the save payload.
  */
-export declare function saveSettings(sessionId: string | undefined, model: MessageModel | null, prompt: string | null): Promise<SaveSettingsPayload>;
+export declare function saveSettings(model: MessageModel | null, prompt: string | null): Promise<SaveSettingsPayload>;
 /**
  * Ask which reasoning efforts one model route may be saved with.
  *
